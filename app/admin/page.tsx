@@ -35,6 +35,10 @@ import {
   Mail,
   Activity,
   MessageSquare,
+  Boxes,
+  Layers,
+  TrendingDown,
+  ArrowUpRight,
 } from "lucide-react";
 import {
   calculateWarrantyRecord,
@@ -46,7 +50,7 @@ import { AUTHENTIC_COMPONENTS, resolveComponentWarranty } from "@/lib/components
 
 const supabase = createClient();
 
-type Tab = "orders" | "warranties" | "byop" | "components" | "readypcs" | "users" | "tickets";
+type Tab = "orders" | "warranties" | "inventory" | "byop" | "components" | "readypcs" | "users" | "tickets";
 
 interface OrderItem {
   id: number;
@@ -303,6 +307,56 @@ export default function AdminPage() {
   const [editSubmitting, setEditSubmitting] = useState(false);
   const [syncingComponents, setSyncingComponents] = useState(false);
   const [syncResult, setSyncResult] = useState<string | null>(null);
+
+  // Inventory Management State
+  const [inventoryFilter, setInventoryFilter] = useState<"all" | "low_stock" | "out_of_stock" | "in_stock">("all");
+  const [inventoryCategory, setInventoryCategory] = useState<string>("all");
+  const [inventorySearch, setInventorySearch] = useState<string>("");
+  const [stockUpdatingId, setStockUpdatingId] = useState<number | null>(null);
+  const [stockSuccessMsg, setStockSuccessMsg] = useState<string | null>(null);
+  const [customStockInputs, setCustomStockInputs] = useState<Record<number, string>>({});
+
+  useEffect(() => {
+    if (typeof window !== "undefined") {
+      const params = new URLSearchParams(window.location.search);
+      const tab = params.get("tab") as Tab | null;
+      if (tab && ["orders", "warranties", "inventory", "byop", "components", "readypcs", "users", "tickets"].includes(tab)) {
+        setActiveTab(tab);
+      }
+    }
+  }, []);
+
+  async function handleQuickStockUpdate(componentId: number, newStock: number) {
+    try {
+      setStockUpdatingId(componentId);
+      const safeStock = Math.max(0, newStock);
+      const { error } = await supabase
+        .from("components")
+        .update({ stock: safeStock })
+        .eq("id", componentId);
+
+      if (error) throw error;
+
+      setComponents((prev) =>
+        prev.map((c) => (c.id === componentId ? { ...c, stock: safeStock } : c))
+      );
+      setStockSuccessMsg(`Stock updated successfully (ID #${componentId} → ${safeStock} units)`);
+      setTimeout(() => setStockSuccessMsg(null), 3000);
+    } catch (err: any) {
+      alert("Failed to update stock: " + (err.message || "Unknown error"));
+    } finally {
+      setStockUpdatingId(null);
+    }
+  }
+
+  async function handleSetCustomStock(componentId: number) {
+    const val = customStockInputs[componentId];
+    if (val === undefined || val.trim() === "") return;
+    const num = parseInt(val, 10);
+    if (isNaN(num)) return;
+    await handleQuickStockUpdate(componentId, num);
+    setCustomStockInputs((prev) => ({ ...prev, [componentId]: "" }));
+  }
 
   // Ready PCs
   const [readyPcs, setReadyPcs] = useState<ReadyPC[]>([]);
@@ -962,6 +1016,13 @@ export default function AdminPage() {
                     icon: ShieldCheck,
                     highlight: orders.some((o) => calculateWarrantyRecord(o).annualServiceDue),
                   },
+                  {
+                    key: "inventory" as Tab,
+                    label: "Stock & Inventory",
+                    count: components.filter((c) => (c.stock ?? 0) <= 5).length,
+                    icon: Boxes,
+                    highlight: components.some((c) => (c.stock ?? 0) <= 5),
+                  },
                   { key: "byop" as Tab, label: "BYOP Submissions", count: submissions.length, icon: Wrench },
                   { key: "components" as Tab, label: "Components Catalog", count: components.length, icon: Cpu },
                   { key: "readypcs" as Tab, label: "Ready-To-Ship PCs", count: readyPcs.length, icon: Sparkles },
@@ -1049,6 +1110,7 @@ export default function AdminPage() {
                 <h1 className="mt-1 text-2xl font-black text-white sm:text-3xl">
                   {activeTab === "orders" && "Orders Management & Assembly"}
                   {activeTab === "warranties" && "Warranty & Lifecycle Intelligence"}
+                  {activeTab === "inventory" && "Warehouse Stock & Inventory Intelligence"}
                   {activeTab === "byop" && "Bring Your Own Parts (BYOP) Queue"}
                   {activeTab === "components" && "Hardware Components Inventory"}
                   {activeTab === "readypcs" && "Ready-To-Ship High-Performance Systems"}
@@ -2176,6 +2238,338 @@ export default function AdminPage() {
                     ))}
                   </div>
                 )}
+              </div>
+            )}
+
+            {/* Stock & Inventory Command Tab */}
+            {activeTab === "inventory" && (
+              <div className="space-y-6">
+                {/* Notification toast */}
+                {stockSuccessMsg && (
+                  <div className="flex items-center justify-between rounded-xl border border-emerald-500/40 bg-emerald-950/40 px-4 py-3 text-xs font-bold text-emerald-400 shadow-lg">
+                    <div className="flex items-center gap-2">
+                      <CheckCircle2 className="h-4 w-4" />
+                      <span>{stockSuccessMsg}</span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setStockSuccessMsg(null)}
+                      className="text-zinc-400 hover:text-white"
+                    >
+                      ✕
+                    </button>
+                  </div>
+                )}
+
+                {/* Metrics Cards */}
+                {(() => {
+                  const totalSKUs = components.length;
+                  const totalUnits = components.reduce((acc, c) => acc + (c.stock || 0), 0);
+                  const totalValuation = components.reduce(
+                    (acc, c) => acc + (c.price || 0) * (c.stock || 0),
+                    0
+                  );
+                  const lowStockCount = components.filter(
+                    (c) => (c.stock ?? 0) <= 5 && (c.stock ?? 0) > 0
+                  ).length;
+                  const outOfStockCount = components.filter((c) => (c.stock ?? 0) <= 0).length;
+
+                  return (
+                    <div className="grid grid-cols-2 gap-4 sm:grid-cols-5">
+                      <div className="rounded-2xl border border-zinc-800 bg-zinc-900/60 p-4">
+                        <span className="block text-[10px] font-bold uppercase tracking-wider text-zinc-500">
+                          Catalog SKUs
+                        </span>
+                        <div className="mt-1 text-2xl font-black text-white">{totalSKUs}</div>
+                        <span className="text-[11px] text-zinc-400">Total Tracked Parts</span>
+                      </div>
+
+                      <div className="rounded-2xl border border-zinc-800 bg-zinc-900/60 p-4">
+                        <span className="block text-[10px] font-bold uppercase tracking-wider text-zinc-500">
+                          Total Warehouse Units
+                        </span>
+                        <div className="mt-1 text-2xl font-black text-emerald-400">
+                          {totalUnits.toLocaleString("en-IN")}
+                        </div>
+                        <span className="text-[11px] text-zinc-400">Physical Stock Count</span>
+                      </div>
+
+                      <div className="rounded-2xl border border-zinc-800 bg-zinc-900/60 p-4">
+                        <span className="block text-[10px] font-bold uppercase tracking-wider text-zinc-500">
+                          Est. Inventory Valuation
+                        </span>
+                        <div className="mt-1 text-xl sm:text-2xl font-black text-white truncate">
+                          {formatPrice(totalValuation)}
+                        </div>
+                        <span className="text-[11px] text-zinc-400">Retail Value in Lab</span>
+                      </div>
+
+                      <button
+                        type="button"
+                        onClick={() => setInventoryFilter("low_stock")}
+                        className={`rounded-2xl border p-4 text-left transition ${
+                          inventoryFilter === "low_stock"
+                            ? "border-amber-500 bg-amber-950/40 text-amber-300 ring-2 ring-amber-500/30"
+                            : "border-amber-900/50 bg-amber-950/20 text-amber-400 hover:border-amber-700"
+                        }`}
+                      >
+                        <span className="block text-[10px] font-bold uppercase tracking-wider">
+                          Low Stock Alert (≤ 5)
+                        </span>
+                        <div className="mt-1 text-2xl font-black">{lowStockCount}</div>
+                        <span className="text-[11px] text-amber-400/80">Click to filter</span>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => setInventoryFilter("out_of_stock")}
+                        className={`rounded-2xl border p-4 text-left transition ${
+                          inventoryFilter === "out_of_stock"
+                            ? "border-red-500 bg-red-950/40 text-red-300 ring-2 ring-red-500/30"
+                            : "border-red-900/50 bg-red-950/20 text-red-400 hover:border-red-700"
+                        }`}
+                      >
+                        <span className="block text-[10px] font-bold uppercase tracking-wider">
+                          Out of Stock (0)
+                        </span>
+                        <div className="mt-1 text-2xl font-black">{outOfStockCount}</div>
+                        <span className="text-[11px] text-red-400/80">Click to filter</span>
+                      </button>
+                    </div>
+                  );
+                })()}
+
+                {/* Filter and Search Bar */}
+                <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between rounded-2xl border border-zinc-800 bg-zinc-900/50 p-4">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setInventoryFilter("all")}
+                      className={`rounded-xl px-3.5 py-1.5 text-xs font-bold transition ${
+                        inventoryFilter === "all"
+                          ? "bg-red-600 text-white shadow-md shadow-red-950/40"
+                          : "border border-zinc-800 bg-zinc-900 text-zinc-400 hover:text-white"
+                      }`}
+                    >
+                      All Components ({components.length})
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setInventoryFilter("low_stock")}
+                      className={`rounded-xl px-3.5 py-1.5 text-xs font-bold transition ${
+                        inventoryFilter === "low_stock"
+                          ? "bg-amber-600 text-white shadow-md shadow-amber-950/40"
+                          : "border border-zinc-800 bg-zinc-900 text-amber-400 hover:text-white"
+                      }`}
+                    >
+                      Low Stock (≤ 5)
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setInventoryFilter("out_of_stock")}
+                      className={`rounded-xl px-3.5 py-1.5 text-xs font-bold transition ${
+                        inventoryFilter === "out_of_stock"
+                          ? "bg-red-600 text-white shadow-md shadow-red-950/40"
+                          : "border border-zinc-800 bg-zinc-900 text-red-400 hover:text-white"
+                      }`}
+                    >
+                      Out of Stock (0)
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setInventoryFilter("in_stock")}
+                      className={`rounded-xl px-3.5 py-1.5 text-xs font-bold transition ${
+                        inventoryFilter === "in_stock"
+                          ? "bg-emerald-600 text-white shadow-md shadow-emerald-950/40"
+                          : "border border-zinc-800 bg-zinc-900 text-emerald-400 hover:text-white"
+                      }`}
+                    >
+                      Healthy (&gt; 5)
+                    </button>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-3">
+                    <select
+                      value={inventoryCategory}
+                      onChange={(e) => setInventoryCategory(e.target.value)}
+                      className="rounded-xl border border-zinc-700 bg-black px-3 py-1.5 text-xs text-white"
+                    >
+                      <option value="all">All Categories</option>
+                      {CATEGORIES.map((cat) => (
+                        <option key={cat} value={cat}>
+                          {cat}
+                        </option>
+                      ))}
+                    </select>
+
+                    <div className="relative">
+                      <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-zinc-500" />
+                      <input
+                        type="text"
+                        value={inventorySearch}
+                        onChange={(e) => setInventorySearch(e.target.value)}
+                        placeholder="Search component, brand..."
+                        className="rounded-xl border border-zinc-700 bg-black py-1.5 pl-8 pr-3 text-xs text-white placeholder:text-zinc-500 focus:border-red-500 focus:outline-none"
+                      />
+                    </div>
+                  </div>
+                </div>
+
+                {/* Stock Table */}
+                {(() => {
+                  const filtered = components.filter((c) => {
+                    // Category filter
+                    if (inventoryCategory !== "all" && c.category !== inventoryCategory) {
+                      return false;
+                    }
+                    // Status filter
+                    const stock = c.stock ?? 0;
+                    if (inventoryFilter === "low_stock" && (stock > 5 || stock <= 0)) return false;
+                    if (inventoryFilter === "out_of_stock" && stock > 0) return false;
+                    if (inventoryFilter === "in_stock" && stock <= 5) return false;
+
+                    // Search filter
+                    if (inventorySearch.trim()) {
+                      const q = inventorySearch.toLowerCase();
+                      const matchName = (c.name || "").toLowerCase().includes(q);
+                      const matchBrand = (c.brand || "").toLowerCase().includes(q);
+                      const matchCat = (c.category || "").toLowerCase().includes(q);
+                      if (!matchName && !matchBrand && !matchCat) return false;
+                    }
+                    return true;
+                  });
+
+                  if (filtered.length === 0) {
+                    return (
+                      <div className="rounded-2xl border border-zinc-800 bg-zinc-900/40 p-12 text-center text-zinc-400">
+                        No components match the selected stock filters.
+                      </div>
+                    );
+                  }
+
+                  return (
+                    <div className="overflow-hidden rounded-2xl border border-zinc-800 bg-zinc-950 shadow-xl">
+                      <div className="overflow-x-auto">
+                        <table className="w-full border-collapse text-left text-xs">
+                          <thead>
+                            <tr className="border-b border-zinc-800 bg-zinc-900/80 text-[11px] font-bold uppercase tracking-wider text-zinc-400">
+                              <th className="py-3.5 px-4">Component & Brand</th>
+                              <th className="py-3.5 px-4">Category</th>
+                              <th className="py-3.5 px-4">Unit Price</th>
+                              <th className="py-3.5 px-4 text-center">Current Stock</th>
+                              <th className="py-3.5 px-4 text-center">Status</th>
+                              <th className="py-3.5 px-4 text-right">Quick Restock Actions</th>
+                            </tr>
+                          </thead>
+                          <tbody className="divide-y divide-zinc-800/60">
+                            {filtered.map((c) => {
+                              const stock = c.stock ?? 0;
+                              const isUpdating = stockUpdatingId === c.id;
+
+                              return (
+                                <tr key={c.id} className="hover:bg-zinc-900/30 transition">
+                                  <td className="py-3 px-4">
+                                    <p className="font-bold text-white text-sm">{c.name}</p>
+                                    <p className="text-[10px] text-zinc-400">
+                                      Brand: <span className="font-semibold text-zinc-300">{c.brand || "Zen PCs"}</span> • ID: #{c.id}
+                                    </p>
+                                  </td>
+                                  <td className="py-3 px-4">
+                                    <span className="rounded bg-zinc-900 border border-zinc-800 px-2 py-0.5 text-[10px] font-bold uppercase text-zinc-300">
+                                      {c.category}
+                                    </span>
+                                  </td>
+                                  <td className="py-3 px-4 font-mono font-bold text-white">
+                                    {formatPrice(c.price)}
+                                  </td>
+                                  <td className="py-3 px-4 text-center">
+                                    <div className="inline-flex items-center gap-1.5 font-mono text-sm font-black text-white">
+                                      {stock}
+                                      <span className="text-[10px] font-normal text-zinc-500">units</span>
+                                    </div>
+                                  </td>
+                                  <td className="py-3 px-4 text-center">
+                                    {stock > 5 ? (
+                                      <span className="inline-flex items-center gap-1 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-0.5 text-[10px] font-bold text-emerald-400">
+                                        <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
+                                        Healthy
+                                      </span>
+                                    ) : stock > 0 ? (
+                                      <span className="inline-flex items-center gap-1 rounded-full border border-amber-500/30 bg-amber-500/10 px-2.5 py-0.5 text-[10px] font-bold text-amber-400">
+                                        <span className="h-1.5 w-1.5 rounded-full bg-amber-400 animate-pulse" />
+                                        Low Stock
+                                      </span>
+                                    ) : (
+                                      <span className="inline-flex items-center gap-1 rounded-full border border-red-500/30 bg-red-500/10 px-2.5 py-0.5 text-[10px] font-bold text-red-400">
+                                        <span className="h-1.5 w-1.5 rounded-full bg-red-500" />
+                                        Out of Stock
+                                      </span>
+                                    )}
+                                  </td>
+                                  <td className="py-3 px-4 text-right">
+                                    <div className="flex items-center justify-end gap-1.5">
+                                      <button
+                                        type="button"
+                                        disabled={isUpdating}
+                                        onClick={() => handleQuickStockUpdate(c.id, stock + 5)}
+                                        className="rounded-lg border border-zinc-700 bg-zinc-900 px-2.5 py-1 text-[11px] font-bold text-zinc-300 hover:border-emerald-500 hover:bg-emerald-950/30 hover:text-emerald-400 transition disabled:opacity-40"
+                                        title="Add 5 units"
+                                      >
+                                        +5
+                                      </button>
+                                      <button
+                                        type="button"
+                                        disabled={isUpdating}
+                                        onClick={() => handleQuickStockUpdate(c.id, stock + 10)}
+                                        className="rounded-lg border border-zinc-700 bg-zinc-900 px-2.5 py-1 text-[11px] font-bold text-zinc-300 hover:border-emerald-500 hover:bg-emerald-950/30 hover:text-emerald-400 transition disabled:opacity-40"
+                                        title="Add 10 units"
+                                      >
+                                        +10
+                                      </button>
+                                      <button
+                                        type="button"
+                                        disabled={isUpdating}
+                                        onClick={() => handleQuickStockUpdate(c.id, stock + 25)}
+                                        className="rounded-lg border border-zinc-700 bg-zinc-900 px-2.5 py-1 text-[11px] font-bold text-zinc-300 hover:border-emerald-500 hover:bg-emerald-950/30 hover:text-emerald-400 transition disabled:opacity-40"
+                                        title="Add 25 units"
+                                      >
+                                        +25
+                                      </button>
+
+                                      {/* Custom set */}
+                                      <div className="flex items-center gap-1 pl-1.5 border-l border-zinc-800">
+                                        <input
+                                          type="number"
+                                          placeholder="Set"
+                                          value={customStockInputs[c.id] ?? ""}
+                                          onChange={(e) =>
+                                            setCustomStockInputs((prev) => ({
+                                              ...prev,
+                                              [c.id]: e.target.value,
+                                            }))
+                                          }
+                                          className="w-14 rounded-lg border border-zinc-700 bg-black px-1.5 py-1 text-center text-xs text-white placeholder:text-zinc-600 focus:border-red-500 focus:outline-none"
+                                        />
+                                        <button
+                                          type="button"
+                                          disabled={isUpdating}
+                                          onClick={() => handleSetCustomStock(c.id)}
+                                          className="rounded-lg bg-red-600 px-2.5 py-1 text-[11px] font-bold text-white hover:bg-red-500 transition disabled:opacity-40"
+                                        >
+                                          Set
+                                        </button>
+                                      </div>
+                                    </div>
+                                  </td>
+                                </tr>
+                              );
+                            })}
+                          </tbody>
+                        </table>
+                      </div>
+                    </div>
+                  );
+                })()}
               </div>
             )}
 

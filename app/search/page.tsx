@@ -320,10 +320,27 @@ export default function SearchPage() {
                     <span className="rounded-full border border-zinc-800 bg-zinc-900 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-red-400">
                       {item.type === "ready_pc" ? "Pre-Built PC" : item.category.toUpperCase()}
                     </span>
-                    <span className="flex items-center gap-1 text-[11px] font-semibold text-emerald-400">
-                      <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse" />
-                      In Stock
-                    </span>
+                    {item.type === "ready_pc" ? (
+                      <span className="flex items-center gap-1 text-[11px] font-semibold text-emerald-400">
+                        <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse" />
+                        Built to Order
+                      </span>
+                    ) : (item.stock ?? 1) > 5 ? (
+                      <span className="flex items-center gap-1 text-[11px] font-semibold text-emerald-400">
+                        <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
+                        In Stock ({item.stock})
+                      </span>
+                    ) : (item.stock ?? 1) > 0 ? (
+                      <span className="flex items-center gap-1 rounded-md border border-amber-500/30 bg-amber-500/10 px-1.5 py-0.5 text-[10px] font-bold text-amber-400">
+                        <span className="h-1.5 w-1.5 rounded-full bg-amber-400 animate-pulse" />
+                        Only {item.stock} left
+                      </span>
+                    ) : (
+                      <span className="flex items-center gap-1 rounded-md border border-red-500/30 bg-red-500/10 px-1.5 py-0.5 text-[10px] font-bold text-red-400">
+                        <span className="h-1.5 w-1.5 rounded-full bg-red-500" />
+                        Out of Stock
+                      </span>
+                    )}
                   </div>
 
                   <h3 className="mt-4 text-base font-bold text-white group-hover:text-red-400 transition-colors">
@@ -366,11 +383,16 @@ export default function SearchPage() {
                     ) : (
                       <button
                         type="button"
+                        disabled={(item.stock ?? 1) <= 0}
                         onClick={() => handleAddToCart(item)}
-                        className="flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-red-600 py-2.5 text-xs font-bold text-white transition hover:bg-red-700"
+                        className={`flex flex-1 items-center justify-center gap-1.5 rounded-xl py-2.5 text-xs font-bold transition ${
+                          (item.stock ?? 1) <= 0
+                            ? "bg-zinc-800 text-zinc-500 cursor-not-allowed"
+                            : "bg-red-600 text-white hover:bg-red-700"
+                        }`}
                       >
                         <ShoppingCart className="h-3.5 w-3.5" />
-                        <span>Add To Cart</span>
+                        <span>{(item.stock ?? 1) <= 0 ? "Out of Stock" : "Add To Cart"}</span>
                       </button>
                     )}
                   </div>

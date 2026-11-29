@@ -610,10 +610,22 @@ export default function ComponentsStorePage() {
                           {item.brand}
                         </span>
 
-                        <span className="inline-flex items-center gap-1 text-[11px] font-medium text-emerald-400">
-                          <span className="h-1.5 w-1.5 rounded-full bg-emerald-500"></span>
-                          In Stock ({item.stock} left)
-                        </span>
+                        {item.stock > 5 ? (
+                          <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-emerald-400">
+                            <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
+                            In Stock ({item.stock} left)
+                          </span>
+                        ) : item.stock > 0 ? (
+                          <span className="inline-flex items-center gap-1.5 rounded-md border border-amber-500/30 bg-amber-500/10 px-2 py-0.5 text-[11px] font-bold text-amber-400">
+                            <span className="h-1.5 w-1.5 rounded-full bg-amber-400 animate-pulse" />
+                            Only {item.stock} left!
+                          </span>
+                        ) : (
+                          <span className="inline-flex items-center gap-1.5 rounded-md border border-red-500/30 bg-red-500/10 px-2 py-0.5 text-[10px] font-bold text-red-400">
+                            <span className="h-1.5 w-1.5 rounded-full bg-red-500" />
+                            Out of Stock
+                          </span>
+                        )}
                       </div>
 
                       {/* Title */}
@@ -718,25 +730,37 @@ export default function ComponentsStorePage() {
 
                       {/* Action Buttons */}
                       <div className="grid grid-cols-2 gap-2">
-                        <button
-                          type="button"
-                          disabled={isAdding}
-                          onClick={() => handleAddToCart(item, false)}
-                          className="flex items-center justify-center gap-1.5 rounded-xl border border-zinc-700 bg-zinc-800/80 py-2.5 text-xs font-bold text-zinc-200 transition hover:border-zinc-500 hover:bg-zinc-700 hover:text-white disabled:opacity-50"
-                        >
-                          <ShoppingCart className="h-3.5 w-3.5" />
-                          <span>{isAdding ? "Adding..." : "Add to Cart"}</span>
-                        </button>
+                        {item.stock <= 0 ? (
+                          <button
+                            type="button"
+                            disabled
+                            className="col-span-2 flex items-center justify-center gap-1.5 rounded-xl border border-zinc-800 bg-zinc-900/60 py-2.5 text-xs font-bold text-zinc-500 cursor-not-allowed"
+                          >
+                            <span>Out of Stock</span>
+                          </button>
+                        ) : (
+                          <>
+                            <button
+                              type="button"
+                              disabled={isAdding}
+                              onClick={() => handleAddToCart(item, false)}
+                              className="flex items-center justify-center gap-1.5 rounded-xl border border-zinc-700 bg-zinc-800/80 py-2.5 text-xs font-bold text-zinc-200 transition hover:border-zinc-500 hover:bg-zinc-700 hover:text-white disabled:opacity-50"
+                            >
+                              <ShoppingCart className="h-3.5 w-3.5" />
+                              <span>{isAdding ? "Adding..." : "Add to Cart"}</span>
+                            </button>
 
-                        <button
-                          type="button"
-                          disabled={isAdding}
-                          onClick={() => handleAddToCart(item, true)}
-                          className="flex items-center justify-center gap-1.5 rounded-xl bg-red-600 py-2.5 text-xs font-bold text-white transition hover:bg-red-700 shadow-sm shadow-red-950/40 disabled:opacity-50"
-                        >
-                          <span>Buy Now</span>
-                          <ArrowRight className="h-3.5 w-3.5" />
-                        </button>
+                            <button
+                              type="button"
+                              disabled={isAdding}
+                              onClick={() => handleAddToCart(item, true)}
+                              className="flex items-center justify-center gap-1.5 rounded-xl bg-red-600 py-2.5 text-xs font-bold text-white transition hover:bg-red-700 shadow-sm shadow-red-950/40 disabled:opacity-50"
+                            >
+                              <span>Buy Now</span>
+                              <ArrowRight className="h-3.5 w-3.5" />
+                            </button>
+                          </>
+                        )}
                       </div>
                     </div>
                   </div>
