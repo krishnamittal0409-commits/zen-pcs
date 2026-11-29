@@ -1,0 +1,185 @@
+// app/terms/page.tsx
+"use client";
+
+import Navbar from "@/components/layout/Navbar";
+import Footer from "@/components/layout/Footer";
+import Link from "next/link";
+import {
+  FileText,
+  ShieldAlert,
+  CreditCard,
+  Truck,
+  Ban,
+  Wrench,
+  CheckCircle2,
+  HelpCircle,
+} from "lucide-react";
+
+export default function TermsAndConditionsPage() {
+  return (
+    <main className="min-h-screen bg-black text-white">
+      <Navbar />
+
+      {/* Hero Header */}
+      <section className="relative overflow-hidden border-b border-zinc-900 bg-gradient-to-b from-zinc-950 to-black px-6 py-16 lg:px-8">
+        <div className="mx-auto max-w-5xl">
+          <div className="inline-flex items-center gap-2 rounded-full border border-red-900/50 bg-red-950/30 px-3 py-1 text-xs font-semibold text-red-400 mb-4">
+            <FileText size={14} className="text-red-500" />
+            Legal Agreement & Terms of Service
+          </div>
+          <h1 className="text-4xl font-black tracking-tight sm:text-5xl text-white">
+            Terms & <span className="text-red-500">Conditions</span>
+          </h1>
+          <p className="mt-4 max-w-3xl text-sm leading-relaxed text-zinc-400">
+            Please read these terms carefully before placing an order on Zen PCs. By accessing our platform,
+            purchasing pre-built systems, or commissioning custom builds, you agree to these terms.
+          </p>
+
+          {/* Quick Sub-navigation */}
+          <div className="mt-8 flex flex-wrap gap-2 text-xs">
+            <Link
+              href="/terms"
+              className="rounded-lg bg-red-600 px-3.5 py-1.5 font-medium text-white shadow-sm"
+            >
+              Terms & Conditions
+            </Link>
+            <Link
+              href="/warranty-rma"
+              className="rounded-lg border border-zinc-800 bg-zinc-900/70 px-3.5 py-1.5 font-medium text-zinc-300 hover:border-zinc-700 hover:text-white transition"
+            >
+              Warranty & RMA Policy
+            </Link>
+            <Link
+              href="/privacy"
+              className="rounded-lg border border-zinc-800 bg-zinc-900/70 px-3.5 py-1.5 font-medium text-zinc-300 hover:border-zinc-700 hover:text-white transition"
+            >
+              Privacy Policy
+            </Link>
+          </div>
+        </div>
+      </section>
+
+      {/* Terms Body */}
+      <section className="mx-auto max-w-5xl px-6 py-14 lg:px-8 space-y-10">
+        {/* Section 1: Custom Build Contract */}
+        <div className="rounded-2xl border border-zinc-800 bg-zinc-900/30 p-8 space-y-4">
+          <h2 className="text-xl font-bold text-white flex items-center gap-2.5">
+            <span className="text-red-500">1.</span>
+            <span>Bespoke Build-to-Order Contract</span>
+          </h2>
+          <p className="text-xs text-zinc-300 leading-relaxed">
+            All personal computers purchased through Zen PCs—including both Custom Builder configurations and
+            pre-configured Ready PCs—are custom assembled and calibrated specifically upon order confirmation.
+            Submitting an order constitutes a binding contractual request for Zen PCs to procure components,
+            unseal manufacturer packaging, perform precision assembly, and conduct 72-hour thermal stress
+            testing.
+          </p>
+        </div>
+
+        {/* Section 2: Strict No-Return & No-Refund Policy */}
+        <div className="rounded-2xl border border-zinc-800 bg-zinc-900/30 p-8 space-y-4">
+          <h2 className="text-xl font-bold text-white flex items-center gap-2.5">
+            <span className="text-red-500">2.</span>
+            <span>No Returns & No Refunds Policy (All Sales Final)</span>
+          </h2>
+          <div className="rounded-xl border border-red-900/50 bg-red-950/20 p-4 text-xs text-red-300 space-y-2">
+            <p className="font-semibold text-red-400">Strict All-Sales-Final Policy:</p>
+            <p className="leading-relaxed">
+              Due to the bespoke, customized nature of high-end personal computing hardware and individual
+              OEM warranty registrations, <strong>Zen PCs operates under a strict NO RETURNS and NO CASH
+              REFUNDS policy</strong> once an order is placed and component unboxing or assembly has commenced.
+            </p>
+            <p className="leading-relaxed text-zinc-400">
+              Buyer remorse, change of mind, external financial delays, or personal incompatibility do not
+              qualify for cancellation or refund. Any defective or non-functional component received is
+              strictly covered under our <strong>3-Year Warranty & RMA Replacement Protocol</strong>.
+            </p>
+          </div>
+        </div>
+
+        {/* Section 3: 3-Year Warranty & Service Terms */}
+        <div className="rounded-2xl border border-zinc-800 bg-zinc-900/30 p-8 space-y-4">
+          <h2 className="text-xl font-bold text-white flex items-center gap-2.5">
+            <span className="text-red-500">3.</span>
+            <span>3-Year Warranty & 3 Free Services Terms</span>
+          </h2>
+          <ul className="text-xs text-zinc-300 space-y-2.5 list-disc pl-5 leading-relaxed">
+            <li>
+              <strong>3-Year System Warranty: </strong> Zen PCs provides three (3) years of diagnostic
+              support, labor-free component replacements, and technical troubleshooting from the date of
+              delivery.
+            </li>
+            <li>
+              <strong>3 Free Annual Maintenance Sessions: </strong> Every system includes three (3) free
+              deep-cleaning and thermal repaste sessions during the warranty period.
+            </li>
+            <li>
+              <strong>Customer Logistics Obligation: </strong> While all technician labor, thermal paste, and
+              cleaning consumables are 100% free of charge, all two-way courier shipping and transit
+              insurance fees to and from the Zen workshop are the sole responsibility of the customer.
+            </li>
+            <li>
+              <strong>Voiding Conditions: </strong> Physical drops, liquid spills, tampering with component
+              serial numbers, unauthorized VBIOS/BIOS flashes, or crypto-mining electrical degradation void
+              warranty eligibility.
+            </li>
+          </ul>
+        </div>
+
+        {/* Section 4: Payment Terms (Online & COD) */}
+        <div className="rounded-2xl border border-zinc-800 bg-zinc-900/30 p-8 space-y-4">
+          <h2 className="text-xl font-bold text-white flex items-center gap-2.5">
+            <span className="text-red-500">4.</span>
+            <span>Payment Options & Authorization</span>
+          </h2>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
+            <div className="rounded-xl border border-zinc-800 bg-black/40 p-4 space-y-2">
+              <h4 className="font-semibold text-white">Online Gateway (Razorpay)</h4>
+              <p className="text-zinc-400 leading-relaxed">
+                Online orders are processed securely via Razorpay with HMAC-SHA256 verification. Orders are
+                confirmed only after the bank and gateway provide a successful payment signature authorization.
+              </p>
+            </div>
+
+            <div className="rounded-xl border border-zinc-800 bg-black/40 p-4 space-y-2">
+              <h4 className="font-semibold text-white">Cash on Delivery / Pay on Setup</h4>
+              <p className="text-zinc-400 leading-relaxed">
+                COD orders are confirmed via phone audit. Payment is collected in full upon delivery and
+                initial boot verification by our delivery technician prior to handing over possession.
+              </p>
+            </div>
+          </div>
+        </div>
+
+        {/* Section 5: Shipping, Transit & Delivery */}
+        <div className="rounded-2xl border border-zinc-800 bg-zinc-900/30 p-8 space-y-4">
+          <h2 className="text-xl font-bold text-white flex items-center gap-2.5">
+            <span className="text-red-500">5.</span>
+            <span>Insured Transit & Delivery Acceptance</span>
+          </h2>
+          <p className="text-xs text-zinc-300 leading-relaxed">
+            All shipments are packed in heavy-duty double-corrugated crates with custom expanding foam cushions
+            around internal graphics cards. Customers are required to record an unbroken unboxing video. In the
+            rare event of physical transit damage, notification must be submitted within 24 hours of delivery
+            with video evidence to initiate expedited insurer claims.
+          </p>
+        </div>
+
+        {/* Section 6: Limitation of Liability */}
+        <div className="rounded-2xl border border-zinc-800 bg-zinc-900/30 p-8 space-y-4">
+          <h2 className="text-xl font-bold text-white flex items-center gap-2.5">
+            <span className="text-red-500">6.</span>
+            <span>Limitation of Liability</span>
+          </h2>
+          <p className="text-xs text-zinc-400 leading-relaxed">
+            Zen PCs is not liable for indirect, incidental, or consequential damages resulting from system
+            downtime, loss of personal data, or third-party software updates. Customers are solely responsible
+            for maintaining external backups of critical data prior to submitting systems for maintenance or RMA.
+          </p>
+        </div>
+      </section>
+
+      <Footer />
+    </main>
+  );
+}

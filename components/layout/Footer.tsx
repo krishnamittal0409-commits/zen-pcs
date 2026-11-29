@@ -10,10 +10,10 @@ export default function Footer() {
       <div className="border-b border-zinc-900 py-6">
         <div className="mx-auto max-w-7xl px-6 lg:px-8">
           <div className="grid grid-cols-2 gap-4 sm:grid-cols-4 text-xs">
-            <div className="flex items-center gap-2.5">
+            <Link href="/warranty-rma" className="flex items-center gap-2.5 transition hover:opacity-80">
               <ShieldCheck className="h-4 w-4 text-red-500 shrink-0" />
-              <span className="font-medium text-zinc-300">3-Year On-Site Warranty</span>
-            </div>
+              <span className="font-medium text-zinc-300">3-Yr Warranty (3 Free Services)</span>
+            </Link>
             <div className="flex items-center gap-2.5">
               <Truck className="h-4 w-4 text-red-500 shrink-0" />
               <span className="font-medium text-zinc-300">White-Glove Pan-India Delivery</span>
@@ -98,13 +98,23 @@ export default function Footer() {
                 </Link>
               </li>
               <li>
-                <Link href="/support" className="hover:text-white transition">
-                  Help & FAQs
+                <Link href="/warranty-rma" className="hover:text-white transition">
+                  Warranty & RMA Policy
+                </Link>
+              </li>
+              <li>
+                <Link href="/terms" className="hover:text-white transition">
+                  Terms & Conditions
+                </Link>
+              </li>
+              <li>
+                <Link href="/privacy" className="hover:text-white transition">
+                  Privacy Policy
                 </Link>
               </li>
               <li>
                 <Link href="/support" className="hover:text-white transition">
-                  Warranty & RMA
+                  Help & FAQs
                 </Link>
               </li>
             </ul>
@@ -113,24 +123,28 @@ export default function Footer() {
           {/* Payment Methods */}
           <div>
             <h4 className="text-xs font-bold uppercase tracking-wider text-white mb-3">
-              Payment Methods
+              Payment & Security
             </h4>
             <p className="text-xs text-zinc-400 leading-relaxed mb-3">
-              We accept Credit Cards, Debit Cards (Visa, MasterCard, RuPay), and Net Banking across all major banks.
+              Online UPI, Cards (Visa, MasterCard, RuPay), and Cash on Delivery / Pay on Setup across India.
             </p>
             <div className="flex flex-wrap gap-1.5 text-[10px]">
               <span className="rounded border border-zinc-800 bg-zinc-900 px-2 py-0.5 text-zinc-300">Visa</span>
               <span className="rounded border border-zinc-800 bg-zinc-900 px-2 py-0.5 text-zinc-300">MasterCard</span>
               <span className="rounded border border-zinc-800 bg-zinc-900 px-2 py-0.5 text-zinc-300">RuPay</span>
-              <span className="rounded border border-zinc-800 bg-zinc-900 px-2 py-0.5 text-zinc-300">Net Banking</span>
-              <span className="rounded border border-zinc-800 bg-zinc-900 px-2 py-0.5 text-zinc-300">Doorstep POS</span>
+              <span className="rounded border border-zinc-800 bg-zinc-900 px-2 py-0.5 text-zinc-300">UPI / QR</span>
+              <span className="rounded border border-zinc-800 bg-zinc-900 px-2 py-0.5 text-zinc-300">Cash on Delivery</span>
             </div>
           </div>
         </div>
 
         <div className="mt-12 border-t border-zinc-900 pt-6 flex flex-col sm:flex-row items-center justify-between text-xs text-zinc-400 gap-4">
-          <p>© {new Date().getFullYear()} Zen PCs. All rights reserved.</p>
-          <p>BCA Minor Project Implementation</p>
+          <p>© {new Date().getFullYear()} Zen PCs. All rights reserved. • BCA Minor Project</p>
+          <div className="flex items-center gap-5 text-[11px] text-zinc-400">
+            <Link href="/terms" className="hover:text-white transition">Terms & Conditions</Link>
+            <Link href="/privacy" className="hover:text-white transition">Privacy Policy</Link>
+            <Link href="/warranty-rma" className="hover:text-white transition">Warranty & RMA</Link>
+          </div>
         </div>
       </div>
     </footer>
