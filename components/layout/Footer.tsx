@@ -69,6 +69,11 @@ export default function Footer() {
                 </Link>
               </li>
               <li>
+                <Link href="/components" className="hover:text-white transition">
+                  Components & Upgrades
+                </Link>
+              </li>
+              <li>
                 <Link href="/bring-your-parts" className="hover:text-white transition">
                   Bring Your Own Parts (BYOP)
                 </Link>

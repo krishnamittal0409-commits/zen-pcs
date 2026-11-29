@@ -5,7 +5,7 @@ import Features from "@/components/home/Features";
 import FeaturedPCs from "@/components/home/FeaturedPCs";
 import Footer from "@/components/layout/Footer";
 import Link from "next/link";
-import { Wrench, Gauge, ArrowRight } from "lucide-react";
+import { Wrench, Gauge, ArrowRight, Zap } from "lucide-react";
 
 export default function Home() {
   return (
@@ -13,11 +13,43 @@ export default function Home() {
       <Navbar />
       <Hero />
 
-      {/* Dual Feature Spotlight - Zero overlapping, clean natural flow */}
+      {/* Triple Feature Spotlight - Zero overlapping, clean natural flow */}
       <section className="bg-black px-6 py-10 lg:px-8">
         <div className="mx-auto max-w-7xl">
-          <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
-            {/* Card 1: Bring Your Own Parts */}
+          <div className="grid grid-cols-1 gap-6 md:grid-cols-3">
+            {/* Card 1: Individual Hardware Components */}
+            <div className="flex flex-col justify-between rounded-2xl border border-zinc-800 bg-zinc-900/40 p-7 transition hover:border-zinc-700">
+              <div>
+                <div className="flex items-center justify-between">
+                  <div className="rounded-xl bg-red-600/10 p-2.5 text-red-500">
+                    <Zap className="h-5 w-5" />
+                  </div>
+                  <span className="rounded bg-zinc-800 px-2.5 py-0.5 text-[11px] font-semibold text-zinc-300">
+                    145+ Genuine Parts
+                  </span>
+                </div>
+
+                <h3 className="mt-5 text-xl font-bold text-white">
+                  Components & Upgrades
+                </h3>
+
+                <p className="mt-2 text-xs leading-relaxed text-zinc-400">
+                  Looking to upgrade your rig? Buy standalone GPUs, Tier-A Gold PSUs, NVMe SSDs, RAM, and thermal paste with official manufacturer warranty and zero assembly fee.
+                </p>
+              </div>
+
+              <div className="mt-6 border-t border-zinc-800/80 pt-4">
+                <Link
+                  href="/components"
+                  className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-red-500 hover:text-red-400"
+                >
+                  <span>Shop Individual Parts</span>
+                  <ArrowRight className="h-3.5 w-3.5" />
+                </Link>
+              </div>
+            </div>
+
+            {/* Card 2: Bring Your Own Parts */}
             <div className="flex flex-col justify-between rounded-2xl border border-zinc-800 bg-zinc-900/40 p-7 transition hover:border-zinc-700">
               <div>
                 <div className="flex items-center justify-between">
@@ -50,7 +82,7 @@ export default function Home() {
               </div>
             </div>
 
-            {/* Card 2: FPS Calculator */}
+            {/* Card 3: FPS Calculator */}
             <div className="flex flex-col justify-between rounded-2xl border border-zinc-800 bg-zinc-900/40 p-7 transition hover:border-zinc-700">
               <div>
                 <div className="flex items-center justify-between">

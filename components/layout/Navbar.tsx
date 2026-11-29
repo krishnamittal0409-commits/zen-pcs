@@ -15,6 +15,7 @@ const supabase = createClient();
 const DESKTOP_NAV_LINKS = [
   { href: "/ready-pcs", label: "Ready PCs" },
   { href: "/pc-builder", label: "Custom Builder" },
+  { href: "/components", label: "Components" },
   { href: "/bring-your-parts", label: "Bring Your Own Parts" },
   { href: "/fps-calculator", label: "FPS Calculator" },
   { href: "/support", label: "Support" },
@@ -24,6 +25,7 @@ const MOBILE_NAV_LINKS = [
   { href: "/", label: "Home" },
   { href: "/ready-pcs", label: "Ready PCs" },
   { href: "/pc-builder", label: "Custom Builder" },
+  { href: "/components", label: "Components" },
   { href: "/bring-your-parts", label: "Bring Your Own Parts" },
   { href: "/fps-calculator", label: "FPS Calculator" },
   { href: "/support", label: "Support" },
