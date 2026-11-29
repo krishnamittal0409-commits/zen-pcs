@@ -20,7 +20,9 @@ import {
   Sparkles,
   ArrowRight,
   ExternalLink,
+  AlertTriangle,
 } from "lucide-react";
+import { calculateWarrantyRecord, WarrantyRecord } from "@/lib/warranty";
 
 const supabase = createClient();
 
@@ -35,6 +37,9 @@ interface Order {
   id: number;
   total: number;
   status: string;
+  customer_name?: string;
+  customer_phone?: string;
+  customer_address?: string;
   created_at: string;
   items: OrderItem[];
 }
@@ -147,96 +152,6 @@ function getStatusBadgeStyle(status: string = ""): string {
   return "border-emerald-500/30 bg-emerald-500/10 text-emerald-400";
 }
 
-interface WarrantyInfo {
-  isActive: boolean;
-  isPending: boolean;
-  isCancelled: boolean;
-  startDateFormatted: string | null;
-  endDateFormatted: string | null;
-  daysRemaining: number;
-  yearsRemaining: number;
-  freeServicesTotal: number;
-  statusBadge: string;
-}
-
-function calculateOrderWarranty(status: string = "", createdAt: string): WarrantyInfo {
-  const s = status.toLowerCase();
-  const isCancelled = s.includes("cancel");
-
-  // Warranty officially starts on confirmed orders that have been shipped or completed
-  const isShippedOrCompleted =
-    !isCancelled &&
-    (s.includes("shipped") ||
-      s.includes("complete") ||
-      s.includes("delivered") ||
-      s.includes("transit") ||
-      s.includes("dispatch"));
-
-  if (isCancelled) {
-    return {
-      isActive: false,
-      isPending: false,
-      isCancelled: true,
-      startDateFormatted: null,
-      endDateFormatted: null,
-      daysRemaining: 0,
-      yearsRemaining: 0,
-      freeServicesTotal: 0,
-      statusBadge: "Warranty Void (Cancelled)",
-    };
-  }
-
-  if (isShippedOrCompleted) {
-    const rawStart = new Date(createdAt);
-    const startDate = isNaN(rawStart.getTime()) ? new Date() : rawStart;
-
-    const endDate = new Date(startDate);
-    endDate.setFullYear(endDate.getFullYear() + 3);
-
-    const now = new Date();
-    const diffTime = endDate.getTime() - now.getTime();
-    const daysRemaining = Math.max(0, Math.ceil(diffTime / (1000 * 60 * 60 * 24)));
-    const yearsRemaining = +(daysRemaining / 365).toFixed(1);
-
-    const startDateFormatted = startDate.toLocaleDateString("en-IN", {
-      year: "numeric",
-      month: "short",
-      day: "numeric",
-    });
-
-    const endDateFormatted = endDate.toLocaleDateString("en-IN", {
-      year: "numeric",
-      month: "short",
-      day: "numeric",
-    });
-
-    return {
-      isActive: true,
-      isPending: false,
-      isCancelled: false,
-      startDateFormatted,
-      endDateFormatted,
-      daysRemaining,
-      yearsRemaining,
-      freeServicesTotal: 3,
-      statusBadge: "Active (3-Year Coverage)",
-    };
-  }
-
-  // Pending activation upon dispatch
-  return {
-    isActive: false,
-    isPending: true,
-    isCancelled: false,
-    startDateFormatted: null,
-    endDateFormatted: null,
-    daysRemaining: 3 * 365,
-    yearsRemaining: 3,
-    freeServicesTotal: 3,
-    statusBadge: "Activates Upon Delivery",
-  };
-}
-
 export default function OrdersPage() {
   const { user, loading: authLoading, signInWithGoogle } = useAuth();
   const [orders, setOrders] = useState<Order[]>([]);
@@ -253,7 +168,7 @@ export default function OrdersPage() {
     async function fetchOrders() {
       const { data: ordersData } = await supabase
         .from("orders")
-        .select("id, total, status, created_at")
+        .select("id, total, status, customer_name, customer_phone, customer_address, created_at")
         .order("created_at", { ascending: false });
 
       if (!ordersData || ordersData.length === 0) {
@@ -403,56 +318,93 @@ export default function OrdersPage() {
           <div className="space-y-8">
             {/* Warranty & Orders Quick Stats Banner */}
             {(() => {
-              const activeWarrantiesCount = orders.filter(
-                (o) => calculateOrderWarranty(o.status, o.created_at).isActive
-              ).length;
-              const pendingWarrantiesCount = orders.filter(
-                (o) => calculateOrderWarranty(o.status, o.created_at).isPending
-              ).length;
+              const warrantyRecords = orders.map((o) => calculateWarrantyRecord(o));
+              const activeWarrantiesCount = warrantyRecords.filter((w) => w.isActive).length;
+              const pendingWarrantiesCount = warrantyRecords.filter((w) => w.isPending).length;
+              const serviceDueCount = warrantyRecords.filter((w) => w.annualServiceDue).length;
 
               return (
-                <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-                  <div className="rounded-2xl border border-zinc-800 bg-zinc-950/80 p-5 shadow-lg">
-                    <div className="flex items-center justify-between">
-                      <span className="text-xs font-bold uppercase tracking-wider text-zinc-500">
-                        Total Orders
-                      </span>
-                      <Package className="h-4 w-4 text-zinc-400" />
-                    </div>
-                    <div className="mt-2 text-2xl font-black text-white">{orders.length}</div>
-                    <p className="mt-1 text-[11px] text-zinc-400">Custom rigs & verified components</p>
-                  </div>
+                <div className="space-y-4">
+                  {/* Global 1-Year Annual Service Alert Banner */}
+                  {serviceDueCount > 0 && (
+                    <div className="rounded-3xl border border-orange-500/50 bg-gradient-to-r from-orange-950/40 via-zinc-950 to-zinc-950 p-6 shadow-2xl">
+                      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+                        <div className="flex items-start gap-3.5">
+                          <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border border-orange-500/50 bg-orange-500/20 text-orange-400">
+                            <AlertTriangle className="h-6 w-6 animate-pulse" />
+                          </div>
+                          <div>
+                            <div className="flex flex-wrap items-center gap-2">
+                              <h3 className="text-base font-bold text-white sm:text-lg">
+                                Annual Maintenance Milestone Alert ({serviceDueCount} Build{serviceDueCount > 1 ? "s" : ""})
+                              </h3>
+                              <span className="rounded-full border border-orange-500/40 bg-orange-500/20 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-orange-300">
+                                1-Year Service Recommended
+                              </span>
+                            </div>
+                            <p className="mt-1 text-xs text-zinc-300 leading-relaxed max-w-2xl">
+                              Your PC has reached its 1-year runtime milestone! High-performance gaming rigs require annual cooling loop inspection, Arctic MX-6 thermal compound repasting, and deep dust extraction to prevent thermal throttling and fan bearing wear.
+                            </p>
+                            <p className="mt-1 text-[11px] text-zinc-400">
+                              • <strong>100% Free Labor:</strong> 3 Complimentary annual services are included with every Zen PCs build (logistics customer-borne). Unclaimed sessions expire after 3 years.
+                            </p>
+                          </div>
+                        </div>
 
-                  <div className="rounded-2xl border border-emerald-500/30 bg-emerald-950/15 p-5 shadow-lg">
-                    <div className="flex items-center justify-between">
-                      <span className="text-xs font-bold uppercase tracking-wider text-emerald-400">
-                        Active 3-Year Warranties
-                      </span>
-                      <ShieldCheck className="h-4 w-4 text-emerald-400" />
+                        <Link
+                          href="/support?category=warranty"
+                          className="inline-flex shrink-0 items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-orange-600 to-red-600 px-5 py-3 text-xs font-bold text-white shadow-lg shadow-orange-950/50 transition hover:from-orange-500 hover:to-red-500"
+                        >
+                          <Wrench className="h-4 w-4" />
+                          Book Free Service Now
+                        </Link>
+                      </div>
                     </div>
-                    <div className="mt-2 text-2xl font-black text-white">
-                      {activeWarrantiesCount}{" "}
-                      <span className="text-xs font-normal text-zinc-400">
-                        ({pendingWarrantiesCount} pending dispatch)
-                      </span>
-                    </div>
-                    <p className="mt-1 text-[11px] text-emerald-300/80">Full hardware diagnostic & RMA coverage</p>
-                  </div>
+                  )}
 
-                  <div className="rounded-2xl border border-zinc-800 bg-zinc-950/80 p-5 shadow-lg">
-                    <div className="flex items-center justify-between">
-                      <span className="text-xs font-bold uppercase tracking-wider text-zinc-500">
-                        Free Annual Maintenance
-                      </span>
-                      <Wrench className="h-4 w-4 text-red-500" />
+                  <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+                    <div className="rounded-2xl border border-zinc-800 bg-zinc-950/80 p-5 shadow-lg">
+                      <div className="flex items-center justify-between">
+                        <span className="text-xs font-bold uppercase tracking-wider text-zinc-500">
+                          Total Orders
+                        </span>
+                        <Package className="h-4 w-4 text-zinc-400" />
+                      </div>
+                      <div className="mt-2 text-2xl font-black text-white">{orders.length}</div>
+                      <p className="mt-1 text-[11px] text-zinc-400">Custom rigs & verified components</p>
                     </div>
-                    <div className="mt-2 text-2xl font-black text-white">
-                      {activeWarrantiesCount * 3}{" "}
-                      <span className="text-xs font-normal text-zinc-400">Complimentary Sessions</span>
+
+                    <div className="rounded-2xl border border-emerald-500/30 bg-emerald-950/15 p-5 shadow-lg">
+                      <div className="flex items-center justify-between">
+                        <span className="text-xs font-bold uppercase tracking-wider text-emerald-400">
+                          Active 3-Year Warranties
+                        </span>
+                        <ShieldCheck className="h-4 w-4 text-emerald-400" />
+                      </div>
+                      <div className="mt-2 text-2xl font-black text-white">
+                        {activeWarrantiesCount}{" "}
+                        <span className="text-xs font-normal text-zinc-400">
+                          ({pendingWarrantiesCount} pending dispatch)
+                        </span>
+                      </div>
+                      <p className="mt-1 text-[11px] text-emerald-300/80">Full hardware diagnostic & RMA coverage</p>
                     </div>
-                    <p className="mt-1 text-[11px] text-zinc-400">
-                      Deep-clean & thermal repaste (labor 100% free)
-                    </p>
+
+                    <div className="rounded-2xl border border-zinc-800 bg-zinc-950/80 p-5 shadow-lg">
+                      <div className="flex items-center justify-between">
+                        <span className="text-xs font-bold uppercase tracking-wider text-zinc-500">
+                          Free Annual Maintenance
+                        </span>
+                        <Wrench className="h-4 w-4 text-red-500" />
+                      </div>
+                      <div className="mt-2 text-2xl font-black text-white">
+                        {activeWarrantiesCount * 3}{" "}
+                        <span className="text-xs font-normal text-zinc-400">Complimentary Sessions</span>
+                      </div>
+                      <p className="mt-1 text-[11px] text-zinc-400">
+                        Deep-clean & thermal repaste (labor 100% free)
+                      </p>
+                    </div>
                   </div>
                 </div>
               );
@@ -461,7 +413,7 @@ export default function OrdersPage() {
             {orders.map((order) => {
               const { currentStageIndex, isCancelled, isFullyCompleted, statusLabel } =
                 getOrderStageProgress(order.status);
-              const warranty = calculateOrderWarranty(order.status, order.created_at);
+              const warranty = calculateWarrantyRecord(order);
 
               return (
                 <div
@@ -666,6 +618,51 @@ export default function OrdersPage() {
                       </Link>
                     </div>
 
+                    {/* Specific 1-Year Alert inside this order card */}
+                    {warranty.annualServiceDue && (
+                      <div className="mt-4 rounded-xl border border-orange-500/50 bg-gradient-to-r from-orange-950/40 via-zinc-950 to-zinc-950 p-4 shadow-md">
+                        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                          <div className="flex items-start gap-2.5">
+                            <AlertTriangle className="h-5 w-5 text-orange-400 shrink-0 mt-0.5 animate-pulse" />
+                            <div>
+                              <div className="flex items-center gap-2">
+                                <strong className="text-xs font-bold text-orange-300">
+                                  ⚠️ Year {warranty.serviceMilestoneYear} Milestone: Complimentary Annual Service Due!
+                                </strong>
+                                <span className="rounded-full bg-orange-500/20 px-2 py-0.5 text-[10px] font-bold text-orange-300">
+                                  Service #{warranty.servicesClaimed + 1} of 3
+                                </span>
+                              </div>
+                              <p className="mt-1 text-[11px] text-zinc-300 leading-relaxed">
+                                This system has been operational for {warranty.yearsElapsed} years. Redeem your complimentary annual deep-clean and Arctic MX-6 thermal repaste session to protect silicon integrity and boost headroom.
+                              </p>
+                            </div>
+                          </div>
+
+                          <Link
+                            href="/support?category=warranty"
+                            className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-lg bg-orange-600 px-3.5 py-2 text-xs font-bold text-white transition hover:bg-orange-500 shadow-md shadow-orange-950/40"
+                          >
+                            <Wrench className="h-3.5 w-3.5" />
+                            Claim Free Service #{warranty.servicesClaimed + 1}
+                          </Link>
+                        </div>
+                      </div>
+                    )}
+
+                    {/* Expired after 3 years notice */}
+                    {warranty.isExpired && (
+                      <div className="mt-4 rounded-xl border border-zinc-800 bg-zinc-900/60 p-4 text-xs text-zinc-400">
+                        <div className="flex items-center gap-2 font-bold text-zinc-300">
+                          <ShieldAlert className="h-4 w-4 text-zinc-500" />
+                          3-Year Coverage Term Concluded ({warranty.endDateFormatted})
+                        </div>
+                        <p className="mt-1 text-[11px] text-zinc-500">
+                          This system has completed its full 36-month comprehensive coverage. Under Zen PCs terms, all complimentary annual service sessions expire when the 3-year term concludes.
+                        </p>
+                      </div>
+                    )}
+
                     {/* Dates & Coverage Details Grid */}
                     {warranty.isActive ? (
                       <div className="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-3">
@@ -701,22 +698,56 @@ export default function OrdersPage() {
                               {warranty.endDateFormatted}
                             </strong>
                           </div>
-                          <span className="mt-1 block text-[11px] text-emerald-300/80 font-medium">
-                            Full 3-Year Component & Diagnostics Coverage
+                          {/* Elapsed Timeline progress bar */}
+                          <div className="mt-2 h-1.5 w-full rounded-full bg-zinc-800 overflow-hidden">
+                            <div
+                              className="h-full bg-emerald-500 rounded-full transition-all"
+                              style={{ width: `${warranty.percentElapsed}%` }}
+                            />
+                          </div>
+                          <span className="mt-1 block text-[10px] text-emerald-300/80 font-medium">
+                            {warranty.percentElapsed}% of 3-Year Term Elapsed
                           </span>
                         </div>
 
                         {/* Complimentary Services */}
                         <div className="rounded-xl border border-zinc-800/80 bg-zinc-900/60 p-4">
-                          <span className="block text-[10px] font-bold uppercase tracking-wider text-zinc-400">
-                            Annual Maintenance Included
-                          </span>
+                          <div className="flex items-center justify-between">
+                            <span className="block text-[10px] font-bold uppercase tracking-wider text-zinc-400">
+                              Free Annual Services
+                            </span>
+                            <span className="text-[10px] font-bold text-red-400">
+                              {warranty.servicesClaimed}/3 Claimed
+                            </span>
+                          </div>
+
                           <div className="mt-1 flex items-center gap-2">
                             <Wrench className="h-4 w-4 text-red-400" />
-                            <strong className="text-base font-bold text-white">3 Free Services</strong>
+                            <strong className="text-base font-bold text-white">
+                              {warranty.servicesRemaining} Service{warranty.servicesRemaining === 1 ? "" : "s"} Left
+                            </strong>
                           </div>
-                          <span className="mt-1 block text-[11px] text-zinc-400">
-                            Deep clean & thermal repaste (labor free, customer shipping)
+
+                          {/* Visual Session Pills */}
+                          <div className="mt-2 flex gap-1.5">
+                            {[1, 2, 3].map((num) => {
+                              const isClaimed = num <= warranty.servicesClaimed;
+                              return (
+                                <span
+                                  key={num}
+                                  className={`flex-1 rounded py-0.5 text-center text-[9px] font-bold ${
+                                    isClaimed
+                                      ? "bg-zinc-800 text-zinc-500 line-through"
+                                      : "bg-red-500/20 text-red-300 border border-red-500/30"
+                                  }`}
+                                >
+                                  Yr {num}: {isClaimed ? "Done" : "Free"}
+                                </span>
+                              );
+                            })}
+                          </div>
+                          <span className="mt-1 block text-[10px] text-zinc-500">
+                            Unclaimed sessions expire after 3 years
                           </span>
                         </div>
                       </div>

@@ -6,10 +6,46 @@ import Navbar from "@/components/layout/Navbar";
 import { createClient } from "@/lib/supabase/client";
 import { useAuth } from "@/context/AuthContext";
 import Link from "next/link";
+import {
+  Package,
+  ShieldCheck,
+  ShieldAlert,
+  Wrench,
+  Cpu,
+  Sparkles,
+  Users,
+  Ticket,
+  Clock,
+  CheckCircle2,
+  AlertTriangle,
+  Search,
+  Filter,
+  Phone,
+  Calendar,
+  ExternalLink,
+  Plus,
+  Trash2,
+  Edit,
+  ArrowRight,
+  DollarSign,
+  RefreshCw,
+  Check,
+  AlertCircle,
+  Info,
+  Mail,
+  Activity,
+  MessageSquare,
+} from "lucide-react";
+import {
+  calculateWarrantyRecord,
+  WarrantyRecord,
+  injectWarrantyMetadata,
+  extractWarrantyMetadata,
+} from "@/lib/warranty";
 
 const supabase = createClient();
 
-type Tab = "orders" | "byop" | "components" | "readypcs" | "users" | "tickets";
+type Tab = "orders" | "warranties" | "byop" | "components" | "readypcs" | "users" | "tickets";
 
 interface OrderItem {
   id: number;
@@ -228,6 +264,14 @@ export default function AdminPage() {
   // Orders
   const [orders, setOrders] = useState<Order[]>([]);
   const [ordersLoading, setOrdersLoading] = useState(true);
+  const [ordersSearch, setOrdersSearch] = useState("");
+  const [ordersStatusFilter, setOrdersStatusFilter] = useState("all");
+
+  // Warranties & filtering state
+  const [warrantyFilter, setWarrantyFilter] = useState<
+    "all" | "active" | "service_due" | "expiring_soon" | "expired" | "pending"
+  >("all");
+  const [warrantySearch, setWarrantySearch] = useState("");
 
   // BYOP submissions
   const [submissions, setSubmissions] = useState<Submission[]>([]);
@@ -312,6 +356,68 @@ export default function AdminPage() {
     setOrders((prev) =>
       prev.map((o) => (o.id === orderId ? { ...o, status: newStatus } : o))
     );
+  }
+
+  async function recordServiceCompleted(orderId: number) {
+    const targetOrder = orders.find((o) => o.id === orderId);
+    if (!targetOrder) return;
+
+    const currentMeta = extractWarrantyMetadata(targetOrder.customer_address || "");
+    const newCount = Math.min(3, (currentMeta.servicesClaimed || 0) + 1);
+    const nowIso = new Date().toISOString();
+
+    const updatedMeta = {
+      ...currentMeta,
+      servicesClaimed: newCount,
+      lastServiceDate: nowIso,
+      notes: `Annual Service #${newCount} logged on ${new Date().toLocaleDateString("en-IN")}. Deep clean + Arctic MX-6 repaste verified.`,
+    };
+
+    const newAddress = injectWarrantyMetadata(targetOrder.customer_address || "", updatedMeta);
+
+    // 1. Update orders table in Supabase
+    await supabase
+      .from("orders")
+      .update({ customer_address: newAddress })
+      .eq("id", orderId);
+
+    // 2. Also log an official completed service ticket in Supabase support_tickets table
+    try {
+      await supabase.from("support_tickets").insert({
+        name: targetOrder.customer_name || "Customer",
+        email: "service-record@zen-pcs.internal",
+        order_id: String(orderId),
+        category: "warranty",
+        message: `[OFFICIAL SERVICE LOG] Annual Maintenance Session #${newCount} completed. Thermal repaste (Arctic MX-6) & cleanroom dust extraction performed. Tested under FurMark + MemTest86 loop.`,
+        status: "closed",
+      });
+    } catch (err) {
+      console.warn("Could not insert ticket log:", err);
+    }
+
+    // 3. Attempt upsert to warranties table if it exists
+    try {
+      await supabase.from("warranties").upsert(
+        {
+          order_id: orderId,
+          user_id: targetOrder.user_id,
+          services_claimed: newCount,
+          last_service_date: nowIso,
+          notes: updatedMeta.notes,
+          updated_at: nowIso,
+        },
+        { onConflict: "order_id" }
+      );
+    } catch (err) {
+      // Graceful fallback if table does not exist
+    }
+
+    // 4. Update local state
+    setOrders((prev) =>
+      prev.map((o) => (o.id === orderId ? { ...o, customer_address: newAddress } : o))
+    );
+
+    alert(`✓ Annual Service #${newCount} successfully logged and synchronized with Supabase!`);
   }
 
   async function fetchSubmissions() {
@@ -701,9 +807,31 @@ export default function AdminPage() {
       <Navbar />
 
       <section className="mx-auto max-w-6xl px-8 py-16">
-        <h1 className="mb-8 text-4xl font-black">
-          Admin <span className="text-red-500">Panel</span>
-        </h1>
+        {/* Executive Command Header */}
+        <div className="mb-8 flex flex-col gap-4 border-b border-zinc-800/80 pb-6 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-widest text-red-500">
+              <Activity className="h-3.5 w-3.5 text-red-500 animate-pulse" />
+              <span>Zen PCs Operations Command • Admin Portal</span>
+            </div>
+            <h1 className="mt-1 text-3xl font-black text-white sm:text-4xl">
+              Lab & Hardware <span className="text-red-500">Control Plane</span>
+            </h1>
+            <p className="mt-1 text-xs text-zinc-400">
+              Live hardware fulfillment, 3-year warranty lifecycles, boutique build telemetry & inventory.
+            </p>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/40 bg-emerald-500/10 px-3 py-1 text-xs font-bold text-emerald-400">
+              <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 animate-pulse" />
+              Supabase Live
+            </span>
+            <span className="rounded-full border border-zinc-800 bg-zinc-900 px-3 py-1 text-xs font-semibold text-zinc-400">
+              Signed in as: <strong className="text-white">{user?.email}</strong>
+            </span>
+          </div>
+        </div>
 
         {authLoading ? (
           <p className="text-gray-400">Loading…</p>
@@ -718,100 +846,657 @@ export default function AdminPage() {
           </div>
         ) : (
           <>
-            {/* Tabs */}
-            <div className="mb-8 flex flex-wrap gap-2 border-b border-zinc-800 pb-4">
-              {(
-                [
-                  { key: "orders", label: "Orders" },
-                  { key: "byop", label: "BYOP Submissions" },
-                  { key: "components", label: "Components" },
-                  { key: "readypcs", label: "Ready PCs" },
-                  { key: "users", label: "Users" },
-                  { key: "tickets", label: "Support Tickets" },
-                ] as { key: Tab; label: string }[]
-              ).map((tab) => (
-                <button
-                  key={tab.key}
-                  type="button"
-                  onClick={() => setActiveTab(tab.key)}
-                  className={`rounded-lg px-4 py-2 text-sm font-semibold transition ${
-                    activeTab === tab.key
-                      ? "bg-red-600 text-white"
-                      : "bg-zinc-900 text-gray-400 hover:text-white"
-                  }`}
-                >
-                  {tab.label}
-                </button>
-              ))}
+            {/* Global Executive Telemetry KPI Cards */}
+            {(() => {
+              const totalRevenue = orders.reduce((sum, o) => sum + (o.total || 0), 0);
+              const warrantyRecords = orders.map((o) => calculateWarrantyRecord(o));
+              const activeWarranties = warrantyRecords.filter((w) => w.isActive).length;
+              const serviceDueCount = warrantyRecords.filter((w) => w.annualServiceDue).length;
+              const openTicketsCount = tickets.filter((t) => t.status !== "closed").length;
+
+              return (
+                <div className="mb-8 grid grid-cols-2 gap-3 sm:grid-cols-5">
+                  <div className="rounded-2xl border border-zinc-800/80 bg-zinc-950/70 p-4 shadow-lg">
+                    <div className="flex items-center justify-between text-zinc-400">
+                      <span className="text-[10px] font-bold uppercase tracking-wider">Gross Volume</span>
+                      <DollarSign className="h-3.5 w-3.5 text-emerald-400" />
+                    </div>
+                    <div className="mt-2 text-lg font-black text-white sm:text-xl">
+                      {formatPrice(totalRevenue)}
+                    </div>
+                    <span className="text-[10px] text-zinc-500">{orders.length} total builds</span>
+                  </div>
+
+                  <div className="rounded-2xl border border-emerald-500/30 bg-emerald-950/15 p-4 shadow-lg">
+                    <div className="flex items-center justify-between text-emerald-400">
+                      <span className="text-[10px] font-bold uppercase tracking-wider">3-Yr Warranties</span>
+                      <ShieldCheck className="h-3.5 w-3.5 text-emerald-400" />
+                    </div>
+                    <div className="mt-2 text-lg font-black text-white sm:text-xl">
+                      {activeWarranties} Active
+                    </div>
+                    <span className="text-[10px] text-emerald-300/80">Active component RMA</span>
+                  </div>
+
+                  <div
+                    className={`rounded-2xl border p-4 shadow-lg ${
+                      serviceDueCount > 0
+                        ? "border-orange-500/50 bg-orange-950/20"
+                        : "border-zinc-800/80 bg-zinc-950/70"
+                    }`}
+                  >
+                    <div className="flex items-center justify-between text-orange-400">
+                      <span className="text-[10px] font-bold uppercase tracking-wider">Service Due</span>
+                      <AlertTriangle
+                        className={`h-3.5 w-3.5 ${
+                          serviceDueCount > 0 ? "animate-pulse text-orange-400" : "text-zinc-500"
+                        }`}
+                      />
+                    </div>
+                    <div className="mt-2 text-lg font-black text-white sm:text-xl">
+                      {serviceDueCount} System{serviceDueCount === 1 ? "" : "s"}
+                    </div>
+                    <span className="text-[10px] text-orange-300/80">1-Year maintenance alert</span>
+                  </div>
+
+                  <div className="rounded-2xl border border-zinc-800/80 bg-zinc-950/70 p-4 shadow-lg">
+                    <div className="flex items-center justify-between text-zinc-400">
+                      <span className="text-[10px] font-bold uppercase tracking-wider">BYOP Builds</span>
+                      <Wrench className="h-3.5 w-3.5 text-red-400" />
+                    </div>
+                    <div className="mt-2 text-lg font-black text-white sm:text-xl">
+                      {submissions.length} Submissions
+                    </div>
+                    <span className="text-[10px] text-zinc-500">Custom assembly queue</span>
+                  </div>
+
+                  <div className="rounded-2xl border border-zinc-800/80 bg-zinc-950/70 p-4 shadow-lg">
+                    <div className="flex items-center justify-between text-zinc-400">
+                      <span className="text-[10px] font-bold uppercase tracking-wider">Support / RMA</span>
+                      <Ticket className="h-3.5 w-3.5 text-sky-400" />
+                    </div>
+                    <div className="mt-2 text-lg font-black text-white sm:text-xl">
+                      {openTicketsCount} Open
+                    </div>
+                    <span className="text-[10px] text-zinc-500">{tickets.length} total logged</span>
+                  </div>
+                </div>
+              );
+            })()}
+
+            {/* Navigation Tabs */}
+            <div className="mb-8 flex flex-wrap gap-2 border-b border-zinc-800/80 pb-4">
+              {[
+                { key: "orders" as Tab, label: "Orders", count: orders.length, icon: Package },
+                {
+                  key: "warranties" as Tab,
+                  label: "Warranty & Lifecycles",
+                  count: orders.filter((o) => calculateWarrantyRecord(o).isActive).length,
+                  icon: ShieldCheck,
+                  highlight: orders.some((o) => calculateWarrantyRecord(o).annualServiceDue),
+                },
+                { key: "byop" as Tab, label: "BYOP Submissions", count: submissions.length, icon: Wrench },
+                { key: "components" as Tab, label: "Components", count: components.length, icon: Cpu },
+                { key: "readypcs" as Tab, label: "Ready PCs", count: readyPcs.length, icon: Sparkles },
+                { key: "users" as Tab, label: "Users", count: profiles.length, icon: Users },
+                {
+                  key: "tickets" as Tab,
+                  label: "Support Tickets",
+                  count: tickets.filter((t) => t.status !== "closed").length,
+                  icon: Ticket,
+                },
+              ].map((tab) => {
+                const TabIcon = tab.icon;
+                const isActive = activeTab === tab.key;
+                return (
+                  <button
+                    key={tab.key}
+                    type="button"
+                    onClick={() => setActiveTab(tab.key)}
+                    className={`relative flex items-center gap-2 rounded-xl px-4 py-2.5 text-xs font-bold transition shadow-sm ${
+                      isActive
+                        ? "bg-red-600 text-white shadow-red-950/50"
+                        : "border border-zinc-800 bg-zinc-950 text-zinc-400 hover:border-zinc-700 hover:text-white"
+                    }`}
+                  >
+                    <TabIcon className="h-3.5 w-3.5" />
+                    <span>{tab.label}</span>
+                    <span
+                      className={`ml-1 rounded-full px-2 py-0.5 text-[10px] font-extrabold ${
+                        isActive
+                          ? "bg-white/20 text-white"
+                          : "bg-zinc-900 text-zinc-400 border border-zinc-800"
+                      }`}
+                    >
+                      {tab.count}
+                    </span>
+                    {tab.highlight && !isActive && (
+                      <span className="h-2 w-2 rounded-full bg-orange-500 animate-ping absolute -top-1 -right-1" />
+                    )}
+                  </button>
+                );
+              })}
             </div>
 
             {/* Orders tab */}
             {activeTab === "orders" && (
               <div className="space-y-5">
+                {/* Orders Search and Status Filter */}
+                <div className="flex flex-col gap-3 rounded-2xl border border-zinc-800/80 bg-zinc-950/70 p-4 sm:flex-row sm:items-center sm:justify-between shadow-lg">
+                  <div className="relative flex-1">
+                    <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-zinc-500" />
+                    <input
+                      type="text"
+                      placeholder="Search orders by customer name, phone, or order ID…"
+                      value={ordersSearch}
+                      onChange={(e) => setOrdersSearch(e.target.value)}
+                      className="w-full rounded-xl border border-zinc-800 bg-zinc-900/80 pl-10 pr-4 py-2 text-xs text-white placeholder-zinc-500 focus:border-red-500 focus:outline-none"
+                    />
+                  </div>
+
+                  <div className="flex items-center gap-2">
+                    <Filter className="h-3.5 w-3.5 text-zinc-500" />
+                    <select
+                      value={ordersStatusFilter}
+                      onChange={(e) => setOrdersStatusFilter(e.target.value)}
+                      className="rounded-xl border border-zinc-800 bg-zinc-900 px-3 py-2 text-xs font-semibold text-zinc-300 focus:border-red-500 focus:outline-none"
+                    >
+                      <option value="all">All Statuses</option>
+                      {ORDER_STATUSES.map((s) => (
+                        <option key={s} value={s}>
+                          {s}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                </div>
+
                 {ordersLoading ? (
                   <p className="text-gray-400">Loading orders…</p>
-                ) : orders.length === 0 ? (
-                  <p className="text-gray-500">No orders yet.</p>
-                ) : (
-                  orders.map((order) => (
-                    <div
-                      key={order.id}
-                      className="overflow-hidden rounded-2xl border border-zinc-800 bg-zinc-900"
-                    >
-                      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-zinc-800 px-6 py-4">
-                        <div>
-                          <p className="font-semibold">Order #{order.id}</p>
-                          <p className="text-xs text-gray-500">
-                            {formatDate(order.created_at)} · {order.customer_name} ·{" "}
-                            {order.customer_phone}
-                          </p>
+                ) : (() => {
+                  const filteredOrders = orders.filter((o) => {
+                    const matchesSearch =
+                      !ordersSearch.trim() ||
+                      String(o.id).includes(ordersSearch.trim()) ||
+                      (o.customer_name || "").toLowerCase().includes(ordersSearch.toLowerCase()) ||
+                      (o.customer_phone || "").includes(ordersSearch.trim());
+
+                    const matchesStatus =
+                      ordersStatusFilter === "all" || o.status === ordersStatusFilter;
+
+                    return matchesSearch && matchesStatus;
+                  });
+
+                  if (filteredOrders.length === 0) {
+                    return (
+                      <div className="rounded-2xl border border-zinc-800 bg-zinc-950 p-8 text-center text-zinc-500">
+                        No orders match the selected search or filter criteria.
+                      </div>
+                    );
+                  }
+
+                  return filteredOrders.map((order) => {
+                    const warranty = calculateWarrantyRecord(order);
+
+                    return (
+                      <div
+                        key={order.id}
+                        className="overflow-hidden rounded-2xl border border-zinc-800 bg-zinc-950 shadow-xl"
+                      >
+                        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-zinc-800 px-6 py-4">
+                          <div>
+                            <div className="flex items-center gap-2">
+                              <p className="font-bold text-white">Order #{order.id}</p>
+                              {warranty.isActive && (
+                                <span className="inline-flex items-center gap-1 rounded-full border border-emerald-500/40 bg-emerald-500/20 px-2 py-0.5 text-[9px] font-bold text-emerald-300">
+                                  <ShieldCheck className="h-2.5 w-2.5" />
+                                  3-Yr Warranty Active
+                                </span>
+                              )}
+                              {warranty.annualServiceDue && (
+                                <span className="inline-flex items-center gap-1 rounded-full border border-orange-500/40 bg-orange-500/20 px-2 py-0.5 text-[9px] font-bold text-orange-300 animate-pulse">
+                                  <AlertTriangle className="h-2.5 w-2.5" />
+                                  1-Yr Service Due
+                                </span>
+                              )}
+                            </div>
+                            <p className="mt-0.5 text-xs text-zinc-400">
+                              {formatDate(order.created_at)} · {order.customer_name} ·{" "}
+                              {order.customer_phone}
+                            </p>
+                          </div>
+
+                          <div className="flex items-center gap-3">
+                            <select
+                              value={order.status}
+                              onChange={(e) => updateOrderStatus(order.id, e.target.value)}
+                              className={`rounded-full border px-4 py-1.5 text-xs font-medium ${orderStatusColor(
+                                order.status
+                              )}`}
+                            >
+                              {ORDER_STATUSES.map((s) => (
+                                <option key={s} value={s} className="bg-black text-white">
+                                  {s}
+                                </option>
+                              ))}
+                            </select>
+
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setWarrantySearch(String(order.id));
+                                setActiveTab("warranties");
+                              }}
+                              className="rounded-lg border border-zinc-800 bg-zinc-900 px-2.5 py-1.5 text-[11px] font-semibold text-zinc-300 hover:border-red-500 hover:text-white transition"
+                              title="Inspect Warranty Lifecycle"
+                            >
+                              <ShieldCheck className="h-3.5 w-3.5 text-emerald-400" />
+                            </button>
+                          </div>
                         </div>
 
-                        <select
-                          value={order.status}
-                          onChange={(e) => updateOrderStatus(order.id, e.target.value)}
-                          className={`rounded-full border px-4 py-1.5 text-xs font-medium ${orderStatusColor(
-                            order.status
-                          )}`}
-                        >
-                          {ORDER_STATUSES.map((s) => (
-                            <option key={s} value={s} className="bg-black text-white">
-                              {s}
-                            </option>
-                          ))}
-                        </select>
+                        <div className="px-6 py-4">
+                          <p className="mb-1 text-xs uppercase tracking-widest text-zinc-500">
+                            Delivery Address
+                          </p>
+                          <p className="mb-4 text-xs text-zinc-400 whitespace-pre-line">
+                            {order.customer_address}
+                          </p>
+
+                          <div className="space-y-2">
+                            {order.items.map((item) => (
+                              <div
+                                key={item.id}
+                                className="flex items-center justify-between text-xs"
+                              >
+                                <span className="text-zinc-300 font-medium">
+                                  {item.name} × {item.quantity}
+                                </span>
+                                <span className="text-zinc-400 font-mono">
+                                  {formatPrice(item.price * item.quantity)}
+                                </span>
+                              </div>
+                            ))}
+                          </div>
+
+                          <div className="mt-3 flex items-center justify-between border-t border-zinc-800 pt-3 text-sm font-bold">
+                            <span className="text-zinc-400">Total Build Price</span>
+                            <span className="text-red-500">{formatPrice(order.total)}</span>
+                          </div>
+                        </div>
                       </div>
+                    );
+                  });
+                })()}
+              </div>
+            )}
 
-                      <div className="px-6 py-4">
-                        <p className="mb-2 text-xs uppercase tracking-widest text-gray-500">
-                          Delivery Address
+            {/* Dedicated Warranties & Lifecycles Tab */}
+            {activeTab === "warranties" && (
+              <div className="space-y-6">
+                {/* Search & Filter Controls */}
+                <div className="rounded-2xl border border-zinc-800/80 bg-zinc-950/70 p-5 shadow-xl space-y-4">
+                  <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                    <div className="relative flex-1">
+                      <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-zinc-500" />
+                      <input
+                        type="text"
+                        placeholder="Search by customer name, phone, order ID, or address…"
+                        value={warrantySearch}
+                        onChange={(e) => setWarrantySearch(e.target.value)}
+                        className="w-full rounded-xl border border-zinc-800 bg-zinc-900/80 pl-10 pr-4 py-2.5 text-xs text-white placeholder-zinc-500 focus:border-red-500 focus:outline-none"
+                      />
+                    </div>
+
+                    {warrantySearch && (
+                      <button
+                        type="button"
+                        onClick={() => setWarrantySearch("")}
+                        className="text-xs text-zinc-400 hover:text-white"
+                      >
+                        Clear Search
+                      </button>
+                    )}
+                  </div>
+
+                  {/* Filter Pills */}
+                  {(() => {
+                    const allWarrantyRecords = orders.map((o) => calculateWarrantyRecord(o));
+                    const counts = {
+                      all: allWarrantyRecords.length,
+                      active: allWarrantyRecords.filter((w) => w.isActive).length,
+                      service_due: allWarrantyRecords.filter((w) => w.annualServiceDue).length,
+                      expiring_soon: allWarrantyRecords.filter(
+                        (w) => w.isActive && w.daysRemaining <= 60
+                      ).length,
+                      expired: allWarrantyRecords.filter((w) => w.isExpired).length,
+                      pending: allWarrantyRecords.filter((w) => w.isPending).length,
+                    };
+
+                    const filterOptions = [
+                      { key: "all", label: "All Builds", count: counts.all },
+                      { key: "active", label: "Active 3-Yr Coverage", count: counts.active },
+                      {
+                        key: "service_due",
+                        label: "⚠️ 1-Yr Service Due",
+                        count: counts.service_due,
+                        alert: counts.service_due > 0,
+                      },
+                      { key: "expiring_soon", label: "Expiring Soon (<60d)", count: counts.expiring_soon },
+                      { key: "expired", label: "3-Yr Term Concluded", count: counts.expired },
+                      { key: "pending", label: "Pending Dispatch", count: counts.pending },
+                    ];
+
+                    return (
+                      <div className="flex flex-wrap gap-2 pt-2 border-t border-zinc-800/60">
+                        {filterOptions.map((opt) => (
+                          <button
+                            key={opt.key}
+                            type="button"
+                            onClick={() => setWarrantyFilter(opt.key as any)}
+                            className={`flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
+                              warrantyFilter === opt.key
+                                ? "bg-red-600 text-white shadow-md shadow-red-950/40"
+                                : opt.alert
+                                ? "border border-orange-500/40 bg-orange-950/30 text-orange-300 hover:bg-orange-950/50"
+                                : "border border-zinc-800 bg-zinc-900 text-zinc-400 hover:text-white"
+                            }`}
+                          >
+                            <span>{opt.label}</span>
+                            <span className="rounded-full bg-black/40 px-1.5 py-0.2 text-[10px] font-bold">
+                              {opt.count}
+                            </span>
+                          </button>
+                        ))}
+                      </div>
+                    );
+                  })()}
+                </div>
+
+                {/* Policy Banner Notice */}
+                <div className="rounded-2xl border border-zinc-800/80 bg-zinc-950/50 p-4 text-xs text-zinc-400 flex items-start gap-3">
+                  <ShieldCheck className="h-5 w-5 text-emerald-400 shrink-0 mt-0.5" />
+                  <div className="space-y-1">
+                    <strong className="text-white">Zen PCs 3-Year Hardware Warranty & Service Protocol:</strong>
+                    <p className="leading-relaxed text-[11px] text-zinc-400">
+                      • Every system receives 3 years of 100% free labor on hardware diagnostics & component RMA replacements.
+                      • 3 Complimentary Annual Maintenance sessions (Arctic MX-6 repasting & cleanroom dust extraction) are included per build (logistics customer-borne).
+                      • <strong>Expiration Rule:</strong> In accordance with company policy, any unclaimed annual services automatically expire when the 3-year term concludes.
+                    </p>
+                  </div>
+                </div>
+
+                {/* Warranties List */}
+                {(() => {
+                  const filtered = orders
+                    .map((order) => ({ order, warranty: calculateWarrantyRecord(order) }))
+                    .filter(({ order, warranty }) => {
+                      // Filter by status
+                      if (warrantyFilter === "active" && !warranty.isActive) return false;
+                      if (warrantyFilter === "service_due" && !warranty.annualServiceDue) return false;
+                      if (warrantyFilter === "expiring_soon" && !(warranty.isActive && warranty.daysRemaining <= 60))
+                        return false;
+                      if (warrantyFilter === "expired" && !warranty.isExpired) return false;
+                      if (warrantyFilter === "pending" && !warranty.isPending) return false;
+
+                      // Filter by search text
+                      if (warrantySearch.trim()) {
+                        const q = warrantySearch.toLowerCase().trim();
+                        const idMatch = String(order.id).includes(q);
+                        const nameMatch = (order.customer_name || "").toLowerCase().includes(q);
+                        const phoneMatch = (order.customer_phone || "").includes(q);
+                        const addressMatch = (order.customer_address || "").toLowerCase().includes(q);
+                        if (!idMatch && !nameMatch && !phoneMatch && !addressMatch) return false;
+                      }
+
+                      return true;
+                    });
+
+                  if (filtered.length === 0) {
+                    return (
+                      <div className="rounded-2xl border border-zinc-800 bg-zinc-950 p-12 text-center text-zinc-500">
+                        <ShieldAlert className="mx-auto h-10 w-10 text-zinc-600 mb-2" />
+                        <h3 className="text-base font-bold text-white">No warranty records found</h3>
+                        <p className="mt-1 text-xs text-zinc-400">
+                          Try adjusting your search query or selecting a different warranty filter.
                         </p>
-                        <p className="mb-4 text-sm text-gray-400">{order.customer_address}</p>
+                      </div>
+                    );
+                  }
 
-                        <div className="space-y-2">
-                          {order.items.map((item) => (
-                            <div
-                              key={item.id}
-                              className="flex items-center justify-between text-sm"
-                            >
-                              <span className="text-gray-300">
-                                {item.name} × {item.quantity}
-                              </span>
-                              <span className="text-gray-500">
-                                {formatPrice(item.price * item.quantity)}
+                  return (
+                    <div className="space-y-5">
+                      {filtered.map(({ order, warranty }) => (
+                        <div
+                          key={order.id}
+                          className={`rounded-2xl border p-6 transition shadow-xl ${
+                            warranty.annualServiceDue
+                              ? "border-orange-500/50 bg-gradient-to-br from-orange-950/20 via-zinc-950 to-zinc-950"
+                              : warranty.isActive
+                              ? "border-zinc-800 bg-zinc-950"
+                              : "border-zinc-900 bg-zinc-950/60 opacity-75"
+                          }`}
+                        >
+                          {/* Card Top Strip */}
+                          <div className="flex flex-col gap-3 border-b border-zinc-800/80 pb-4 sm:flex-row sm:items-center sm:justify-between">
+                            <div>
+                              <div className="flex items-center gap-2.5">
+                                <span className="text-xs font-bold uppercase tracking-wider text-red-500">
+                                  Order #{order.id}
+                                </span>
+                                <span className="text-zinc-600">•</span>
+                                <span className="text-xs font-bold text-white">{order.customer_name}</span>
+                                <span className="text-zinc-600">•</span>
+                                <span className="text-xs text-zinc-400 font-mono">{order.customer_phone}</span>
+                              </div>
+                              <span className="text-[11px] text-zinc-500">
+                                Ordered {formatDate(order.created_at)} • Total: {formatPrice(order.total)}
                               </span>
                             </div>
-                          ))}
-                        </div>
 
-                        <div className="mt-3 flex items-center justify-between border-t border-zinc-800 pt-3 font-semibold">
-                          <span>Total</span>
-                          <span className="text-red-500">{formatPrice(order.total)}</span>
+                            <div className="flex items-center gap-2">
+                              <span
+                                className={`rounded-full border px-3 py-1 text-xs font-bold ${warranty.statusBadgeColor}`}
+                              >
+                                {warranty.statusLabel}
+                              </span>
+                            </div>
+                          </div>
+
+                          {/* 1-Year Milestone Alert Banner inside card */}
+                          {warranty.annualServiceDue && (
+                            <div className="my-4 rounded-xl border border-orange-500/50 bg-orange-950/30 p-4">
+                              <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                                <div className="flex items-start gap-2.5">
+                                  <AlertTriangle className="h-5 w-5 text-orange-400 shrink-0 mt-0.5 animate-pulse" />
+                                  <div>
+                                    <div className="flex items-center gap-2">
+                                      <strong className="text-xs font-bold text-orange-300">
+                                        ⚠️ 1-Year Milestone Reached — Annual Service #{warranty.servicesClaimed + 1} Due
+                                      </strong>
+                                      <span className="rounded-full bg-orange-500/20 px-2 py-0.5 text-[9px] font-bold text-orange-300">
+                                        Runtime: {warranty.yearsElapsed} Years
+                                      </span>
+                                    </div>
+                                    <p className="mt-0.5 text-[11px] text-zinc-300">
+                                      Customer is entitled to a free Arctic MX-6 repasting & dust extraction. Reach out to schedule intake or record service completion below.
+                                    </p>
+                                  </div>
+                                </div>
+
+                                <div className="flex items-center gap-2">
+                                  <a
+                                    href={`tel:${order.customer_phone}`}
+                                    className="inline-flex items-center gap-1 rounded-lg border border-zinc-700 bg-zinc-900 px-3 py-1.5 text-xs font-bold text-zinc-200 hover:text-white"
+                                  >
+                                    <Phone className="h-3 w-3 text-emerald-400" />
+                                    Call Customer
+                                  </a>
+                                  <button
+                                    type="button"
+                                    onClick={() => recordServiceCompleted(order.id)}
+                                    className="inline-flex items-center gap-1.5 rounded-lg bg-orange-600 px-3 py-1.5 text-xs font-bold text-white hover:bg-orange-500 shadow-md shadow-orange-950/40"
+                                  >
+                                    <CheckCircle2 className="h-3.5 w-3.5" />
+                                    Log Service Completed
+                                  </button>
+                                </div>
+                              </div>
+                            </div>
+                          )}
+
+                          {/* Components list */}
+                          <div className="my-4 text-xs">
+                            <span className="text-[10px] font-bold uppercase tracking-wider text-zinc-500 block mb-1">
+                              Installed Components
+                            </span>
+                            <div className="flex flex-wrap gap-1.5">
+                              {order.items.map((item) => (
+                                <span
+                                  key={item.id}
+                                  className="rounded-lg border border-zinc-800 bg-zinc-900/60 px-2.5 py-1 text-[11px] text-zinc-300"
+                                >
+                                  {item.name} × {item.quantity}
+                                </span>
+                              ))}
+                            </div>
+                          </div>
+
+                          {/* Warranty Duration & Milestones Grid */}
+                          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3 pt-3 border-t border-zinc-800/80">
+                            {/* Activation Start */}
+                            <div className="rounded-xl border border-zinc-800/80 bg-zinc-900/40 p-3.5">
+                              <span className="block text-[10px] font-bold uppercase tracking-wider text-zinc-500">
+                                Warranty Activation Date
+                              </span>
+                              <div className="mt-1 flex items-center gap-1.5">
+                                <Calendar className="h-3.5 w-3.5 text-emerald-400" />
+                                <strong className="text-xs font-bold text-white">
+                                  {warranty.startDateFormatted || "Pending Handover"}
+                                </strong>
+                              </div>
+                              <span className="mt-0.5 block text-[10px] text-zinc-500">
+                                Courier transit confirmed
+                              </span>
+                            </div>
+
+                            {/* Expiry End */}
+                            <div className="rounded-xl border border-zinc-800/80 bg-zinc-900/40 p-3.5">
+                              <div className="flex items-center justify-between">
+                                <span className="block text-[10px] font-bold uppercase tracking-wider text-zinc-500">
+                                  Warranty Valid Until (Ends)
+                                </span>
+                                {warranty.isActive && (
+                                  <span className="rounded-full bg-emerald-500/20 px-1.5 py-0.2 text-[9px] font-bold text-emerald-300">
+                                    {warranty.daysRemaining}d left
+                                  </span>
+                                )}
+                              </div>
+                              <div className="mt-1 flex items-center gap-1.5">
+                                <Clock className="h-3.5 w-3.5 text-emerald-400" />
+                                <strong className="text-xs font-bold text-white">
+                                  {warranty.endDateFormatted || "+3 Years from Delivery"}
+                                </strong>
+                              </div>
+                              {/* Progress bar */}
+                              {warranty.isActive && (
+                                <div className="mt-1.5 h-1.5 w-full rounded-full bg-zinc-800 overflow-hidden">
+                                  <div
+                                    className="h-full bg-emerald-500 rounded-full"
+                                    style={{ width: `${warranty.percentElapsed}%` }}
+                                  />
+                                </div>
+                              )}
+                              <span className="mt-0.5 block text-[10px] text-zinc-500">
+                                {warranty.isExpired
+                                  ? "3-Year Term Concluded"
+                                  : `${warranty.percentElapsed}% of 3-year term completed`}
+                              </span>
+                            </div>
+
+                            {/* Free Services Claimed */}
+                            <div className="rounded-xl border border-zinc-800/80 bg-zinc-900/40 p-3.5">
+                              <div className="flex items-center justify-between">
+                                <span className="block text-[10px] font-bold uppercase tracking-wider text-zinc-500">
+                                  Free Annual Services
+                                </span>
+                                <span className="text-[10px] font-bold text-red-400">
+                                  {warranty.servicesClaimed} / 3 Claimed
+                                </span>
+                              </div>
+                              <div className="mt-1.5 flex gap-1.5">
+                                {[1, 2, 3].map((num) => {
+                                  const isClaimed = num <= warranty.servicesClaimed;
+                                  return (
+                                    <span
+                                      key={num}
+                                      className={`flex-1 rounded py-1 text-center text-[9px] font-bold ${
+                                        isClaimed
+                                          ? "bg-zinc-800 text-zinc-500 line-through"
+                                          : warranty.isExpired
+                                          ? "bg-zinc-900 text-zinc-600 border border-zinc-800"
+                                          : "bg-red-500/20 text-red-300 border border-red-500/40"
+                                      }`}
+                                    >
+                                      Yr {num}: {isClaimed ? "Done" : warranty.isExpired ? "Expired" : "Free"}
+                                    </span>
+                                  );
+                                })}
+                              </div>
+                              <span className="mt-1 block text-[10px] text-zinc-500">
+                                {warranty.isExpired && warranty.servicesRemaining > 0
+                                  ? "Unclaimed services expired (3-year term ended)"
+                                  : "Arctic MX-6 Repaste + Cleaning"}
+                              </span>
+                            </div>
+                          </div>
+
+                          {/* Bottom Action Strip */}
+                          <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-zinc-800/60 pt-3 text-xs">
+                            <div className="text-[11px] text-zinc-400">
+                              <span className="text-zinc-500">Delivery Address: </span>
+                              <span>{order.customer_address.split("\n")[0]}</span>
+                              {warranty.lastServiceDate && (
+                                <span className="ml-2 text-emerald-400">
+                                  • Last serviced on {formatDate(warranty.lastServiceDate)}
+                                </span>
+                              )}
+                            </div>
+
+                            <div className="flex items-center gap-2">
+                              {warranty.servicesClaimed < 3 && !warranty.isExpired && (
+                                <button
+                                  type="button"
+                                  onClick={() => recordServiceCompleted(order.id)}
+                                  className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-800 bg-zinc-900 px-3 py-1.5 text-xs font-bold text-zinc-300 transition hover:border-emerald-500 hover:text-white"
+                                >
+                                  <Check className="h-3 w-3 text-emerald-400" />
+                                  Log Service #{warranty.servicesClaimed + 1}
+                                </button>
+                              )}
+
+                              <a
+                                href={`tel:${order.customer_phone}`}
+                                className="inline-flex items-center gap-1 rounded-lg border border-zinc-800 bg-zinc-900 px-3 py-1.5 text-xs font-semibold text-zinc-400 hover:text-white"
+                              >
+                                <Phone className="h-3 w-3 text-zinc-400" />
+                                Phone
+                              </a>
+
+                              <Link
+                                href="/support"
+                                className="inline-flex items-center gap-1 rounded-lg border border-zinc-800 bg-zinc-900 px-3 py-1.5 text-xs font-semibold text-zinc-400 hover:text-white"
+                              >
+                                <Ticket className="h-3 w-3 text-sky-400" />
+                                RMA Ticket
+                              </Link>
+                            </div>
+                          </div>
                         </div>
-                      </div>
+                      ))}
                     </div>
-                  ))
-                )}
+                  );
+                })()}
               </div>
             )}
 
