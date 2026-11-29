@@ -15,6 +15,7 @@ import {
   Clock,
   PhoneCall,
   CheckCircle2,
+  Sparkles,
 } from "lucide-react";
 
 export default function WarrantyRmaPage() {
@@ -195,11 +196,56 @@ export default function WarrantyRmaPage() {
           </div>
         </div>
 
-        {/* Section 3: Strict No Return Policy */}
+        {/* Section 3: Bring Your Own Parts (BYOP) Assembly Warranty & Service Terms */}
+        <div className="rounded-2xl border border-emerald-900/50 bg-emerald-950/20 p-8 space-y-4">
+          <div className="flex items-center gap-3">
+            <span className="flex h-7 w-7 items-center justify-center rounded-full bg-emerald-500/20 text-xs font-bold text-emerald-400">
+              03
+            </span>
+            <h2 className="text-xl font-bold text-white">
+              Bring Your Own Parts (BYOP) — 1-Year Comprehensive Assembly Warranty
+            </h2>
+          </div>
+          <p className="text-sm text-zinc-300 leading-relaxed">
+            For clients providing their own components through our Atelier cleanroom assembly service, Zen PCs guarantees the
+            integrity, electrical safety, cable comb aesthetics, thermal paste application, and BIOS configuration under our
+            dedicated <strong>1-Year Comprehensive Assembly Warranty</strong>.
+          </p>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2">
+            <div className="rounded-xl border border-zinc-800 bg-black/40 p-4 space-y-2">
+              <div className="flex items-center gap-2 text-xs font-semibold text-emerald-400">
+                <ShieldCheck size={16} />
+                <span>Includes 1-Year Comprehensive Assembly Warranty</span>
+              </div>
+              <ul className="text-xs text-zinc-400 space-y-1.5 list-disc pl-4">
+                <li>Guarantees zero-defect physical installation, motherboard standoff alignment, and CPU cooler torque seating.</li>
+                <li>Comprehensive cable management with comb routing and fan curve optimization.</li>
+                <li>Pre-dispatch 48-hour thermal stress testing and BIOS/XMP profile calibration.</li>
+                <li>Individual customer-provided parts remain covered under their respective manufacturer warranties.</li>
+              </ul>
+            </div>
+
+            <div className="rounded-xl border border-zinc-800 bg-black/40 p-4 space-y-2">
+              <div className="flex items-center gap-2 text-xs font-semibold text-amber-400">
+                <Sparkles size={16} />
+                <span>Includes 1 Free Service Session</span>
+              </div>
+              <ul className="text-xs text-zinc-400 space-y-1.5 list-disc pl-4">
+                <li>BYOP builds qualify for <strong>only one (1) complimentary service session</strong> within the 1-year coverage window.</li>
+                <li>Includes deep anti-static dust purge, fan cleaning, and premium thermal paste reapplication.</li>
+                <li>Labor and cleaning consumables are 100% free; courier shipping logistics are borne by the customer.</li>
+                <li>Unclaimed service expires automatically upon conclusion of the 1-year warranty period.</li>
+              </ul>
+            </div>
+          </div>
+        </div>
+
+        {/* Section 4: Strict No Return Policy */}
         <div className="rounded-2xl border border-zinc-800 bg-zinc-900/30 p-8 space-y-4">
           <div className="flex items-center gap-3">
             <span className="flex h-7 w-7 items-center justify-center rounded-full bg-red-600/20 text-xs font-bold text-red-500">
-              03
+              04
             </span>
             <h2 className="text-xl font-bold text-white">Strict No-Return & No-Refund Policy</h2>
           </div>
@@ -225,11 +271,11 @@ export default function WarrantyRmaPage() {
           </div>
         </div>
 
-        {/* Section 4: Return Merchandise Authorization (RMA) Workflow */}
+        {/* Section 5: Return Merchandise Authorization (RMA) Workflow */}
         <div className="rounded-2xl border border-zinc-800 bg-zinc-900/30 p-8 space-y-4">
           <div className="flex items-center gap-3">
             <span className="flex h-7 w-7 items-center justify-center rounded-full bg-blue-500/20 text-xs font-bold text-blue-500">
-              04
+              05
             </span>
             <h2 className="text-xl font-bold text-white">RMA Claim Procedure (Step-by-Step)</h2>
           </div>

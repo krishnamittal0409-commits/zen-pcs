@@ -26,7 +26,7 @@ const FAQS = [
   {
     question: "Do you accept Bring Your Own Parts (BYOP) builds?",
     answer:
-      "Yes — use the \"Bring Your Parts\" page to list what you already own. We'll check compatibility, quote a build fee, and give you shipping instructions.",
+      "Yes — use the \"Bring Your Parts\" page to list what you already own. We verify compatibility, assemble your rig in our cleanroom lab, and deliver it back to you. All BYOP builds include a 1-Year Comprehensive Assembly Warranty and 1 free service session (customer-provided parts retain original OEM warranties; shipping is borne by the customer).",
   },
   {
     question: "What payment methods do you accept?",

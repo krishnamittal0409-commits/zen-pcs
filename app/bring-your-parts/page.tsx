@@ -155,6 +155,17 @@ export default function BringYourOwnPartsPage() {
             validation, and safely deliver it back to your doorstep.
           </p>
 
+          <div className="mt-5 flex flex-wrap items-center gap-2.5 text-xs">
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/30 bg-emerald-950/40 px-3 py-1 font-semibold text-emerald-300">
+              <ShieldCheck className="h-3.5 w-3.5" />
+              Includes 1-Year Comprehensive Assembly Warranty
+            </span>
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-500/30 bg-amber-950/40 px-3 py-1 font-semibold text-amber-300">
+              <Sparkles className="h-3.5 w-3.5" />
+              1 Free Service Included (Shipping on customer)
+            </span>
+          </div>
+
           {/* Progress Bar */}
           <div className="mt-8 max-w-md">
             <div className="flex items-center justify-between text-xs font-bold uppercase tracking-wider text-zinc-400">
@@ -404,9 +415,18 @@ export default function BringYourOwnPartsPage() {
                   </p>
                 )}
 
-                <div className="mt-4 flex items-center gap-2 text-[10px] text-zinc-500">
-                  <ShieldCheck className="h-3.5 w-3.5 text-emerald-400 shrink-0" />
-                  <span>Includes 1-Year Comprehensive Assembly Warranty</span>
+                <div className="mt-5 rounded-2xl border border-emerald-500/30 bg-emerald-950/20 p-3.5 space-y-2 text-xs">
+                  <div className="flex items-center gap-2 font-bold text-emerald-400">
+                    <ShieldCheck className="h-4 w-4 shrink-0" />
+                    <span>Includes 1-Year Comprehensive Assembly Warranty</span>
+                  </div>
+                  <div className="flex items-center gap-2 text-[11px] text-zinc-300">
+                    <Sparkles className="h-3.5 w-3.5 text-amber-400 shrink-0" />
+                    <span>Includes 1 Free Service (Deep-Clean & Thermal Tune-up; shipping on customer)</span>
+                  </div>
+                  <p className="text-[10px] text-zinc-500 leading-tight">
+                    Customer-supplied parts retain their original manufacturer warranties. Zen PCs guarantees assembly workmanship, cable comb routing, and cleanroom diagnostics.
+                  </p>
                 </div>
               </section>
             </div>

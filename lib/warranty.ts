@@ -19,6 +19,10 @@ export interface WarrantyRecord {
   items: Array<{ id?: number; name: string; quantity: number; price: number }>;
 
   // Core status
+  isBYOP: boolean;
+  warrantyYears: number;
+  warrantyTypeLabel: string;
+  serviceTermsSummary: string;
   isActive: boolean;
   isPending: boolean;
   isExpired: boolean;
@@ -36,13 +40,13 @@ export interface WarrantyRecord {
   yearsElapsed: number;
   percentElapsed: number; // 0 to 100%
 
-  // 1-Year Alert & Service Milestones
+  // Service Milestones & Alerts
   annualServiceDue: boolean;
   serviceMilestoneYear: number | null; // 1, 2, or 3
-  servicesTotal: number; // 3
-  servicesClaimed: number; // 0 to 3
+  servicesTotal: number; // 1 for BYOP, 3 for full builds
+  servicesClaimed: number; // 0 to servicesTotal
   servicesRemaining: number;
-  unclaimedExpired: boolean; // After 3 years, unclaimed services expire
+  unclaimedExpired: boolean; // After warranty term, unclaimed services expire
 
   statusLabel: string;
   statusBadgeColor: string;
@@ -107,7 +111,31 @@ export function calculateWarrantyRecord(order: {
 
   const rawAddress = order.customer_address || "";
   const metadata = extractWarrantyMetadata(rawAddress);
-  const servicesClaimed = Math.min(3, Math.max(0, metadata.servicesClaimed || 0));
+
+  const isBYOP =
+    (order.items || []).some((item) => {
+      const n = (item.name || "").toLowerCase();
+      return (
+        n.includes("byop") ||
+        n.includes("bring your own parts") ||
+        n.includes("assembly fee") ||
+        n.includes("parts assembly") ||
+        n.includes("atelier service")
+      );
+    }) ||
+    rawAddress.toLowerCase().includes("[byop]") ||
+    rawAddress.toLowerCase().includes("byop");
+
+  const warrantyYears = isBYOP ? 1 : 3;
+  const servicesTotal = isBYOP ? 1 : 3;
+  const servicesClaimed = Math.min(servicesTotal, Math.max(0, metadata.servicesClaimed || 0));
+
+  const warrantyTypeLabel = isBYOP
+    ? "Includes 1-Year Comprehensive Assembly Warranty"
+    : "Zen PCs 3-Year Hardware Warranty & Protection";
+  const serviceTermsSummary = isBYOP
+    ? "1 Free Service (Deep Clean & Thermal Tune-Up included within 1 year; shipping on customer)"
+    : "3 Free Annual Services (Thermal Repaste & Cleanroom Service; shipping on customer)";
 
   const baseRecord: WarrantyRecord = {
     orderId: order.id,
@@ -119,6 +147,10 @@ export function calculateWarrantyRecord(order: {
     orderStatus: order.status || "Pending",
     createdAt: order.created_at,
     items: order.items || [],
+    isBYOP,
+    warrantyYears,
+    warrantyTypeLabel,
+    serviceTermsSummary,
     isActive: false,
     isPending: false,
     isExpired: false,
@@ -133,9 +165,9 @@ export function calculateWarrantyRecord(order: {
     percentElapsed: 0,
     annualServiceDue: false,
     serviceMilestoneYear: null,
-    servicesTotal: 3,
+    servicesTotal,
     servicesClaimed,
-    servicesRemaining: Math.max(0, 3 - servicesClaimed),
+    servicesRemaining: Math.max(0, servicesTotal - servicesClaimed),
     unclaimedExpired: false,
     statusLabel: "Pending Dispatch",
     statusBadgeColor: "border-amber-500/40 bg-amber-950/40 text-amber-400",
@@ -165,7 +197,7 @@ export function calculateWarrantyRecord(order: {
   const startDate = isNaN(rawStart.getTime()) ? new Date() : rawStart;
 
   const endDate = new Date(startDate);
-  endDate.setFullYear(endDate.getFullYear() + 3);
+  endDate.setFullYear(endDate.getFullYear() + warrantyYears);
 
   const now = new Date();
   const elapsedMs = Math.max(0, now.getTime() - startDate.getTime());
@@ -192,32 +224,38 @@ export function calculateWarrantyRecord(order: {
   });
 
   // Annual service milestone calculations:
-  // - After 1 full year (yearsElapsed >= 1) and < 3 years: Year 1 / Year 2 service recommended
-  // - After 3 years: unclaimed services expire
   let annualServiceDue = false;
   let serviceMilestoneYear: number | null = null;
   let unclaimedExpired = false;
 
   if (isExpired) {
-    unclaimedExpired = servicesClaimed < 3;
+    unclaimedExpired = servicesClaimed < servicesTotal;
   } else {
-    if (yearsElapsed >= 2) {
-      serviceMilestoneYear = 2;
-      annualServiceDue = servicesClaimed < 2;
-    } else if (yearsElapsed >= 1) {
+    if (isBYOP) {
       serviceMilestoneYear = 1;
-      annualServiceDue = servicesClaimed < 1;
+      // Remind if 6+ months have passed and the 1 free service has not been claimed yet
+      if (yearsElapsed >= 0.5 && servicesClaimed < 1) {
+        annualServiceDue = true;
+      }
+    } else {
+      if (yearsElapsed >= 2) {
+        serviceMilestoneYear = 2;
+        annualServiceDue = servicesClaimed < 2;
+      } else if (yearsElapsed >= 1) {
+        serviceMilestoneYear = 1;
+        annualServiceDue = servicesClaimed < 1;
+      }
     }
   }
 
-  let statusLabel = "Active (3-Year Coverage)";
+  let statusLabel = isBYOP ? "Active (1-Year Assembly Warranty)" : "Active (3-Year Coverage)";
   let statusBadgeColor = "border-emerald-500/40 bg-emerald-950/50 text-emerald-300";
 
   if (isExpired) {
-    statusLabel = "3-Year Term Expired";
+    statusLabel = isBYOP ? "1-Year Assembly Term Expired" : "3-Year Term Expired";
     statusBadgeColor = "border-zinc-700 bg-zinc-900 text-zinc-400";
   } else if (annualServiceDue) {
-    statusLabel = `Annual Service Due (Year ${serviceMilestoneYear})`;
+    statusLabel = isBYOP ? "Free Assembly Service Due" : `Annual Service Due (Year ${serviceMilestoneYear})`;
     statusBadgeColor = "border-orange-500/50 bg-orange-950/40 text-orange-300 animate-pulse";
   }
 
@@ -236,7 +274,7 @@ export function calculateWarrantyRecord(order: {
     percentElapsed,
     annualServiceDue,
     serviceMilestoneYear,
-    servicesRemaining: isExpired ? 0 : Math.max(0, 3 - servicesClaimed),
+    servicesRemaining: isExpired ? 0 : Math.max(0, servicesTotal - servicesClaimed),
     unclaimedExpired,
     statusLabel,
     statusBadgeColor,

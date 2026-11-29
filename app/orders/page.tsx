@@ -573,7 +573,9 @@ export default function OrdersPage() {
                         <div>
                           <div className="flex flex-wrap items-center gap-2">
                             <h4 className="text-sm font-bold text-white sm:text-base">
-                              Zen PCs 3-Year Hardware Warranty & Protection
+                              {warranty.isBYOP
+                                ? "Includes 1-Year Comprehensive Assembly Warranty"
+                                : "Zen PCs 3-Year Hardware Warranty & Protection"}
                             </h4>
                             <span
                               className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider ${
@@ -587,7 +589,7 @@ export default function OrdersPage() {
                               {warranty.isActive ? (
                                 <>
                                   <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 animate-pulse" />
-                                  3-Year Warranty Active
+                                  {warranty.isBYOP ? "1-Year Assembly Warranty Active" : "3-Year Warranty Active"}
                                 </>
                               ) : warranty.isPending ? (
                                 <>
@@ -601,9 +603,13 @@ export default function OrdersPage() {
                           </div>
                           <p className="mt-0.5 text-xs text-zinc-400">
                             {warranty.isActive
-                              ? "Your build has been shipped/delivered. Your comprehensive 3-year hardware warranty is active."
+                              ? warranty.isBYOP
+                                ? "Your BYOP build has been delivered. Your 1-Year Comprehensive Assembly Warranty is active, including 1 free service."
+                                : "Your build has been shipped/delivered. Your comprehensive 3-year hardware warranty is active."
                               : warranty.isPending
-                              ? "Confirmed build in progress. Coverage officially starts on the day your system is dispatched/delivered."
+                              ? warranty.isBYOP
+                                ? "Confirmed BYOP build in progress. 1-Year Assembly Warranty starts upon delivery."
+                                : "Confirmed build in progress. Coverage officially starts on the day your system is dispatched/delivered."
                               : "This order was cancelled prior to shipping. Warranty coverage is inactive."}
                           </p>
                         </div>
@@ -618,7 +624,7 @@ export default function OrdersPage() {
                       </Link>
                     </div>
 
-                    {/* Specific 1-Year Alert inside this order card */}
+                    {/* Specific Milestone Alert inside this order card */}
                     {warranty.annualServiceDue && (
                       <div className="mt-4 rounded-xl border border-orange-500/50 bg-gradient-to-r from-orange-950/40 via-zinc-950 to-zinc-950 p-4 shadow-md">
                         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
@@ -627,14 +633,18 @@ export default function OrdersPage() {
                             <div>
                               <div className="flex items-center gap-2">
                                 <strong className="text-xs font-bold text-orange-300">
-                                  ⚠️ Year {warranty.serviceMilestoneYear} Milestone: Complimentary Annual Service Due!
+                                  {warranty.isBYOP
+                                    ? "⚠️ Complimentary Assembly Service Due!"
+                                    : `⚠️ Year ${warranty.serviceMilestoneYear} Milestone: Complimentary Annual Service Due!`}
                                 </strong>
                                 <span className="rounded-full bg-orange-500/20 px-2 py-0.5 text-[10px] font-bold text-orange-300">
-                                  Service #{warranty.servicesClaimed + 1} of 3
+                                  Service #{warranty.servicesClaimed + 1} of {warranty.servicesTotal}
                                 </span>
                               </div>
                               <p className="mt-1 text-[11px] text-zinc-300 leading-relaxed">
-                                This system has been operational for {warranty.yearsElapsed} years. Redeem your complimentary annual deep-clean and Arctic MX-6 thermal repaste session to protect silicon integrity and boost headroom.
+                                {warranty.isBYOP
+                                  ? `This BYOP build has been operational for ${warranty.yearsElapsed} years. Claim your 1 complimentary comprehensive clean and thermal tune-up session to ensure hardware longevity.`
+                                  : `This system has been operational for ${warranty.yearsElapsed} years. Redeem your complimentary annual deep-clean and Arctic MX-6 thermal repaste session to protect silicon integrity and boost headroom.`}
                               </p>
                             </div>
                           </div>
@@ -644,21 +654,27 @@ export default function OrdersPage() {
                             className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-lg bg-orange-600 px-3.5 py-2 text-xs font-bold text-white transition hover:bg-orange-500 shadow-md shadow-orange-950/40"
                           >
                             <Wrench className="h-3.5 w-3.5" />
-                            Claim Free Service #{warranty.servicesClaimed + 1}
+                            {warranty.isBYOP
+                              ? "Claim 1 Free Service"
+                              : `Claim Free Service #${warranty.servicesClaimed + 1}`}
                           </Link>
                         </div>
                       </div>
                     )}
 
-                    {/* Expired after 3 years notice */}
+                    {/* Expired notice */}
                     {warranty.isExpired && (
                       <div className="mt-4 rounded-xl border border-zinc-800 bg-zinc-900/60 p-4 text-xs text-zinc-400">
                         <div className="flex items-center gap-2 font-bold text-zinc-300">
                           <ShieldAlert className="h-4 w-4 text-zinc-500" />
-                          3-Year Coverage Term Concluded ({warranty.endDateFormatted})
+                          {warranty.isBYOP
+                            ? `1-Year Assembly Coverage Term Concluded (${warranty.endDateFormatted})`
+                            : `3-Year Coverage Term Concluded (${warranty.endDateFormatted})`}
                         </div>
                         <p className="mt-1 text-[11px] text-zinc-500">
-                          This system has completed its full 36-month comprehensive coverage. Under Zen PCs terms, all complimentary annual service sessions expire when the 3-year term concludes.
+                          {warranty.isBYOP
+                            ? "This BYOP system has completed its full 12-month assembly warranty term. Any unclaimed complimentary service expires upon conclusion of the 1-year warranty term."
+                            : "This system has completed its full 36-month comprehensive coverage. Under Zen PCs terms, all complimentary annual service sessions expire when the 3-year term concludes."}
                         </p>
                       </div>
                     )}
@@ -706,7 +722,7 @@ export default function OrdersPage() {
                             />
                           </div>
                           <span className="mt-1 block text-[10px] text-emerald-300/80 font-medium">
-                            {warranty.percentElapsed}% of 3-Year Term Elapsed
+                            {warranty.percentElapsed}% of {warranty.warrantyYears}-Year Term Elapsed
                           </span>
                         </div>
 
@@ -714,10 +730,10 @@ export default function OrdersPage() {
                         <div className="rounded-xl border border-zinc-800/80 bg-zinc-900/60 p-4">
                           <div className="flex items-center justify-between">
                             <span className="block text-[10px] font-bold uppercase tracking-wider text-zinc-400">
-                              Free Annual Services
+                              {warranty.isBYOP ? "Free Assembly Service" : "Free Annual Services"}
                             </span>
                             <span className="text-[10px] font-bold text-red-400">
-                              {warranty.servicesClaimed}/3 Claimed
+                              {warranty.servicesClaimed}/{warranty.servicesTotal} Claimed
                             </span>
                           </div>
 
@@ -730,7 +746,7 @@ export default function OrdersPage() {
 
                           {/* Visual Session Pills */}
                           <div className="mt-2 flex gap-1.5">
-                            {[1, 2, 3].map((num) => {
+                            {Array.from({ length: warranty.servicesTotal }, (_, i) => i + 1).map((num) => {
                               const isClaimed = num <= warranty.servicesClaimed;
                               return (
                                 <span
@@ -741,13 +757,15 @@ export default function OrdersPage() {
                                       : "bg-red-500/20 text-red-300 border border-red-500/30"
                                   }`}
                                 >
-                                  Yr {num}: {isClaimed ? "Done" : "Free"}
+                                  {warranty.isBYOP ? "Session #1" : `Yr ${num}`}: {isClaimed ? "Done" : "Free"}
                                 </span>
                               );
                             })}
                           </div>
                           <span className="mt-1 block text-[10px] text-zinc-500">
-                            Unclaimed sessions expire after 3 years
+                            {warranty.isBYOP
+                              ? "Includes 1 free service (Shipping on customer)"
+                              : "Unclaimed sessions expire after 3 years"}
                           </span>
                         </div>
                       </div>
@@ -759,7 +777,9 @@ export default function OrdersPage() {
                           </span>
                           <div className="mt-1 flex items-center gap-2">
                             <Clock className="h-4 w-4 text-amber-400" />
-                            <strong className="text-base font-bold text-white">3 Years (36 Months)</strong>
+                            <strong className="text-base font-bold text-white">
+                              {warranty.isBYOP ? "1 Year (12 Months)" : "3 Years (36 Months)"}
+                            </strong>
                           </div>
                           <span className="mt-1 block text-[11px] text-amber-400 font-medium">
                             Starts immediately upon doorstep delivery
@@ -772,7 +792,9 @@ export default function OrdersPage() {
                           </span>
                           <div className="mt-1 flex items-center gap-2">
                             <Calendar className="h-4 w-4 text-zinc-500" />
-                            <strong className="text-base font-bold text-zinc-300">+3 Years From Delivery</strong>
+                            <strong className="text-base font-bold text-zinc-300">
+                              {warranty.isBYOP ? "+1 Year From Delivery" : "+3 Years From Delivery"}
+                            </strong>
                           </div>
                           <span className="mt-1 block text-[11px] text-zinc-400">
                             Exact expiration timestamp recorded on delivery
@@ -785,10 +807,14 @@ export default function OrdersPage() {
                           </span>
                           <div className="mt-1 flex items-center gap-2">
                             <Wrench className="h-4 w-4 text-red-400" />
-                            <strong className="text-base font-bold text-white">3 Free Annual Services</strong>
+                            <strong className="text-base font-bold text-white">
+                              {warranty.isBYOP ? "1 Free Service" : "3 Free Annual Services"}
+                            </strong>
                           </div>
                           <span className="mt-1 block text-[11px] text-zinc-400">
-                            Allocated to this build upon handover
+                            {warranty.isBYOP
+                              ? "Includes 1 service free (Shipping on customer)"
+                              : "Allocated to this build upon handover"}
                           </span>
                         </div>
                       </div>
@@ -801,6 +827,9 @@ export default function OrdersPage() {
                     {/* Policy Terms Strip */}
                     <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-zinc-800/60 pt-3 text-xs text-zinc-400">
                       <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px]">
+                        <span>🛡️ {warranty.isBYOP ? "Includes 1-Year Comprehensive Assembly Warranty" : "3-Year Hardware Warranty"}</span>
+                        <span>🔧 {warranty.isBYOP ? "1 Service Free" : "3 Free Annual Services"} (Shipping on customer)</span>
+                        <span>🚫 Strict No-Return Policy</span>
                         <span className="text-zinc-500">
                           • <strong>No-Return Policy:</strong> All custom builds and opened components are final sale.
                         </span>

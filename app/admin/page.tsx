@@ -365,15 +365,17 @@ export default function AdminPage() {
     const targetOrder = orders.find((o) => o.id === orderId);
     if (!targetOrder) return;
 
+    const warranty = calculateWarrantyRecord(targetOrder);
+    const maxServices = warranty.servicesTotal;
     const currentMeta = extractWarrantyMetadata(targetOrder.customer_address || "");
-    const newCount = Math.min(3, (currentMeta.servicesClaimed || 0) + 1);
+    const newCount = Math.min(maxServices, (currentMeta.servicesClaimed || 0) + 1);
     const nowIso = new Date().toISOString();
 
     const updatedMeta = {
       ...currentMeta,
       servicesClaimed: newCount,
       lastServiceDate: nowIso,
-      notes: `Annual Service #${newCount} logged on ${new Date().toLocaleDateString("en-IN")}. Deep clean + Arctic MX-6 repaste verified.`,
+      notes: `${warranty.isBYOP ? "BYOP Assembly Service" : "Annual Service"} #${newCount} logged on ${new Date().toLocaleDateString("en-IN")}. Deep clean + thermal tune-up verified.`,
     };
 
     const newAddress = injectWarrantyMetadata(targetOrder.customer_address || "", updatedMeta);
@@ -1364,11 +1366,13 @@ export default function AdminPage() {
                 <div className="rounded-2xl border border-zinc-800/80 bg-zinc-950/50 p-4 text-xs text-zinc-400 flex items-start gap-3">
                   <ShieldCheck className="h-5 w-5 text-emerald-400 shrink-0 mt-0.5" />
                   <div className="space-y-1">
-                    <strong className="text-white">Zen PCs 3-Year Hardware Warranty & Service Protocol:</strong>
+                    <strong className="text-white">Zen PCs Warranty & Maintenance Protocols:</strong>
                     <p className="leading-relaxed text-[11px] text-zinc-400">
-                      • Every system receives 3 years of 100% free labor on hardware diagnostics & component RMA replacements.
-                      • 3 Complimentary Annual Maintenance sessions (Arctic MX-6 repasting & cleanroom dust extraction) are included per build (logistics customer-borne).
-                      • <strong>Expiration Rule:</strong> In accordance with company policy, any unclaimed annual services automatically expire when the 3-year term concludes.
+                      • <strong>Store Builds & Ready PCs:</strong> 3 Years of hardware warranty & 3 Free Annual Maintenance sessions (Arctic MX-6 repasting & cleanroom extraction).
+                      <br />
+                      • <strong>Bring Your Own Parts (BYOP):</strong> Strictly <strong>Includes 1-Year Comprehensive Assembly Warranty</strong> and <strong>only 1 service free</strong>.
+                      <br />
+                      • <strong>Logistics & Expiration:</strong> All service shipping is customer-borne. Unclaimed sessions automatically expire when the warranty concludes (3 years for store builds, 1 year for BYOP).
                     </p>
                   </div>
                 </div>
@@ -1542,7 +1546,7 @@ export default function AdminPage() {
                               <div className="mt-1 flex items-center gap-1.5">
                                 <Clock className="h-3.5 w-3.5 text-emerald-400" />
                                 <strong className="text-xs font-bold text-white">
-                                  {warranty.endDateFormatted || "+3 Years from Delivery"}
+                                  {warranty.endDateFormatted || `+${warranty.warrantyYears} Year${warranty.warrantyYears === 1 ? "" : "s"} from Delivery`}
                                 </strong>
                               </div>
                               {/* Progress bar */}
@@ -1556,8 +1560,8 @@ export default function AdminPage() {
                               )}
                               <span className="mt-0.5 block text-[10px] text-zinc-500">
                                 {warranty.isExpired
-                                  ? "3-Year Term Concluded"
-                                  : `${warranty.percentElapsed}% of 3-year term completed`}
+                                  ? `${warranty.warrantyYears}-Year Term Concluded`
+                                  : `${warranty.percentElapsed}% of ${warranty.warrantyYears}-year term completed`}
                               </span>
                             </div>
 
@@ -1565,14 +1569,14 @@ export default function AdminPage() {
                             <div className="rounded-xl border border-zinc-800/80 bg-zinc-900/40 p-3.5">
                               <div className="flex items-center justify-between">
                                 <span className="block text-[10px] font-bold uppercase tracking-wider text-zinc-500">
-                                  Free Annual Services
+                                  {warranty.isBYOP ? "Free Assembly Service" : "Free Annual Services"}
                                 </span>
                                 <span className="text-[10px] font-bold text-red-400">
-                                  {warranty.servicesClaimed} / 3 Claimed
+                                  {warranty.servicesClaimed} / {warranty.servicesTotal} Claimed
                                 </span>
                               </div>
                               <div className="mt-1.5 flex gap-1.5">
-                                {[1, 2, 3].map((num) => {
+                                {Array.from({ length: warranty.servicesTotal }, (_, i) => i + 1).map((num) => {
                                   const isClaimed = num <= warranty.servicesClaimed;
                                   return (
                                     <span
@@ -1585,14 +1589,16 @@ export default function AdminPage() {
                                           : "bg-red-500/20 text-red-300 border border-red-500/40"
                                       }`}
                                     >
-                                      Yr {num}: {isClaimed ? "Done" : warranty.isExpired ? "Expired" : "Free"}
+                                      {warranty.isBYOP ? `Session #${num}` : `Yr ${num}`}: {isClaimed ? "Done" : warranty.isExpired ? "Expired" : "Free"}
                                     </span>
                                   );
                                 })}
                               </div>
                               <span className="mt-1 block text-[10px] text-zinc-500">
                                 {warranty.isExpired && warranty.servicesRemaining > 0
-                                  ? "Unclaimed services expired (3-year term ended)"
+                                  ? `Unclaimed services expired (${warranty.warrantyYears}-year term ended)`
+                                  : warranty.isBYOP
+                                  ? "Includes 1 service free (Shipping on customer)"
                                   : "Arctic MX-6 Repaste + Cleaning"}
                               </span>
                             </div>
@@ -1715,10 +1721,26 @@ export default function AdminPage() {
                           </div>
                         </div>
 
-                        <div className="mt-3 flex items-center justify-between border-t border-zinc-800 pt-3 font-semibold">
-                          <span>Total Fee</span>
-                          <span className="text-red-500">
-                            {formatPrice(submission.total_fee)}
+                        <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-zinc-800 pt-3 text-xs">
+                          <span className="inline-flex items-center gap-1.5 text-emerald-400 font-semibold">
+                            <ShieldCheck className="h-3.5 w-3.5" />
+                            Includes 1-Year Comprehensive Assembly Warranty • 1 Service Free
+                          </span>
+                          <div>
+                            <span className="font-semibold text-zinc-400 mr-2">Total Labor Fee:</span>
+                            <span className="text-sm font-bold text-red-500">
+                              {formatPrice(submission.total_fee)}
+                            </span>
+                          </div>
+                        </div>
+
+                        <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-zinc-800/80 pt-2.5 text-xs text-zinc-400">
+                          <span className="flex items-center gap-1.5 text-emerald-400 font-semibold">
+                            <ShieldCheck size={14} />
+                            Includes 1-Year Comprehensive Assembly Warranty
+                          </span>
+                          <span className="text-amber-400 font-semibold">
+                            1 Service Free (Shipping on customer)
                           </span>
                         </div>
                       </div>

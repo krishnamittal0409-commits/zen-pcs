@@ -110,8 +110,14 @@ export default function TermsAndConditionsPage() {
               delivery.
             </li>
             <li>
-              <strong>3 Free Annual Maintenance Sessions: </strong> Every system includes three (3) free
-              deep-cleaning and thermal repaste sessions during the warranty period.
+              <strong>3 Free Annual Maintenance Sessions (Store Builds): </strong> Every full custom build or Ready PC includes three (3) free
+              deep-cleaning and thermal repaste sessions during the 3-year warranty period.
+            </li>
+            <li>
+              <strong>Bring Your Own Parts (BYOP) Assembly Warranty: </strong> Customer-supplied hardware assembled under our BYOP service strictly <strong>Includes 1-Year Comprehensive Assembly Warranty</strong> covering physical assembly, cable routing, thermal compound application, and BIOS validation. Customer-provided components retain their original OEM manufacturer warranties.
+            </li>
+            <li>
+              <strong>BYOP Service Allocation (Only 1 Service Free): </strong> BYOP orders include <strong>only one (1) complimentary service session</strong> (deep-cleaning, dust extraction, and thermal checkup) valid within the 1-year coverage window. All unclaimed services expire upon conclusion of the 1-year term.
             </li>
             <li>
               <strong>Customer Logistics Obligation: </strong> While all technician labor, thermal paste, and
