@@ -803,49 +803,184 @@ export default function AdminPage() {
       : components.filter((c) => c.category === categoryFilter);
 
   return (
-    <main className="min-h-screen bg-black text-white">
+    <main className="min-h-screen bg-black text-white flex flex-col">
       <Navbar />
 
-      <section className="mx-auto max-w-6xl px-8 py-16">
-        {/* Executive Command Header */}
-        <div className="mb-8 flex flex-col gap-4 border-b border-zinc-800/80 pb-6 sm:flex-row sm:items-center sm:justify-between">
-          <div>
-            <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-widest text-red-500">
-              <Activity className="h-3.5 w-3.5 text-red-500 animate-pulse" />
-              <span>Zen PCs Operations Command • Admin Portal</span>
-            </div>
-            <h1 className="mt-1 text-3xl font-black text-white sm:text-4xl">
-              Lab & Hardware <span className="text-red-500">Control Plane</span>
-            </h1>
-            <p className="mt-1 text-xs text-zinc-400">
-              Live hardware fulfillment, 3-year warranty lifecycles, boutique build telemetry & inventory.
-            </p>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/40 bg-emerald-500/10 px-3 py-1 text-xs font-bold text-emerald-400">
-              <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 animate-pulse" />
-              Supabase Live
-            </span>
-            <span className="rounded-full border border-zinc-800 bg-zinc-900 px-3 py-1 text-xs font-semibold text-zinc-400">
-              Signed in as: <strong className="text-white">{user?.email}</strong>
-            </span>
-          </div>
+      {authLoading ? (
+        <div className="flex-1 flex items-center justify-center p-16 text-zinc-400">
+          <Activity className="h-6 w-6 animate-spin text-red-500 mr-3" />
+          Loading Operations Command…
         </div>
-
-        {authLoading ? (
-          <p className="text-gray-400">Loading…</p>
-        ) : !user || !isAdmin ? (
-          <div className="rounded-3xl border border-red-900 bg-red-950/20 p-8 text-center text-red-400">
-            You don&apos;t have access to this page.
-            <div className="mt-4">
-              <Link href="/" className="text-red-500 hover:underline">
-                ← Back to Home
+      ) : !user || !isAdmin ? (
+        <section className="mx-auto max-w-3xl px-8 py-24 text-center">
+          <div className="rounded-3xl border border-red-900 bg-red-950/20 p-10 text-red-400 shadow-2xl">
+            <ShieldAlert className="mx-auto h-12 w-12 text-red-500 mb-4" />
+            <h2 className="text-xl font-bold text-white">Access Denied • Administrative Privilege Required</h2>
+            <p className="mt-2 text-xs text-zinc-400 max-w-md mx-auto">
+              Your Google account ({user?.email || "anonymous"}) is not authorized with superuser privileges.
+            </p>
+            <div className="mt-6">
+              <Link
+                href="/"
+                className="inline-flex rounded-xl bg-red-600 px-6 py-2.5 text-xs font-bold text-white transition hover:bg-red-700"
+              >
+                ← Return to Storefront
               </Link>
             </div>
           </div>
-        ) : (
-          <>
+        </section>
+      ) : (
+        <div className="flex-1 flex flex-col lg:flex-row min-h-[calc(100vh-80px)]">
+          {/* ========================================================= */}
+          {/* LEFT-SIDED SIDEBAR NAVIGATION BAR */}
+          {/* ========================================================= */}
+          <aside className="w-full lg:w-72 shrink-0 border-b lg:border-b-0 lg:border-r border-zinc-800/80 bg-zinc-950/95 backdrop-blur-xl p-5 lg:p-6 flex flex-col justify-between">
+            <div className="space-y-6">
+              {/* Sidebar Header Brand / Status */}
+              <div>
+                <div className="flex items-center gap-2 text-[10px] font-extrabold uppercase tracking-widest text-red-500">
+                  <Activity className="h-3 w-3 animate-pulse" />
+                  <span>Control Plane</span>
+                </div>
+                <h2 className="mt-0.5 text-lg font-black text-white">
+                  Zen PCs <span className="text-red-500">Ops</span>
+                </h2>
+                <div className="mt-2.5 flex items-center gap-2 rounded-xl border border-zinc-800/80 bg-zinc-900/60 p-2.5">
+                  <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-red-600/20 text-red-400 font-bold text-xs">
+                    {(user?.email?.[0] || "A").toUpperCase()}
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-xs font-bold text-white">
+                      {user?.email?.split("@")[0] || "Administrator"}
+                    </p>
+                    <span className="flex items-center gap-1 text-[10px] text-emerald-400 font-medium">
+                      <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" /> Superuser
+                    </span>
+                  </div>
+                </div>
+              </div>
+
+              {/* Vertical Navigator Menu */}
+              <nav className="space-y-1">
+                <span className="block px-3 py-1.5 text-[10px] font-bold uppercase tracking-wider text-zinc-500">
+                  Operations & Hardware
+                </span>
+
+                {[
+                  { key: "orders" as Tab, label: "Orders Management", count: orders.length, icon: Package },
+                  {
+                    key: "warranties" as Tab,
+                    label: "Warranty & Lifecycles",
+                    count: orders.filter((o) => calculateWarrantyRecord(o).isActive).length,
+                    icon: ShieldCheck,
+                    highlight: orders.some((o) => calculateWarrantyRecord(o).annualServiceDue),
+                  },
+                  { key: "byop" as Tab, label: "BYOP Submissions", count: submissions.length, icon: Wrench },
+                  { key: "components" as Tab, label: "Components Catalog", count: components.length, icon: Cpu },
+                  { key: "readypcs" as Tab, label: "Ready-To-Ship PCs", count: readyPcs.length, icon: Sparkles },
+                  { key: "users" as Tab, label: "User Accounts", count: profiles.length, icon: Users },
+                  {
+                    key: "tickets" as Tab,
+                    label: "Support & RMA Tickets",
+                    count: tickets.filter((t) => t.status !== "closed").length,
+                    icon: Ticket,
+                  },
+                ].map((tab) => {
+                  const TabIcon = tab.icon;
+                  const isActive = activeTab === tab.key;
+
+                  return (
+                    <button
+                      key={tab.key}
+                      type="button"
+                      onClick={() => setActiveTab(tab.key)}
+                      className={`relative flex w-full items-center justify-between rounded-xl px-3.5 py-2.5 text-xs font-semibold transition ${
+                        isActive
+                          ? "bg-red-600 text-white font-bold shadow-md shadow-red-950/60"
+                          : "text-zinc-400 hover:bg-zinc-900/80 hover:text-white"
+                      }`}
+                    >
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        <TabIcon className={`h-4 w-4 shrink-0 ${isActive ? "text-white" : "text-zinc-400"}`} />
+                        <span className="truncate">{tab.label}</span>
+                      </div>
+
+                      <div className="flex items-center gap-1.5">
+                        {tab.highlight && !isActive && (
+                          <span className="h-2 w-2 rounded-full bg-orange-500 animate-ping" />
+                        )}
+                        <span
+                          className={`rounded-full px-2 py-0.5 text-[10px] font-extrabold ${
+                            isActive
+                              ? "bg-black/30 text-white"
+                              : "bg-zinc-900 text-zinc-500 border border-zinc-800"
+                          }`}
+                        >
+                          {tab.count}
+                        </span>
+                      </div>
+                    </button>
+                  );
+                })}
+              </nav>
+            </div>
+
+            {/* Sidebar Footer Shortcuts */}
+            <div className="mt-8 pt-4 border-t border-zinc-800/80 space-y-2">
+              <div className="flex items-center justify-between px-2 text-[10px] text-zinc-500">
+                <span>Database</span>
+                <span className="text-emerald-400 font-bold">● Connected</span>
+              </div>
+              <Link
+                href="/"
+                className="flex items-center gap-2 rounded-lg px-2.5 py-1.5 text-xs font-medium text-zinc-400 transition hover:bg-zinc-900 hover:text-white"
+              >
+                <ArrowRight className="h-3 w-3 rotate-180 text-zinc-500" />
+                Storefront Home
+              </Link>
+              <Link
+                href="/orders"
+                className="flex items-center gap-2 rounded-lg px-2.5 py-1.5 text-xs font-medium text-zinc-400 transition hover:bg-zinc-900 hover:text-white"
+              >
+                <Package className="h-3 w-3 text-red-500" />
+                Customer Orders Portal
+              </Link>
+            </div>
+          </aside>
+
+          {/* ========================================================= */}
+          {/* RIGHT-SIDED MAIN WORKSPACE */}
+          {/* ========================================================= */}
+          <section className="flex-1 min-w-0 p-6 lg:p-10 xl:p-12 overflow-y-auto">
+            {/* Executive Workspace Header */}
+            <div className="mb-8 flex flex-col gap-4 border-b border-zinc-800/80 pb-6 sm:flex-row sm:items-center sm:justify-between">
+              <div>
+                <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-widest text-red-500">
+                  <Activity className="h-3.5 w-3.5 text-red-500 animate-pulse" />
+                  <span>Zen PCs Operations Command</span>
+                </div>
+                <h1 className="mt-1 text-2xl font-black text-white sm:text-3xl">
+                  {activeTab === "orders" && "Orders Management & Assembly"}
+                  {activeTab === "warranties" && "Warranty & Lifecycle Intelligence"}
+                  {activeTab === "byop" && "Bring Your Own Parts (BYOP) Queue"}
+                  {activeTab === "components" && "Hardware Components Inventory"}
+                  {activeTab === "readypcs" && "Ready-To-Ship High-Performance Systems"}
+                  {activeTab === "users" && "User Accounts & Role Permissions"}
+                  {activeTab === "tickets" && "Support & Hardware RMA Desk"}
+                </h1>
+                <p className="mt-1 text-xs text-zinc-400">
+                  Real-time database operations, status updates, and customer hardware management.
+                </p>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/40 bg-emerald-500/10 px-3 py-1 text-xs font-bold text-emerald-400">
+                  <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 animate-pulse" />
+                  Supabase Live
+                </span>
+              </div>
+            </div>
+
             {/* Global Executive Telemetry KPI Cards */}
             {(() => {
               const totalRevenue = orders.reduce((sum, o) => sum + (o.total || 0), 0);
@@ -923,60 +1058,6 @@ export default function AdminPage() {
                 </div>
               );
             })()}
-
-            {/* Navigation Tabs */}
-            <div className="mb-8 flex flex-wrap gap-2 border-b border-zinc-800/80 pb-4">
-              {[
-                { key: "orders" as Tab, label: "Orders", count: orders.length, icon: Package },
-                {
-                  key: "warranties" as Tab,
-                  label: "Warranty & Lifecycles",
-                  count: orders.filter((o) => calculateWarrantyRecord(o).isActive).length,
-                  icon: ShieldCheck,
-                  highlight: orders.some((o) => calculateWarrantyRecord(o).annualServiceDue),
-                },
-                { key: "byop" as Tab, label: "BYOP Submissions", count: submissions.length, icon: Wrench },
-                { key: "components" as Tab, label: "Components", count: components.length, icon: Cpu },
-                { key: "readypcs" as Tab, label: "Ready PCs", count: readyPcs.length, icon: Sparkles },
-                { key: "users" as Tab, label: "Users", count: profiles.length, icon: Users },
-                {
-                  key: "tickets" as Tab,
-                  label: "Support Tickets",
-                  count: tickets.filter((t) => t.status !== "closed").length,
-                  icon: Ticket,
-                },
-              ].map((tab) => {
-                const TabIcon = tab.icon;
-                const isActive = activeTab === tab.key;
-                return (
-                  <button
-                    key={tab.key}
-                    type="button"
-                    onClick={() => setActiveTab(tab.key)}
-                    className={`relative flex items-center gap-2 rounded-xl px-4 py-2.5 text-xs font-bold transition shadow-sm ${
-                      isActive
-                        ? "bg-red-600 text-white shadow-red-950/50"
-                        : "border border-zinc-800 bg-zinc-950 text-zinc-400 hover:border-zinc-700 hover:text-white"
-                    }`}
-                  >
-                    <TabIcon className="h-3.5 w-3.5" />
-                    <span>{tab.label}</span>
-                    <span
-                      className={`ml-1 rounded-full px-2 py-0.5 text-[10px] font-extrabold ${
-                        isActive
-                          ? "bg-white/20 text-white"
-                          : "bg-zinc-900 text-zinc-400 border border-zinc-800"
-                      }`}
-                    >
-                      {tab.count}
-                    </span>
-                    {tab.highlight && !isActive && (
-                      <span className="h-2 w-2 rounded-full bg-orange-500 animate-ping absolute -top-1 -right-1" />
-                    )}
-                  </button>
-                );
-              })}
-            </div>
 
             {/* Orders tab */}
             {activeTab === "orders" && (
@@ -2410,9 +2491,9 @@ export default function AdminPage() {
                 )}
               </div>
             )}
-          </>
-        )}
-      </section>
+          </section>
+        </div>
+      )}
     </main>
   );
 }

@@ -85,7 +85,7 @@ export default function WarrantyRmaPage() {
               <h3 className="text-base font-bold text-white">3 Complimentary Services</h3>
               <p className="mt-2 text-xs text-zinc-400 leading-relaxed">
                 Enjoy 3 free comprehensive maintenance and deep-cleaning tune-ups across your 3-year tenure.
-                Labor is 100% free; shipping is borne by the customer.
+                Labor is 100% free; shipping is borne by the customer. Unclaimed service sessions expire upon conclusion of the 3-year warranty term.
               </p>
             </div>
 

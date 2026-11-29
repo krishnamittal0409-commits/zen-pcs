@@ -204,7 +204,7 @@ export default function OrdersPage() {
       <section className="relative overflow-hidden border-b border-zinc-800/80 bg-gradient-to-b from-zinc-950 via-black to-black py-16">
         <div className="absolute top-0 right-1/3 h-80 w-80 rounded-full bg-red-600/10 blur-[130px] pointer-events-none" />
 
-        <div className="mx-auto max-w-5xl px-6 lg:px-8">
+        <div className="mx-auto max-w-6xl px-6 lg:px-8">
           <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-widest text-red-400">
             <Package className="h-4 w-4" />
             <span>Customer Hardware Portal</span>
@@ -219,7 +219,7 @@ export default function OrdersPage() {
       </section>
 
       {/* Main Orders List */}
-      <section className="mx-auto max-w-5xl px-6 py-12 lg:px-8">
+      <section className="mx-auto max-w-6xl px-6 py-12 lg:px-8">
         {authLoading || loading ? (
           <div className="rounded-3xl border border-zinc-800 bg-zinc-950 p-12 text-center text-zinc-400">
             Loading your order history...
