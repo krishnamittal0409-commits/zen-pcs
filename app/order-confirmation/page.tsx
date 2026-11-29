@@ -183,12 +183,20 @@ function OrderConfirmationContent() {
             </div>
           </div>
 
-          <Link
-            href="/"
-            className="block w-full rounded-xl bg-red-600 py-4 text-center font-semibold transition hover:bg-red-700"
-          >
-            Back to Home
-          </Link>
+          <div className="flex flex-col gap-3 sm:flex-row">
+            <Link
+              href="/orders"
+              className="flex-1 rounded-xl bg-red-600 py-4 text-center font-bold text-white transition hover:bg-red-700 shadow-md shadow-red-950/40"
+            >
+              Track Build & 3-Year Warranty →
+            </Link>
+            <Link
+              href="/"
+              className="flex-1 rounded-xl border border-zinc-800 bg-zinc-900 py-4 text-center font-semibold text-zinc-300 transition hover:border-zinc-700 hover:text-white"
+            >
+              Back to Home
+            </Link>
+          </div>
         </div>
       )}
     </section>

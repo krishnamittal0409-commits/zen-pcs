@@ -15,6 +15,9 @@ import {
   Truck,
   Wrench,
   ShieldCheck,
+  ShieldAlert,
+  Calendar,
+  Sparkles,
   ArrowRight,
   ExternalLink,
 } from "lucide-react";
@@ -142,6 +145,96 @@ function getStatusBadgeStyle(status: string = ""): string {
     return "border-amber-500/40 bg-amber-950/40 text-amber-400";
   }
   return "border-emerald-500/30 bg-emerald-500/10 text-emerald-400";
+}
+
+interface WarrantyInfo {
+  isActive: boolean;
+  isPending: boolean;
+  isCancelled: boolean;
+  startDateFormatted: string | null;
+  endDateFormatted: string | null;
+  daysRemaining: number;
+  yearsRemaining: number;
+  freeServicesTotal: number;
+  statusBadge: string;
+}
+
+function calculateOrderWarranty(status: string = "", createdAt: string): WarrantyInfo {
+  const s = status.toLowerCase();
+  const isCancelled = s.includes("cancel");
+
+  // Warranty officially starts on confirmed orders that have been shipped or completed
+  const isShippedOrCompleted =
+    !isCancelled &&
+    (s.includes("shipped") ||
+      s.includes("complete") ||
+      s.includes("delivered") ||
+      s.includes("transit") ||
+      s.includes("dispatch"));
+
+  if (isCancelled) {
+    return {
+      isActive: false,
+      isPending: false,
+      isCancelled: true,
+      startDateFormatted: null,
+      endDateFormatted: null,
+      daysRemaining: 0,
+      yearsRemaining: 0,
+      freeServicesTotal: 0,
+      statusBadge: "Warranty Void (Cancelled)",
+    };
+  }
+
+  if (isShippedOrCompleted) {
+    const rawStart = new Date(createdAt);
+    const startDate = isNaN(rawStart.getTime()) ? new Date() : rawStart;
+
+    const endDate = new Date(startDate);
+    endDate.setFullYear(endDate.getFullYear() + 3);
+
+    const now = new Date();
+    const diffTime = endDate.getTime() - now.getTime();
+    const daysRemaining = Math.max(0, Math.ceil(diffTime / (1000 * 60 * 60 * 24)));
+    const yearsRemaining = +(daysRemaining / 365).toFixed(1);
+
+    const startDateFormatted = startDate.toLocaleDateString("en-IN", {
+      year: "numeric",
+      month: "short",
+      day: "numeric",
+    });
+
+    const endDateFormatted = endDate.toLocaleDateString("en-IN", {
+      year: "numeric",
+      month: "short",
+      day: "numeric",
+    });
+
+    return {
+      isActive: true,
+      isPending: false,
+      isCancelled: false,
+      startDateFormatted,
+      endDateFormatted,
+      daysRemaining,
+      yearsRemaining,
+      freeServicesTotal: 3,
+      statusBadge: "Active (3-Year Coverage)",
+    };
+  }
+
+  // Pending activation upon dispatch
+  return {
+    isActive: false,
+    isPending: true,
+    isCancelled: false,
+    startDateFormatted: null,
+    endDateFormatted: null,
+    daysRemaining: 3 * 365,
+    yearsRemaining: 3,
+    freeServicesTotal: 3,
+    statusBadge: "Activates Upon Delivery",
+  };
 }
 
 export default function OrdersPage() {
@@ -308,9 +401,67 @@ export default function OrdersPage() {
           </div>
         ) : (
           <div className="space-y-8">
+            {/* Warranty & Orders Quick Stats Banner */}
+            {(() => {
+              const activeWarrantiesCount = orders.filter(
+                (o) => calculateOrderWarranty(o.status, o.created_at).isActive
+              ).length;
+              const pendingWarrantiesCount = orders.filter(
+                (o) => calculateOrderWarranty(o.status, o.created_at).isPending
+              ).length;
+
+              return (
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+                  <div className="rounded-2xl border border-zinc-800 bg-zinc-950/80 p-5 shadow-lg">
+                    <div className="flex items-center justify-between">
+                      <span className="text-xs font-bold uppercase tracking-wider text-zinc-500">
+                        Total Orders
+                      </span>
+                      <Package className="h-4 w-4 text-zinc-400" />
+                    </div>
+                    <div className="mt-2 text-2xl font-black text-white">{orders.length}</div>
+                    <p className="mt-1 text-[11px] text-zinc-400">Custom rigs & verified components</p>
+                  </div>
+
+                  <div className="rounded-2xl border border-emerald-500/30 bg-emerald-950/15 p-5 shadow-lg">
+                    <div className="flex items-center justify-between">
+                      <span className="text-xs font-bold uppercase tracking-wider text-emerald-400">
+                        Active 3-Year Warranties
+                      </span>
+                      <ShieldCheck className="h-4 w-4 text-emerald-400" />
+                    </div>
+                    <div className="mt-2 text-2xl font-black text-white">
+                      {activeWarrantiesCount}{" "}
+                      <span className="text-xs font-normal text-zinc-400">
+                        ({pendingWarrantiesCount} pending dispatch)
+                      </span>
+                    </div>
+                    <p className="mt-1 text-[11px] text-emerald-300/80">Full hardware diagnostic & RMA coverage</p>
+                  </div>
+
+                  <div className="rounded-2xl border border-zinc-800 bg-zinc-950/80 p-5 shadow-lg">
+                    <div className="flex items-center justify-between">
+                      <span className="text-xs font-bold uppercase tracking-wider text-zinc-500">
+                        Free Annual Maintenance
+                      </span>
+                      <Wrench className="h-4 w-4 text-red-500" />
+                    </div>
+                    <div className="mt-2 text-2xl font-black text-white">
+                      {activeWarrantiesCount * 3}{" "}
+                      <span className="text-xs font-normal text-zinc-400">Complimentary Sessions</span>
+                    </div>
+                    <p className="mt-1 text-[11px] text-zinc-400">
+                      Deep-clean & thermal repaste (labor 100% free)
+                    </p>
+                  </div>
+                </div>
+              );
+            })()}
+
             {orders.map((order) => {
               const { currentStageIndex, isCancelled, isFullyCompleted, statusLabel } =
                 getOrderStageProgress(order.status);
+              const warranty = calculateOrderWarranty(order.status, order.created_at);
 
               return (
                 <div
@@ -435,6 +586,218 @@ export default function OrdersPage() {
                           </div>
                         );
                       })}
+                    </div>
+                  </div>
+
+                  {/* 3-Year Warranty & Protection Card */}
+                  <div
+                    className={`mt-6 rounded-2xl border p-5 sm:p-6 transition ${
+                      warranty.isActive
+                        ? "border-emerald-500/40 bg-gradient-to-br from-emerald-950/25 via-zinc-950 to-zinc-950 shadow-lg shadow-emerald-950/20"
+                        : warranty.isPending
+                        ? "border-amber-500/30 bg-gradient-to-br from-amber-950/15 via-zinc-950 to-zinc-950"
+                        : "border-zinc-800/60 bg-zinc-950/60 opacity-60"
+                    }`}
+                  >
+                    {/* Card Header */}
+                    <div className="flex flex-wrap items-center justify-between gap-3 border-b border-zinc-800/80 pb-4">
+                      <div className="flex items-center gap-3">
+                        <div
+                          className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border ${
+                            warranty.isActive
+                              ? "border-emerald-500/40 bg-emerald-500/10 text-emerald-400"
+                              : warranty.isPending
+                              ? "border-amber-500/40 bg-amber-500/10 text-amber-400"
+                              : "border-zinc-800 bg-zinc-900 text-zinc-500"
+                          }`}
+                        >
+                          {warranty.isCancelled ? (
+                            <ShieldAlert className="h-5 w-5 text-red-400" />
+                          ) : (
+                            <ShieldCheck className="h-5 w-5" />
+                          )}
+                        </div>
+
+                        <div>
+                          <div className="flex flex-wrap items-center gap-2">
+                            <h4 className="text-sm font-bold text-white sm:text-base">
+                              Zen PCs 3-Year Hardware Warranty & Protection
+                            </h4>
+                            <span
+                              className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider ${
+                                warranty.isActive
+                                  ? "border border-emerald-500/40 bg-emerald-500/20 text-emerald-300"
+                                  : warranty.isPending
+                                  ? "border border-amber-500/40 bg-amber-500/20 text-amber-300"
+                                  : "border border-red-500/30 bg-red-950/30 text-red-400"
+                              }`}
+                            >
+                              {warranty.isActive ? (
+                                <>
+                                  <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 animate-pulse" />
+                                  3-Year Warranty Active
+                                </>
+                              ) : warranty.isPending ? (
+                                <>
+                                  <Clock className="h-3 w-3" />
+                                  Activates Upon Delivery / Dispatch
+                                </>
+                              ) : (
+                                "Warranty Void (Cancelled)"
+                              )}
+                            </span>
+                          </div>
+                          <p className="mt-0.5 text-xs text-zinc-400">
+                            {warranty.isActive
+                              ? "Your build has been shipped/delivered. Your comprehensive 3-year hardware warranty is active."
+                              : warranty.isPending
+                              ? "Confirmed build in progress. Coverage officially starts on the day your system is dispatched/delivered."
+                              : "This order was cancelled prior to shipping. Warranty coverage is inactive."}
+                          </p>
+                        </div>
+                      </div>
+
+                      <Link
+                        href="/warranty-rma"
+                        className="inline-flex items-center gap-1 text-xs font-semibold text-zinc-300 transition hover:text-white hover:underline"
+                      >
+                        <span>Warranty & RMA Policy</span>
+                        <ExternalLink className="h-3 w-3 text-red-400" />
+                      </Link>
+                    </div>
+
+                    {/* Dates & Coverage Details Grid */}
+                    {warranty.isActive ? (
+                      <div className="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-3">
+                        {/* Warranty Start Date */}
+                        <div className="rounded-xl border border-zinc-800/80 bg-zinc-900/60 p-4">
+                          <span className="block text-[10px] font-bold uppercase tracking-wider text-zinc-400">
+                            Warranty Started
+                          </span>
+                          <div className="mt-1 flex items-center gap-2">
+                            <Calendar className="h-4 w-4 text-emerald-400" />
+                            <strong className="text-base font-bold text-white">
+                              {warranty.startDateFormatted}
+                            </strong>
+                          </div>
+                          <span className="mt-1 block text-[11px] text-zinc-400">
+                            Activated on dispatch & handover
+                          </span>
+                        </div>
+
+                        {/* Warranty End Date (Expires) */}
+                        <div className="rounded-xl border border-emerald-500/40 bg-emerald-950/25 p-4">
+                          <div className="flex items-center justify-between">
+                            <span className="block text-[10px] font-bold uppercase tracking-wider text-emerald-400">
+                              Warranty Valid Until (Ends)
+                            </span>
+                            <span className="rounded-full bg-emerald-500/20 px-2 py-0.5 text-[10px] font-bold text-emerald-300">
+                              {warranty.daysRemaining} days left
+                            </span>
+                          </div>
+                          <div className="mt-1 flex items-center gap-2">
+                            <Calendar className="h-4 w-4 text-emerald-400" />
+                            <strong className="text-base font-extrabold text-white">
+                              {warranty.endDateFormatted}
+                            </strong>
+                          </div>
+                          <span className="mt-1 block text-[11px] text-emerald-300/80 font-medium">
+                            Full 3-Year Component & Diagnostics Coverage
+                          </span>
+                        </div>
+
+                        {/* Complimentary Services */}
+                        <div className="rounded-xl border border-zinc-800/80 bg-zinc-900/60 p-4">
+                          <span className="block text-[10px] font-bold uppercase tracking-wider text-zinc-400">
+                            Annual Maintenance Included
+                          </span>
+                          <div className="mt-1 flex items-center gap-2">
+                            <Wrench className="h-4 w-4 text-red-400" />
+                            <strong className="text-base font-bold text-white">3 Free Services</strong>
+                          </div>
+                          <span className="mt-1 block text-[11px] text-zinc-400">
+                            Deep clean & thermal repaste (labor free, customer shipping)
+                          </span>
+                        </div>
+                      </div>
+                    ) : warranty.isPending ? (
+                      <div className="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-3">
+                        <div className="rounded-xl border border-zinc-800/80 bg-zinc-900/60 p-4">
+                          <span className="block text-[10px] font-bold uppercase tracking-wider text-zinc-400">
+                            Warranty Period
+                          </span>
+                          <div className="mt-1 flex items-center gap-2">
+                            <Clock className="h-4 w-4 text-amber-400" />
+                            <strong className="text-base font-bold text-white">3 Years (36 Months)</strong>
+                          </div>
+                          <span className="mt-1 block text-[11px] text-amber-400 font-medium">
+                            Starts immediately upon doorstep delivery
+                          </span>
+                        </div>
+
+                        <div className="rounded-xl border border-zinc-800/80 bg-zinc-900/60 p-4">
+                          <span className="block text-[10px] font-bold uppercase tracking-wider text-zinc-400">
+                            Warranty Expiration Date
+                          </span>
+                          <div className="mt-1 flex items-center gap-2">
+                            <Calendar className="h-4 w-4 text-zinc-500" />
+                            <strong className="text-base font-bold text-zinc-300">+3 Years From Delivery</strong>
+                          </div>
+                          <span className="mt-1 block text-[11px] text-zinc-400">
+                            Exact expiration timestamp recorded on delivery
+                          </span>
+                        </div>
+
+                        <div className="rounded-xl border border-zinc-800/80 bg-zinc-900/60 p-4">
+                          <span className="block text-[10px] font-bold uppercase tracking-wider text-zinc-400">
+                            Complimentary Services
+                          </span>
+                          <div className="mt-1 flex items-center gap-2">
+                            <Wrench className="h-4 w-4 text-red-400" />
+                            <strong className="text-base font-bold text-white">3 Free Annual Services</strong>
+                          </div>
+                          <span className="mt-1 block text-[11px] text-zinc-400">
+                            Allocated to this build upon handover
+                          </span>
+                        </div>
+                      </div>
+                    ) : (
+                      <div className="mt-4 rounded-xl border border-red-900/40 bg-red-950/20 p-4 text-xs text-red-400">
+                        This order was cancelled prior to shipping. No active warranty or maintenance services are associated with this order.
+                      </div>
+                    )}
+
+                    {/* Policy Terms Strip */}
+                    <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-zinc-800/60 pt-3 text-xs text-zinc-400">
+                      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px]">
+                        <span className="text-zinc-500">
+                          • <strong>No-Return Policy:</strong> All custom builds and opened components are final sale.
+                        </span>
+                        <span className="text-zinc-500">
+                          • <strong>Free Labor:</strong> 100% free diagnostic and replacement labor during warranty.
+                        </span>
+                        <span className="text-zinc-500">
+                          • <strong>Logistics:</strong> Customer covers two-way insured courier shipping for services.
+                        </span>
+                      </div>
+
+                      {warranty.isActive ? (
+                        <Link
+                          href="/warranty-rma"
+                          className="inline-flex items-center gap-1.5 text-xs font-bold text-emerald-400 hover:text-emerald-300 hover:underline"
+                        >
+                          <span>Claim Service or Request RMA</span>
+                          <ArrowRight className="h-3 w-3" />
+                        </Link>
+                      ) : (
+                        <Link
+                          href="/warranty-rma"
+                          className="inline-flex items-center gap-1.5 text-xs font-semibold text-zinc-400 hover:text-white hover:underline"
+                        >
+                          <span>View Full RMA Terms</span>
+                          <ArrowRight className="h-3 w-3" />
+                        </Link>
+                      )}
                     </div>
                   </div>
 
