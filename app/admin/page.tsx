@@ -168,6 +168,7 @@ const EMPTY_COMPONENT_FORM = {
   stock: "",
   active: true,
   brand: "",
+  warranty: "",
   socket: "",
   chipset: "",
   capacity: "",
@@ -511,6 +512,7 @@ export default function AdminPage() {
       stock: form.stock === "" ? 0 : Number(form.stock),
       active: form.active,
       brand: form.brand.trim() || null,
+      warranty: form.warranty.trim() || null,
       socket: form.socket.trim() || null,
       chipset: form.chipset.trim() || null,
       capacity: form.capacity.trim() || null,
@@ -584,6 +586,7 @@ export default function AdminPage() {
           stock: item.stock,
           active: item.active,
           brand: item.brand,
+          warranty: item.warranty || null,
           socket: item.socket || null,
           chipset: item.chipset || null,
           capacity: item.capacity || null,
@@ -620,6 +623,7 @@ export default function AdminPage() {
       stock: String(component.stock ?? ""),
       active: component.active,
       brand: component.brand ?? "",
+      warranty: component.warranty ?? "",
       socket: component.socket ?? "",
       chipset: component.chipset ?? "",
       capacity: component.capacity ?? "",
@@ -1870,6 +1874,12 @@ export default function AdminPage() {
                         className="rounded-lg border border-zinc-700 bg-black px-3 py-2 text-sm text-white"
                       />
                       <input
+                        placeholder="Company Warranty (e.g. 3 Years Brand Warranty)"
+                        value={addForm.warranty}
+                        onChange={(e) => setAddForm({ ...addForm, warranty: e.target.value })}
+                        className="rounded-lg border border-zinc-700 bg-black px-3 py-2 text-sm text-white"
+                      />
+                      <input
                         placeholder="Socket (CPU/Motherboard)"
                         value={addForm.socket}
                         onChange={(e) => setAddForm({ ...addForm, socket: e.target.value })}
@@ -2007,6 +2017,14 @@ export default function AdminPage() {
                                 value={editForm.brand}
                                 onChange={(e) =>
                                   setEditForm({ ...editForm, brand: e.target.value })
+                                }
+                                className="rounded-lg border border-zinc-700 bg-black px-3 py-2 text-sm text-white"
+                              />
+                              <input
+                                placeholder="Company Warranty (e.g. 3 Years Brand Warranty)"
+                                value={editForm.warranty}
+                                onChange={(e) =>
+                                  setEditForm({ ...editForm, warranty: e.target.value })
                                 }
                                 className="rounded-lg border border-zinc-700 bg-black px-3 py-2 text-sm text-white"
                               />

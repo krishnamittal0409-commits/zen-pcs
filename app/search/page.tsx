@@ -75,7 +75,7 @@ export default function SearchPage() {
         const [compRes, pcRes] = await Promise.all([
           supabase
             .from("components")
-            .select("id, name, category, price, stock")
+            .select("id, name, category, price, stock, warranty")
             .eq("active", true),
           supabase
             .from("ready_pcs")
