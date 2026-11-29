@@ -100,3 +100,39 @@
 .animate-neon-pulse {
   animation: neonPulse 3s ease-in-out infinite;
 }
+
+/* High-Precision A4 Print Styles for Official Tax Invoices */
+@media print {
+  @page {
+    size: A4 portrait;
+    margin: 10mm;
+  }
+
+  html,
+  body {
+    background-color: #ffffff !important;
+    color: #000000 !important;
+    overflow: visible !important;
+    margin: 0 !important;
+    padding: 0 !important;
+  }
+
+  nav,
+  footer,
+  header,
+  .no-print {
+    display: none !important;
+  }
+
+  .invoice-paper {
+    border: none !important;
+    box-shadow: none !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    background: #ffffff !important;
+    color: #000000 !important;
+  }
+}
+

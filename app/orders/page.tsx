@@ -21,8 +21,10 @@ import {
   ArrowRight,
   ExternalLink,
   AlertTriangle,
+  FileText,
 } from "lucide-react";
 import { calculateWarrantyRecord, WarrantyRecord } from "@/lib/warranty";
+import InvoiceView from "@/components/invoice/InvoiceView";
 
 const supabase = createClient();
 
@@ -156,6 +158,17 @@ export default function OrdersPage() {
   const { user, loading: authLoading, signInWithGoogle } = useAuth();
   const [orders, setOrders] = useState<Order[]>([]);
   const [loading, setLoading] = useState(true);
+  const [activeInvoiceOrder, setActiveInvoiceOrder] = useState<Order | null>(null);
+
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        setActiveInvoiceOrder(null);
+      }
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, []);
 
   useEffect(() => {
     if (authLoading) return;
@@ -437,6 +450,15 @@ export default function OrdersPage() {
                     </div>
 
                     <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setActiveInvoiceOrder(order)}
+                        className="inline-flex items-center gap-1.5 rounded-xl border border-zinc-700 bg-zinc-900/90 px-3.5 py-1.5 text-xs font-bold text-zinc-200 transition hover:border-red-500/50 hover:bg-zinc-800 hover:text-white shadow-sm"
+                        title="View & Download Official GST Tax Invoice"
+                      >
+                        <FileText className="h-3.5 w-3.5 text-red-500" />
+                        <span>Tax Invoice</span>
+                      </button>
                       <span
                         className={`rounded-full border px-3.5 py-1 text-xs font-bold ${getStatusBadgeStyle(
                           order.status
@@ -886,7 +908,18 @@ export default function OrdersPage() {
 
                 {/* Footer note */}
                 <div className="mt-6 flex flex-wrap items-center justify-between gap-4 border-t border-zinc-800/60 pt-4 text-xs text-zinc-500">
-                  <span>Assigned Assembly Engineer: Senior Hardware Specialist (Lab Bay 04)</span>
+                  <div className="flex flex-wrap items-center gap-3">
+                    <span>Assigned Assembly Engineer: Senior Hardware Specialist (Lab Bay 04)</span>
+                    <span className="text-zinc-700 hidden sm:inline">•</span>
+                    <button
+                      type="button"
+                      onClick={() => setActiveInvoiceOrder(order)}
+                      className="inline-flex items-center gap-1.5 font-semibold text-zinc-300 hover:text-white underline decoration-zinc-700 underline-offset-4"
+                    >
+                      <FileText className="h-3.5 w-3.5 text-red-500" />
+                      <span>Download Official Tax Invoice (PDF)</span>
+                    </button>
+                  </div>
                   <Link href="/support" className="text-red-400 hover:underline">
                     Need Help with this Order? Contact Support →
                   </Link>
@@ -897,6 +930,26 @@ export default function OrdersPage() {
           </div>
         )}
       </section>
+
+      {/* Invoice Modal Overlay */}
+      {activeInvoiceOrder && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-md overflow-y-auto"
+          onClick={() => setActiveInvoiceOrder(null)}
+        >
+          <div
+            className="relative w-full max-w-4xl max-h-[92vh] overflow-y-auto rounded-3xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <InvoiceView
+              order={activeInvoiceOrder}
+              items={activeInvoiceOrder.items || []}
+              isModal={true}
+              onClose={() => setActiveInvoiceOrder(null)}
+            />
+          </div>
+        </div>
+      )}
 
       <Footer />
     </main>

@@ -7,6 +7,7 @@ import Navbar from "@/components/layout/Navbar";
 import { createClient } from "@/lib/supabase/client";
 import { useAuth } from "@/context/AuthContext";
 import Link from "next/link";
+import { FileText, Printer, ArrowRight } from "lucide-react";
 
 const supabase = createClient();
 
@@ -118,6 +119,17 @@ function OrderConfirmationContent() {
               </p>
             )}
 
+            <div className="mt-3 flex items-center justify-center gap-3">
+              <Link
+                href={`/orders/invoice?orderId=${order.id}`}
+                target="_blank"
+                className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-500/30 bg-emerald-950/40 px-3.5 py-1.5 text-xs font-semibold text-emerald-300 hover:bg-emerald-900/40 hover:text-white transition shadow-sm"
+              >
+                <FileText className="h-3.5 w-3.5 text-emerald-400" />
+                <span>View & Print GST Tax Invoice</span>
+              </Link>
+            </div>
+
             <p className="mx-auto mt-4 max-w-lg text-sm text-gray-300 leading-relaxed">
               {isOnlinePaid ? (
                 <>
@@ -185,14 +197,25 @@ function OrderConfirmationContent() {
 
           <div className="flex flex-col gap-3 sm:flex-row">
             <Link
-              href="/orders"
-              className="flex-1 rounded-xl bg-red-600 py-4 text-center font-bold text-white transition hover:bg-red-700 shadow-md shadow-red-950/40"
+              href={`/orders/invoice?orderId=${order.id}&print=true`}
+              target="_blank"
+              className="flex-1 flex items-center justify-center gap-2 rounded-xl bg-red-600 py-4 text-center font-bold text-white transition hover:bg-red-700 shadow-md shadow-red-950/40"
             >
-              Track Build & 3-Year Warranty →
+              <FileText className="h-5 w-5" />
+              <span>Download Tax Invoice (PDF)</span>
             </Link>
             <Link
+              href="/orders"
+              className="flex-1 flex items-center justify-center gap-2 rounded-xl border border-zinc-800 bg-zinc-900 py-4 text-center font-semibold text-zinc-300 transition hover:border-zinc-700 hover:text-white"
+            >
+              <span>Track Build & 3-Year Warranty</span>
+              <ArrowRight className="h-4 w-4 text-red-500" />
+            </Link>
+          </div>
+          <div className="text-center pt-1">
+            <Link
               href="/"
-              className="flex-1 rounded-xl border border-zinc-800 bg-zinc-900 py-4 text-center font-semibold text-zinc-300 transition hover:border-zinc-700 hover:text-white"
+              className="text-xs text-zinc-500 hover:text-zinc-300 transition underline underline-offset-4"
             >
               Back to Home
             </Link>
