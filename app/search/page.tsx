@@ -53,6 +53,7 @@ const CATEGORY_TABS = [
   { key: "storage", label: "Storage" },
   { key: "psu", label: "Power Supplies" },
   { key: "cooling", label: "Cooling" },
+  { key: "thermal_paste", label: "Thermal Paste" },
   { key: "case", label: "Cases" },
 ];
 

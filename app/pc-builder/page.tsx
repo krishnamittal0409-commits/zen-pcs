@@ -39,6 +39,7 @@ type CategoryKey =
   | "storage"
   | "psu"
   | "cooling"
+  | "thermal_paste"
   | "case";
 
 interface ComponentRow {
@@ -86,6 +87,7 @@ const CATEGORIES: CategoryConfig[] = [
   { key: "storage", label: "Primary Storage", icon: HardDrive },
   { key: "psu", label: "Power Supply", icon: Zap },
   { key: "cooling", label: "Thermal Cooling", icon: Sparkles },
+  { key: "thermal_paste", label: "Thermal Paste (TIM)", icon: ShieldCheck },
   { key: "case", label: "Chassis / Case", icon: Layers },
 ];
 
@@ -212,6 +214,16 @@ function resolveSocket(item?: ComponentRow): string | null {
     return "AM4";
   }
   if (
+    name.includes("lga1851") ||
+    name.includes("245k") ||
+    name.includes("265k") ||
+    name.includes("285k") ||
+    name.includes("z890") ||
+    name.includes("b860")
+  ) {
+    return "LGA1851";
+  }
+  if (
     name.includes("lga1700") ||
     name.includes("14600") ||
     name.includes("14700") ||
@@ -219,7 +231,10 @@ function resolveSocket(item?: ComponentRow): string | null {
     name.includes("13600") ||
     name.includes("13700") ||
     name.includes("13900") ||
+    name.includes("13400") ||
     name.includes("12400") ||
+    name.includes("12100") ||
+    name.includes("h610") ||
     name.includes("b760") ||
     name.includes("z790") ||
     name.includes("b660") ||
@@ -473,6 +488,9 @@ export default function PCBuilderPage() {
         components.find((c) => c.category === "case" && c.name.includes("O11")) ||
         components.find((c) => c.category === "case" && c.name.includes("H9")) ||
         components.find((c) => c.category === "case" && c.name.includes("216"));
+      newBuild.thermal_paste =
+        components.find((c) => c.category === "thermal_paste" && c.name.includes("Kryonaut")) ||
+        components.find((c) => c.category === "thermal_paste");
     } else if (tier === "sweetspot5080") {
       newBuild.cpu =
         components.find((c) => c.category === "cpu" && c.name.includes("7800X3D")) ||
@@ -501,6 +519,9 @@ export default function PCBuilderPage() {
       newBuild.case =
         components.find((c) => c.category === "case" && c.name.includes("216")) ||
         components.find((c) => c.category === "case" && c.name.includes("4000D"));
+      newBuild.thermal_paste =
+        components.find((c) => c.category === "thermal_paste" && c.name.includes("MX-6")) ||
+        components.find((c) => c.category === "thermal_paste");
     } else {
       newBuild.cpu =
         components.find((c) => c.category === "cpu" && c.name.includes("7600") && !c.name.includes("7600X")) ||
@@ -519,6 +540,9 @@ export default function PCBuilderPage() {
       newBuild.psu = components.find((c) => c.category === "psu" && c.name.includes("650"));
       newBuild.cooling = components.find((c) => c.category === "cooling" && c.name.includes("AG400"));
       newBuild.case = components.find((c) => c.category === "case" && c.name.includes("ICE-112"));
+      newBuild.thermal_paste =
+        components.find((c) => c.category === "thermal_paste" && c.name.includes("MX-4")) ||
+        components.find((c) => c.category === "thermal_paste");
     }
 
     // Platform Architecture Safeguard: Guarantee RAM generation strictly matches Socket architecture

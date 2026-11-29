@@ -148,7 +148,17 @@ const TICKET_CATEGORY_LABELS: Record<string, string> = {
 
 const TICKET_STATUSES = ["open", "in_progress", "closed"];
 
-const CATEGORIES = ["cpu", "gpu", "motherboard", "ram", "storage", "psu", "cooling", "case"];
+const CATEGORIES = [
+  "cpu",
+  "gpu",
+  "motherboard",
+  "ram",
+  "storage",
+  "psu",
+  "cooling",
+  "thermal_paste",
+  "case",
+];
 
 const EMPTY_COMPONENT_FORM = {
   name: "",
