@@ -537,6 +537,11 @@ export default function CheckoutPage() {
               </div>
             </div>
 
+            {/* Policy & Terms Reminder */}
+            <p className="text-[11px] text-zinc-400 text-center leading-relaxed">
+              By placing your order, you acknowledge that all sales are final with strictly no refunds. Standalone component warranties are serviced directly by the manufacturer / brand itself (not Zen PCs).
+            </p>
+
             {/* Place Order CTA Button */}
             <button
               type="button"

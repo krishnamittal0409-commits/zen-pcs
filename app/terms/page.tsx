@@ -120,6 +120,9 @@ export default function TermsAndConditionsPage() {
               <strong>BYOP Service Allocation (Only 1 Service Free): </strong> BYOP orders include <strong>only one (1) complimentary service session</strong> (deep-cleaning, dust extraction, and thermal checkup) valid within the 1-year coverage window. All unclaimed services expire upon conclusion of the 1-year term.
             </li>
             <li>
+              <strong>Standalone Components Store Policy (Warranty Up to Brand &amp; No Refunds): </strong> For individual components purchased separately from our Components store (e.g. standalone graphics cards, power supplies, CPUs, RAM kits, SSDs, coolers, cases, or thermal paste), the warranty is provided directly by the brand/manufacturer itself through their authorized service centers across India—<strong>not by Zen PCs</strong>. All individual component sales are strictly final with <strong>no returns and no refunds</strong>.
+            </li>
+            <li>
               <strong>Customer Logistics Obligation: </strong> While all technician labor, thermal paste, and
               cleaning consumables are 100% free of charge, all two-way courier shipping and transit
               insurance fees to and from the Zen workshop are the sole responsibility of the customer.

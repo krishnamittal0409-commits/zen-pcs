@@ -268,6 +268,12 @@ export default function WarrantyRmaPage() {
               If any component arrives dead on arrival (DOA) or damaged in transit, it will be repaired or
               replaced immediately under our warranty RMA program at zero component cost to the client.
             </p>
+            <div className="rounded-lg border border-zinc-800/80 bg-black/50 p-3.5 text-xs text-zinc-300 space-y-1">
+              <span className="font-bold text-white">Standalone Components Store Policy:</span>
+              <p className="text-zinc-400">
+                For individual hardware parts bought via our Components store, <strong>warranty is up to the brand itself (not Zen PCs)</strong> and all sales are strictly final with <strong>no refunds</strong>. Warranty claims and technical replacements are handled directly by the respective brand manufacturer through their authorized service centers using your provided GST tax invoice.
+              </p>
+            </div>
           </div>
         </div>
 

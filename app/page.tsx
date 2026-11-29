@@ -34,7 +34,7 @@ export default function Home() {
                 </h3>
 
                 <p className="mt-2 text-xs leading-relaxed text-zinc-400">
-                  Looking to upgrade your rig? Buy standalone GPUs, Tier-A Gold PSUs, NVMe SSDs, RAM, and thermal paste with official manufacturer warranty and zero assembly fee.
+                  Looking to upgrade your rig? Buy standalone GPUs, Tier-A Gold PSUs, NVMe SSDs, RAM, and thermal paste. Warranty is up to the brand itself (not us), and all sales are final with no refunds.
                 </p>
               </div>
 

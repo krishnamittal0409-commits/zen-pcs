@@ -317,15 +317,20 @@ export default function CartPage() {
                 </Link>
 
                 {/* Security badges */}
-                <div className="mt-5 grid grid-cols-2 gap-2 border-t border-zinc-800/60 pt-4 text-[11px] text-zinc-400">
-                  <div className="flex items-center gap-1.5">
-                    <CreditCard className="h-3.5 w-3.5 text-zinc-400" />
-                    <span>Cards & NetBanking</span>
+                <div className="mt-5 space-y-2 border-t border-zinc-800/60 pt-4 text-[11px] text-zinc-400">
+                  <div className="grid grid-cols-2 gap-2">
+                    <div className="flex items-center gap-1.5">
+                      <CreditCard className="h-3.5 w-3.5 text-zinc-400" />
+                      <span>Cards & NetBanking</span>
+                    </div>
+                    <div className="flex items-center gap-1.5">
+                      <Lock className="h-3.5 w-3.5 text-emerald-400" />
+                      <span>256-Bit Encrypted</span>
+                    </div>
                   </div>
-                  <div className="flex items-center gap-1.5">
-                    <Lock className="h-3.5 w-3.5 text-emerald-400" />
-                    <span>256-Bit Encrypted</span>
-                  </div>
+                  <p className="text-[10px] text-zinc-400 leading-tight">
+                    • All sales are final with strictly no refunds. Standalone component warranty is serviced directly by the brand (not Zen PCs).
+                  </p>
                 </div>
               </div>
             </div>

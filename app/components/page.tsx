@@ -6,7 +6,7 @@ import Navbar from "@/components/layout/Navbar";
 import Footer from "@/components/layout/Footer";
 import { createClient } from "@/lib/supabase/client";
 import { useAuth } from "@/context/AuthContext";
-import { AUTHENTIC_COMPONENTS, NewComponentSeed } from "@/lib/components-data";
+import { AUTHENTIC_COMPONENTS } from "@/lib/components-data";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -24,15 +24,16 @@ import {
   CheckCircle2,
   ArrowRight,
   ShieldCheck,
+  ShieldAlert,
+  Ban,
   Truck,
   Plus,
   Minus,
   LayoutGrid,
-  Filter,
-  Check,
   ExternalLink,
   PackageCheck,
   AlertCircle,
+  FileText,
 } from "lucide-react";
 
 const supabase = createClient();
@@ -88,49 +89,49 @@ function getCategoryWarranty(category: string, brand: string, name: string): str
 
   if (category === "psu") {
     if (brandLower.includes("seasonic") || brandLower.includes("corsair")) {
-      return "10-Year Manufacturer Warranty";
+      return "10-Yr Brand Warranty (Serviced by Brand)";
     }
     if (brandLower.includes("deepcool") || brandLower.includes("cooler master") || brandLower.includes("msi")) {
-      return "5 to 10-Year Manufacturer Warranty";
+      return "5 to 10-Yr Brand Warranty (Serviced by Brand)";
     }
-    return "5-Year Manufacturer Warranty";
+    return "5-Yr Brand Warranty (Serviced by Brand)";
   }
 
   if (category === "gpu") {
     if (brandLower.includes("zotac")) {
-      return "3+2 Year Brand Warranty (Registered)";
+      return "3+2 Yr Brand Warranty (Serviced by ZOTAC)";
     }
-    return "3-Year Official Brand Warranty";
+    return "3-Yr Brand Warranty (Serviced by Brand)";
   }
 
   if (category === "cpu") {
-    return "3-Year Official Processor Warranty";
+    return "3-Yr Brand Warranty (Serviced by AMD/Intel)";
   }
 
   if (category === "ram") {
-    return "Limited Lifetime Brand Warranty";
+    return "Lifetime Brand Warranty (Serviced by Brand)";
   }
 
   if (category === "storage") {
-    return "5-Year Manufacturer Warranty";
+    return "5-Yr Brand Warranty (Serviced by Brand)";
   }
 
   if (category === "cooling") {
     if (nameLower.includes("360") || nameLower.includes("liquid") || nameLower.includes("aio")) {
-      return "3 to 6-Year AIO Brand Warranty";
+      return "3 to 6-Yr Brand Warranty (Serviced by Brand)";
     }
-    return "2 to 3-Year Cooler Warranty";
+    return "2 to 3-Yr Brand Warranty (Serviced by Brand)";
   }
 
   if (category === "thermal_paste") {
-    return "Factory Sealed Authentic Retail Tube";
+    return "Factory Sealed Authentic Syringe";
   }
 
   if (category === "case") {
-    return "1 to 2-Year Chassis Warranty";
+    return "1 to 2-Yr Brand Warranty (Serviced by Brand)";
   }
 
-  return "Official Manufacturer Warranty";
+  return "Official Brand Warranty (Serviced by Brand)";
 }
 
 export default function ComponentsStorePage() {
@@ -156,7 +157,7 @@ export default function ComponentsStorePage() {
     async function fetchCatalog() {
       setLoading(true);
       try {
-        const { data: dbData, error } = await supabase
+        const { data: dbData } = await supabase
           .from("components")
           .select("*")
           .eq("active", true);
@@ -396,8 +397,8 @@ export default function ComponentsStorePage() {
               </h1>
               <p className="mt-3 max-w-2xl text-xs sm:text-sm text-zinc-400 leading-relaxed">
                 Need just a graphics card, a higher-wattage power supply, or enthusiast-grade thermal paste? 
-                Purchase authentic, individual components with manufacturer warranty at genuine Indian market pricing. 
-                Zero assembly required.
+                Purchase authentic, individual components at real Indian retail market pricing. 
+                <strong className="text-zinc-200"> Components warranty is up to the brand itself (not Zen PCs), and like always, all sales are strictly final with no refunds.</strong>
               </p>
             </div>
 
@@ -408,12 +409,12 @@ export default function ComponentsStorePage() {
                 <span className="text-sm font-extrabold text-white">{items.length} Products</span>
               </div>
               <div className="rounded-xl border border-zinc-800 bg-zinc-900/60 px-4 py-2.5 text-left">
-                <span className="block text-[10px] font-bold uppercase tracking-wider text-zinc-500">Warranty</span>
-                <span className="text-sm font-extrabold text-emerald-400">3 to 10 Yrs Brand</span>
+                <span className="block text-[10px] font-bold uppercase tracking-wider text-zinc-500">Warranty Provider</span>
+                <span className="text-sm font-extrabold text-amber-400">Brand Direct (Not Us)</span>
               </div>
               <div className="rounded-xl border border-zinc-800 bg-zinc-900/60 px-4 py-2.5 text-left">
-                <span className="block text-[10px] font-bold uppercase tracking-wider text-zinc-500">GST Invoice</span>
-                <span className="text-sm font-extrabold text-white">100% Tax Deductible</span>
+                <span className="block text-[10px] font-bold uppercase tracking-wider text-zinc-500">Return Policy</span>
+                <span className="text-sm font-extrabold text-red-400">No Refunds (Final)</span>
               </div>
             </div>
           </div>
@@ -425,17 +426,53 @@ export default function ComponentsStorePage() {
               <span>100% Brand-New Sealed Units</span>
             </div>
             <div className="flex items-center gap-2 text-zinc-400">
+              <ShieldAlert className="h-4 w-4 text-amber-500 shrink-0" />
+              <span className="text-zinc-300 font-medium">Warranty Up to Brand (Not Us)</span>
+            </div>
+            <div className="flex items-center gap-2 text-zinc-400">
+              <Ban className="h-4 w-4 text-red-500 shrink-0" />
+              <span className="text-zinc-300 font-medium">Strictly No Refunds (All Sales Final)</span>
+            </div>
+            <div className="flex items-center gap-2 text-zinc-400">
               <Truck className="h-4 w-4 text-red-500 shrink-0" />
               <span>Pan-India Insured Dispatch</span>
             </div>
-            <div className="flex items-center gap-2 text-zinc-400">
-              <Zap className="h-4 w-4 text-red-500 shrink-0" />
-              <span>No Forced Assembly Fee</span>
+          </div>
+        </div>
+      </section>
+
+      {/* Prominent Policy Alert Banner */}
+      <section className="border-b border-zinc-900 bg-zinc-950 px-6 py-4 lg:px-8">
+        <div className="mx-auto max-w-7xl">
+          <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-4 rounded-xl border border-amber-900/40 bg-amber-950/20 p-4">
+            <div className="flex items-start gap-3">
+              <div className="rounded-lg bg-amber-600/20 p-2 text-amber-400 shrink-0 mt-0.5">
+                <ShieldAlert className="h-4 w-4" />
+              </div>
+              <div className="space-y-1 text-xs">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="font-bold text-white text-sm">
+                    Important: Components Warranty &amp; No-Refund Policy
+                  </span>
+                  <span className="rounded bg-red-950 border border-red-800/60 px-2 py-0.5 text-[10px] font-extrabold uppercase text-red-300">
+                    All Sales Final • No Refunds
+                  </span>
+                </div>
+                <p className="text-zinc-300 leading-relaxed">
+                  <strong>Warranty is up to the Brand itself, not to Zen PCs:</strong> All individual components carry official manufacturer warranties serviced directly by the brand (e.g. ASUS, MSI, ZOTAC, Seasonic, AMD, Intel, Corsair, DeepCool) through their authorized national service centers. We provide genuine sealed retail units with official GST invoices for brand RMA registration.
+                </p>
+                <p className="text-zinc-400 leading-relaxed">
+                  <strong>Strictly No Returns &amp; No Refunds:</strong> Just like always, all orders are final once dispatched. We do not accept returns or issue cash refunds for buyer remorse or external incompatibility. Any hardware failure is serviced exclusively under the manufacturer&apos;s brand warranty.
+                </p>
+              </div>
             </div>
-            <div className="flex items-center gap-2 text-zinc-400">
-              <CheckCircle2 className="h-4 w-4 text-red-500 shrink-0" />
-              <span>Direct Manufacturer RMA</span>
-            </div>
+            <Link
+              href="/terms"
+              className="inline-flex items-center gap-1.5 shrink-0 rounded-lg border border-zinc-800 bg-zinc-900 px-3 py-1.5 text-xs font-semibold text-zinc-300 hover:border-zinc-700 hover:text-white transition self-start md:self-center"
+            >
+              <span>Terms of Sale</span>
+              <ExternalLink className="h-3 w-3" />
+            </Link>
           </div>
         </div>
       </section>
@@ -662,10 +699,16 @@ export default function ComponentsStorePage() {
                         )}
                       </div>
 
-                      {/* Official Warranty Tag */}
-                      <div className="mt-3.5 flex items-center gap-1.5 text-[11px] text-zinc-400">
-                        <ShieldCheck className="h-3.5 w-3.5 text-zinc-500 shrink-0" />
-                        <span>{warranty}</span>
+                      {/* Official Warranty & No-Refund Tag */}
+                      <div className="mt-3.5 space-y-1 rounded-xl border border-zinc-800/60 bg-black/40 p-2.5 text-[11px]">
+                        <div className="flex items-center gap-1.5 text-zinc-300">
+                          <ShieldCheck className="h-3.5 w-3.5 text-amber-500 shrink-0" />
+                          <span className="font-medium">{warranty}</span>
+                        </div>
+                        <div className="flex items-center justify-between text-[10px] text-zinc-500 pt-1 border-t border-zinc-800/50">
+                          <span>Warranty is up to brand (not us)</span>
+                          <span className="font-semibold text-red-400">No Refunds</span>
+                        </div>
                       </div>
                     </div>
 
@@ -677,7 +720,7 @@ export default function ComponentsStorePage() {
                             {formatPrice(item.price)}
                           </div>
                           <div className="text-[10px] text-zinc-500">
-                            Incl. of 18% GST & Tax Invoice
+                            Incl. of 18% GST (Official Invoice)
                           </div>
                         </div>
 
@@ -738,6 +781,68 @@ export default function ComponentsStorePage() {
         )}
       </div>
 
+      {/* Comprehensive Policy Terms Section */}
+      <section className="border-t border-zinc-900 bg-zinc-950 px-6 py-12 lg:px-8">
+        <div className="mx-auto max-w-7xl">
+          <div className="mb-6">
+            <span className="text-[11px] font-bold uppercase tracking-[2px] text-red-500">
+              Policies &amp; Disclaimers
+            </span>
+            <h2 className="mt-1 text-xl font-bold text-white sm:text-2xl">
+              Standalone Component Warranty &amp; Return Policy
+            </h2>
+          </div>
+
+          <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
+            {/* Card 1: Brand-Direct Warranty Disclaimer */}
+            <div className="rounded-2xl border border-zinc-800 bg-zinc-900/50 p-6 space-y-3">
+              <div className="flex items-center gap-2.5">
+                <div className="rounded-xl bg-amber-600/10 p-2 text-amber-500">
+                  <ShieldAlert className="h-5 w-5" />
+                </div>
+                <h3 className="text-base font-bold text-white">
+                  Component Warranty is Up to the Brand Itself
+                </h3>
+              </div>
+              <p className="text-xs text-zinc-300 leading-relaxed">
+                All individual computer hardware components (Graphics Cards, Power Supplies, Processors, Motherboards, Memory, Storage, Coolers, Cases, and Thermal Compounds) sold on this page carry the official brand manufacturer warranty (ranging from 1 to 10 years depending on the brand).
+              </p>
+              <div className="rounded-xl border border-zinc-800 bg-black/60 p-4 text-xs text-zinc-400 space-y-2.5">
+                <p>
+                  <strong className="text-white">Serviced by the Brand, Not by Us:</strong> Any warranty claim, technical diagnosis, repair, or replacement is serviced directly by the respective manufacturer (e.g. ASUS, MSI, ZOTAC, Seasonic, AMD, Intel, Corsair, DeepCool) through their authorized service centers across India. Zen PCs does not provide custom RMA or assembly warranty on standalone component purchases.
+                </p>
+                <p>
+                  <strong className="text-white">Authorized GST Tax Invoices:</strong> Every component shipment includes an authentic GST invoice detailing product serial numbers, allowing you to register the product and claim hassle-free warranty directly from the brand.
+                </p>
+              </div>
+            </div>
+
+            {/* Card 2: Strict No Refunds Policy */}
+            <div className="rounded-2xl border border-zinc-800 bg-zinc-900/50 p-6 space-y-3">
+              <div className="flex items-center gap-2.5">
+                <div className="rounded-xl bg-red-600/10 p-2 text-red-500">
+                  <Ban className="h-5 w-5" />
+                </div>
+                <h3 className="text-base font-bold text-white">
+                  Strictly No Returns &amp; No Refunds (All Sales Final)
+                </h3>
+              </div>
+              <p className="text-xs text-zinc-300 leading-relaxed">
+                Like always across all Zen PCs transactions, we operate under a strict <strong>No Returns and No Cash Refunds Policy</strong> once an order is placed and component unboxing or dispatch has commenced.
+              </p>
+              <div className="rounded-xl border border-zinc-800 bg-black/60 p-4 text-xs text-zinc-400 space-y-2.5">
+                <p>
+                  <strong className="text-white">All Sales Final:</strong> Order cancellations, buyer remorse, change of mind, external financial delays, or incompatibility with your personal setup do not qualify for a return or cash refund. Please verify part compatibility before completing your order.
+                </p>
+                <p>
+                  <strong className="text-white">Defective on Arrival:</strong> In the rare event of a component arriving non-functional from the factory, it is serviced and replaced under the manufacturer&apos;s standard warranty protocol, never via cash refund.
+                </p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
       {/* Floating Bottom Cart Bar */}
       {cartCount > 0 && (
         <aside aria-label="Cart Summary" className="fixed bottom-6 left-1/2 -translate-x-1/2 z-40 w-11/12 max-w-xl">
@@ -751,7 +856,7 @@ export default function ComponentsStorePage() {
                   {cartCount} item{cartCount > 1 ? "s" : ""} in your cart
                 </p>
                 <p className="text-[10px] text-zinc-400">
-                  Ready for instant checkout with Indian debit/credit card, UPI, or NetBanking.
+                  Warranty is up to brand (not us) • Strictly no refunds (all sales final).
                 </p>
               </div>
             </div>
@@ -785,7 +890,7 @@ export default function ComponentsStorePage() {
               Sign in to add to cart
             </h3>
             <p className="mt-2 text-xs text-zinc-400 leading-relaxed">
-              Sign in with your Google account to save individual components to your cart and proceed through our secured 256-bit checkout.
+              Sign in with your Google account to save components to your cart. Please note: standalone component warranties are handled directly by the brand (not Zen PCs) and all sales are strictly final with no refunds.
             </p>
             <div className="mt-6 flex justify-end gap-3">
               <button
