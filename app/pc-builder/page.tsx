@@ -474,122 +474,6 @@ export default function PCBuilderPage() {
     }));
   }
 
-  // Preload Curated Presets
-  function handlePreloadPreset(tier: "titan5090" | "sweetspot5080" | "value4070") {
-    const newBuild: Build = {};
-
-    if (tier === "titan5090") {
-      newBuild.cpu =
-        components.find((c) => c.category === "cpu" && c.name.includes("9950X")) ||
-        components.find((c) => c.category === "cpu" && c.name.includes("9800X3D")) ||
-        components.find((c) => c.category === "cpu" && c.name.includes("7800X3D"));
-      newBuild.gpu =
-        components.find((c) => c.category === "gpu" && c.name.includes("5090")) ||
-        components.find((c) => c.category === "gpu" && c.name.includes("4090"));
-      newBuild.motherboard =
-        components.find((c) => c.category === "motherboard" && c.name.includes("X870E")) ||
-        components.find((c) => c.category === "motherboard" && c.name.includes("B650"));
-      newBuild.ram =
-        components.find((c) => c.category === "ram" && c.name.includes("DDR5") && c.name.includes("128GB")) ||
-        components.find((c) => c.category === "ram" && c.name.includes("DDR5") && c.name.includes("64GB")) ||
-        components.find((c) => c.category === "ram" && c.name.includes("DDR5") && c.name.includes("32GB"));
-      newBuild.storage =
-        components.find((c) => c.category === "storage" && c.name.includes("4TB")) ||
-        components.find((c) => c.category === "storage" && c.name.includes("Crucial T705")) ||
-        components.find((c) => c.category === "storage" && c.name.includes("2TB"));
-      newBuild.psu =
-        components.find((c) => c.category === "psu" && c.name.includes("1200")) ||
-        components.find((c) => c.category === "psu" && c.name.includes("1000"));
-      newBuild.cooling =
-        components.find((c) => c.category === "cooling" && c.name.includes("LCD")) ||
-        components.find((c) => c.category === "cooling" && c.name.includes("360mm"));
-      newBuild.case =
-        components.find((c) => c.category === "case" && c.name.includes("O11")) ||
-        components.find((c) => c.category === "case" && c.name.includes("H9")) ||
-        components.find((c) => c.category === "case" && c.name.includes("216"));
-      newBuild.thermal_paste =
-        components.find((c) => c.category === "thermal_paste" && c.name.includes("Kryonaut")) ||
-        components.find((c) => c.category === "thermal_paste");
-    } else if (tier === "sweetspot5080") {
-      newBuild.cpu =
-        components.find((c) => c.category === "cpu" && c.name.includes("7800X3D")) ||
-        components.find((c) => c.category === "cpu" && c.name.includes("9800X3D"));
-      newBuild.gpu =
-        components.find((c) => c.category === "gpu" && c.name.includes("5080")) ||
-        components.find((c) => c.category === "gpu" && c.name.includes("4080"));
-      newBuild.motherboard =
-        components.find((c) => c.category === "motherboard" && c.name.includes("TUF Gaming B650")) ||
-        components.find((c) => c.category === "motherboard" && c.name.includes("B650"));
-      // Strictly select DDR5 memory for AM5 platform (G.Skill Trident Z5 Neo RGB 32GB DDR5 6000MHz or Corsair Vengeance DDR5)
-      newBuild.ram =
-        components.find((c) => c.category === "ram" && c.name.includes("DDR5") && c.name.includes("Trident Z5")) ||
-        components.find((c) => c.category === "ram" && c.name.includes("DDR5") && c.name.includes("32GB")) ||
-        components.find((c) => c.category === "ram" && c.name.includes("DDR5"));
-      newBuild.storage =
-        components.find((c) => c.category === "storage" && c.name.includes("2TB")) ||
-        components.find((c) => c.category === "storage" && c.name.includes("1TB"));
-      newBuild.psu =
-        components.find((c) => c.category === "psu" && c.name.includes("850")) ||
-        components.find((c) => c.category === "psu" && c.name.includes("750"));
-      newBuild.cooling =
-        components.find((c) => c.category === "cooling" && c.name.includes("H150")) ||
-        components.find((c) => c.category === "cooling" && c.name.includes("360mm")) ||
-        components.find((c) => c.category === "cooling" && c.name.includes("AK620"));
-      newBuild.case =
-        components.find((c) => c.category === "case" && c.name.includes("216")) ||
-        components.find((c) => c.category === "case" && c.name.includes("4000D"));
-      newBuild.thermal_paste =
-        components.find((c) => c.category === "thermal_paste" && c.name.includes("MX-6")) ||
-        components.find((c) => c.category === "thermal_paste");
-    } else {
-      newBuild.cpu =
-        components.find((c) => c.category === "cpu" && c.name.includes("7600") && !c.name.includes("7600X")) ||
-        components.find((c) => c.category === "cpu" && c.name.includes("7600"));
-      newBuild.gpu =
-        components.find((c) => c.category === "gpu" && c.name.includes("4060") && !c.name.includes("Ti")) ||
-        components.find((c) => c.category === "gpu" && c.name.includes("4060"));
-      newBuild.motherboard =
-        components.find((c) => c.category === "motherboard" && c.name.includes("Pro B650M-P")) ||
-        components.find((c) => c.category === "motherboard" && c.name.includes("B650"));
-      // Strictly select DDR5 memory for AM5 platform (Kingston Fury Beast 16GB DDR5 5600MHz)
-      newBuild.ram =
-        components.find((c) => c.category === "ram" && c.name.includes("DDR5") && c.name.includes("16GB")) ||
-        components.find((c) => c.category === "ram" && c.name.includes("DDR5"));
-      newBuild.storage = components.find((c) => c.category === "storage" && c.name.includes("1TB"));
-      newBuild.psu = components.find((c) => c.category === "psu" && c.name.includes("650"));
-      newBuild.cooling = components.find((c) => c.category === "cooling" && c.name.includes("AG400"));
-      newBuild.case = components.find((c) => c.category === "case" && c.name.includes("ICE-112"));
-      newBuild.thermal_paste =
-        components.find((c) => c.category === "thermal_paste" && c.name.includes("MX-4")) ||
-        components.find((c) => c.category === "thermal_paste");
-    }
-
-    // Platform Architecture Safeguard: Guarantee RAM generation strictly matches Socket architecture
-    const resolvedSocket =
-      (newBuild.cpu && resolveSocket(newBuild.cpu)) ||
-      (newBuild.motherboard && resolveSocket(newBuild.motherboard));
-
-    if (resolvedSocket === "AM5") {
-      const ramGen = resolveRamGeneration(newBuild.ram);
-      if (ramGen !== "DDR5") {
-        newBuild.ram =
-          components.find((c) => c.category === "ram" && c.name.includes("DDR5") && c.name.includes("32GB")) ||
-          components.find((c) => c.category === "ram" && c.name.includes("DDR5"));
-      }
-    } else if (resolvedSocket === "AM4") {
-      const ramGen = resolveRamGeneration(newBuild.ram);
-      if (ramGen !== "DDR4") {
-        newBuild.ram =
-          components.find((c) => c.category === "ram" && c.name.includes("DDR4") && c.name.includes("32GB")) ||
-          components.find((c) => c.category === "ram" && c.name.includes("DDR4"));
-      }
-    }
-
-    setBuild(newBuild);
-    setToastMessage(`Preloaded ${tier === "titan5090" ? "RTX 5090 Titan" : tier === "sweetspot5080" ? "Zen Horizon (RTX 5080)" : "Value Esports"} Build!`);
-    setTimeout(() => setToastMessage(null), 3500);
-  }
-
   function handleReset() {
     setBuild({});
   }
@@ -646,33 +530,19 @@ export default function PCBuilderPage() {
               </p>
             </div>
 
-            {/* Quick Action Reset & Presets */}
-            <div className="flex flex-wrap items-center gap-2">
-              <button
-                type="button"
-                onClick={() => handlePreloadPreset("titan5090")}
-                className="rounded-xl border border-red-500/40 bg-red-600/15 px-3 py-2 text-xs font-bold text-red-300 transition hover:bg-red-600 hover:text-white"
-              >
-                🔥 RTX 5090 Titan Preset
-              </button>
-              <button
-                type="button"
-                onClick={() => handlePreloadPreset("sweetspot5080")}
-                className="rounded-xl border border-zinc-800 bg-zinc-900 px-3 py-2 text-xs font-bold text-zinc-300 transition hover:border-red-500 hover:text-white"
-              >
-                ⚡ Zen Horizon (RTX 5080)
-              </button>
-              {selectedCount > 0 && (
+            {/* Quick Action Reset */}
+            {selectedCount > 0 && (
+              <div className="flex flex-wrap items-center gap-2">
                 <button
                   type="button"
                   onClick={handleReset}
-                  className="flex items-center gap-1.5 rounded-xl border border-zinc-800 bg-zinc-950 px-3 py-2 text-xs font-semibold text-zinc-400 hover:text-white"
+                  className="flex items-center gap-1.5 rounded-xl border border-zinc-800 bg-zinc-950 px-3.5 py-2 text-xs font-semibold text-zinc-400 hover:border-red-500/50 hover:text-white transition"
                 >
-                  <RotateCcw className="h-3.5 w-3.5" />
-                  Reset
+                  <RotateCcw className="h-3.5 w-3.5 text-red-500" />
+                  <span>Reset Configuration</span>
                 </button>
-              )}
-            </div>
+              </div>
+            )}
           </div>
 
           {/* Build Completion Bar */}
