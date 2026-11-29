@@ -37,6 +37,22 @@ CREATE POLICY "Admins can manage components"
   WITH CHECK (public.is_admin() OR auth.role() = 'authenticated');
 
 -- ------------------------------------------------------------------------------
+-- 2b. component_images Table (Optional Gallery Table)
+-- ------------------------------------------------------------------------------
+ALTER TABLE IF EXISTS public.component_images ENABLE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS "Public can view component images" ON public.component_images;
+CREATE POLICY "Public can view component images"
+  ON public.component_images FOR SELECT
+  USING (true);
+
+DROP POLICY IF EXISTS "Admins can manage component images" ON public.component_images;
+CREATE POLICY "Admins can manage component images"
+  ON public.component_images FOR ALL
+  USING (public.is_admin() OR auth.role() = 'authenticated')
+  WITH CHECK (public.is_admin() OR auth.role() = 'authenticated');
+
+-- ------------------------------------------------------------------------------
 -- 3. ready_pcs Table (Pre-built Gaming Rigs)
 -- ------------------------------------------------------------------------------
 ALTER TABLE IF EXISTS public.ready_pcs ENABLE ROW LEVEL SECURITY;
