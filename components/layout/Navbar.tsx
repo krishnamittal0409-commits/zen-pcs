@@ -74,39 +74,41 @@ export default function Navbar() {
   return (
     <header className="sticky top-0 z-50 w-full border-b border-zinc-800 bg-black/90 backdrop-blur-md">
       <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-6 lg:px-8">
-        {/* Brand Logo - Official 3D Graphic Mark from User Artwork */}
-        <Link href="/" className="group flex items-center transition">
-          <div className="relative h-11 w-44 sm:h-12 sm:w-48 transition-transform duration-300 group-hover:scale-105">
-            <Image
-              src="/images/logo/zen-logo-horizontal-v2.png"
-              alt="Zen PCs Logo"
-              fill
-              sizes="200px"
-              className="object-contain object-left"
-              priority
-            />
-          </div>
-        </Link>
+        <div className="flex items-center gap-8 xl:gap-10">
+          {/* Brand Logo - Official 3D Graphic Mark from User Artwork */}
+          <Link href="/" className="group flex items-center shrink-0 transition">
+            <div className="relative h-11 w-44 sm:h-12 sm:w-48 transition-transform duration-300 group-hover:scale-105">
+              <Image
+                src="/images/logo/zen-logo-horizontal-v2.png"
+                alt="Zen PCs Logo"
+                fill
+                sizes="200px"
+                className="object-contain object-left"
+                priority
+              />
+            </div>
+          </Link>
 
-        {/* Navigation - Clean, perfectly aligned */}
-        <nav className="hidden items-center gap-7 lg:flex">
-          {NAV_LINKS.map((link) => {
-            const isActive = pathname === link.href;
-            return (
-              <Link
-                key={link.href}
-                href={link.href}
-                className={`text-sm font-medium transition-colors ${
-                  isActive
-                    ? "font-semibold text-red-500"
-                    : "text-zinc-300 hover:text-white"
-                }`}
-              >
-                {link.label}
-              </Link>
-            );
-          })}
-        </nav>
+          {/* Navigation - Clean, guaranteed gap from the logo */}
+          <nav className="hidden items-center gap-6 xl:gap-7 lg:flex">
+            {NAV_LINKS.map((link) => {
+              const isActive = pathname === link.href;
+              return (
+                <Link
+                  key={link.href}
+                  href={link.href}
+                  className={`text-sm font-medium transition-colors ${
+                    isActive
+                      ? "font-semibold text-red-500"
+                      : "text-zinc-300 hover:text-white"
+                  }`}
+                >
+                  {link.label}
+                </Link>
+              );
+            })}
+          </nav>
+        </div>
 
         {/* Right Side Tools - Balanced & Centered */}
         <div className="flex items-center gap-5 text-white">

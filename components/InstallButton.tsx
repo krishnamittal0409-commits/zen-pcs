@@ -145,12 +145,9 @@ export default function InstallButton() {
 
   if (!checkedInstalled) return null;
 
+  // Once installed (or running in standalone desktop app mode), hide the button completely
   if (installed) {
-    return (
-      <p className="rounded-lg border border-zinc-700 px-4 py-2 text-xs text-gray-400">
-        App installed — open it from your home screen.
-      </p>
-    );
+    return null;
   }
 
   // ----- iOS: no real install button can exist, so show instructions -----
