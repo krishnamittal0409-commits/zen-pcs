@@ -6,6 +6,7 @@ import { createClient } from "@/lib/supabase/client";
 import Navbar from "@/components/layout/Navbar";
 import Footer from "@/components/layout/Footer";
 import { useAuth } from "@/context/AuthContext";
+import { AUTHENTIC_COMPONENTS } from "@/lib/components-data";
 import { motion, AnimatePresence } from "framer-motion";
 import {
   Cpu,
@@ -47,7 +48,7 @@ interface ComponentRow {
   price: number;
   stock: number;
   active: boolean;
-  created_at: string;
+  created_at?: string;
   brand: string | null;
   socket: string | null;
   chipset: string | null;
@@ -57,6 +58,7 @@ interface ComponentRow {
   efficiency: string | null;
   form_factor: string | null;
   image_url: string | null;
+  benchmark_score?: number | null;
 }
 
 type Build = Partial<Record<CategoryKey, ComponentRow>>;
@@ -123,20 +125,32 @@ function estimateSystemWattage(build: Build): {
 
   const gpuName = build.gpu?.name || "";
   let gpuWatts = 0;
-  for (const [key, val] of Object.entries(gpuWattsMap)) {
-    if (gpuName.toLowerCase().includes(key.toLowerCase())) {
-      gpuWatts = val;
-      break;
+  if (build.gpu?.wattage) {
+    const parsed = parseInt(build.gpu.wattage.replace(/[^0-9]/g, ""), 10);
+    if (!isNaN(parsed) && parsed > 0) gpuWatts = parsed;
+  }
+  if (gpuWatts === 0) {
+    for (const [key, val] of Object.entries(gpuWattsMap)) {
+      if (gpuName.toLowerCase().includes(key.toLowerCase())) {
+        gpuWatts = val;
+        break;
+      }
     }
   }
   if (build.gpu && gpuWatts === 0) gpuWatts = 250;
 
   const cpuName = build.cpu?.name || "";
   let cpuWatts = 0;
-  for (const [key, val] of Object.entries(cpuWattsMap)) {
-    if (cpuName.toLowerCase().includes(key.toLowerCase())) {
-      cpuWatts = val;
-      break;
+  if (build.cpu?.wattage) {
+    const parsed = parseInt(build.cpu.wattage.replace(/[^0-9]/g, ""), 10);
+    if (!isNaN(parsed) && parsed > 0) cpuWatts = parsed;
+  }
+  if (cpuWatts === 0) {
+    for (const [key, val] of Object.entries(cpuWattsMap)) {
+      if (cpuName.toLowerCase().includes(key.toLowerCase())) {
+        cpuWatts = val;
+        break;
+      }
     }
   }
   if (build.cpu && cpuWatts === 0) cpuWatts = 105;
@@ -349,12 +363,39 @@ export default function PCBuilderPage() {
       if (cancelled) return;
 
       if (fetchError) {
-        setError(fetchError.message);
-        setLoading(false);
-        return;
+        console.warn("Supabase components fetch error, falling back to authentic catalog:", fetchError);
       }
 
-      setComponents((data ?? []) as ComponentRow[]);
+      const dbItems = (data ?? []) as ComponentRow[];
+      const existingNames = new Set(dbItems.map((c) => c.name.toLowerCase().trim()));
+      let syntheticId = 10000;
+      const merged: ComponentRow[] = [...dbItems];
+
+      for (const seed of AUTHENTIC_COMPONENTS) {
+        if (!existingNames.has(seed.name.toLowerCase().trim())) {
+          merged.push({
+            id: syntheticId++,
+            name: seed.name,
+            category: seed.category,
+            price: seed.price,
+            stock: seed.stock,
+            active: seed.active,
+            brand: seed.brand,
+            socket: seed.socket ?? null,
+            chipset: seed.chipset ?? null,
+            capacity: seed.capacity ?? null,
+            speed: seed.speed ?? null,
+            wattage: seed.wattage ?? null,
+            efficiency: seed.efficiency ?? null,
+            form_factor: seed.form_factor ?? null,
+            image_url: seed.image_url ?? null,
+            benchmark_score: seed.benchmark_score ?? null,
+          });
+        }
+      }
+
+      merged.sort((a, b) => a.price - b.price);
+      setComponents(merged);
       setLoading(false);
     }
 

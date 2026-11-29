@@ -42,6 +42,7 @@ import {
   injectWarrantyMetadata,
   extractWarrantyMetadata,
 } from "@/lib/warranty";
+import { AUTHENTIC_COMPONENTS } from "@/lib/components-data";
 
 const supabase = createClient();
 
@@ -288,6 +289,8 @@ export default function AdminPage() {
   const [editingId, setEditingId] = useState<number | null>(null);
   const [editForm, setEditForm] = useState({ ...EMPTY_COMPONENT_FORM });
   const [editSubmitting, setEditSubmitting] = useState(false);
+  const [syncingComponents, setSyncingComponents] = useState(false);
+  const [syncResult, setSyncResult] = useState<string | null>(null);
 
   // Ready PCs
   const [readyPcs, setReadyPcs] = useState<ReadyPC[]>([]);
@@ -526,6 +529,69 @@ export default function AdminPage() {
     setAddForm({ ...EMPTY_COMPONENT_FORM });
     setShowAddForm(false);
     fetchComponents();
+  }
+
+  async function handleBatchSyncAuthenticComponents() {
+    setSyncingComponents(true);
+    setSyncResult(null);
+    setComponentsError(null);
+
+    try {
+      // 1. Fetch current names in db to avoid duplicates
+      const { data: existing, error: fetchErr } = await supabase
+        .from("components")
+        .select("name");
+
+      if (fetchErr) {
+        throw new Error(fetchErr.message);
+      }
+
+      const existingNames = new Set((existing ?? []).map((c: any) => c.name.toLowerCase().trim()));
+      const toInsert = AUTHENTIC_COMPONENTS.filter(
+        (c) => !existingNames.has(c.name.toLowerCase().trim())
+      );
+
+      if (toInsert.length === 0) {
+        setSyncResult("All authentic components are already synced in your Supabase database!");
+        setSyncingComponents(false);
+        return;
+      }
+
+      // Batch insert in chunks of 15
+      let insertedCount = 0;
+      for (let i = 0; i < toInsert.length; i += 15) {
+        const chunk = toInsert.slice(i, i + 15).map((item) => ({
+          name: item.name,
+          category: item.category,
+          price: item.price,
+          stock: item.stock,
+          active: item.active,
+          brand: item.brand,
+          socket: item.socket || null,
+          chipset: item.chipset || null,
+          capacity: item.capacity || null,
+          speed: item.speed || null,
+          wattage: item.wattage || null,
+          efficiency: item.efficiency || null,
+          form_factor: item.form_factor || null,
+          image_url: item.image_url || null,
+          benchmark_score: item.benchmark_score || null,
+        }));
+
+        const { error: insertErr } = await supabase.from("components").insert(chunk);
+        if (insertErr) {
+          throw new Error(`Failed to insert batch: ${insertErr.message}`);
+        }
+        insertedCount += chunk.length;
+      }
+
+      setSyncResult(`Successfully synced ${insertedCount} authentic components to Supabase!`);
+      await fetchComponents();
+    } catch (err: any) {
+      setComponentsError(err.message || "Failed syncing authentic hardware catalog");
+    } finally {
+      setSyncingComponents(false);
+    }
   }
 
   function startEditing(component: Component) {
@@ -1679,17 +1745,46 @@ export default function AdminPage() {
                     ))}
                   </select>
 
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setShowAddForm((prev) => !prev);
-                      setComponentsError(null);
-                    }}
-                    className="rounded-lg bg-red-600 px-5 py-2 text-sm font-semibold text-white hover:bg-red-700"
-                  >
-                    {showAddForm ? "Cancel" : "+ Add Component"}
-                  </button>
+                  <div className="flex flex-wrap items-center gap-3">
+                    <button
+                      type="button"
+                      disabled={syncingComponents}
+                      onClick={handleBatchSyncAuthenticComponents}
+                      className="inline-flex items-center gap-2 rounded-lg border border-red-500/40 bg-red-950/30 px-4 py-2 text-sm font-semibold text-red-400 hover:bg-red-900/50 hover:text-white transition disabled:opacity-50"
+                      title="Sync 60+ real current market GPUs, PSUs, SSDs and RAM kits to Supabase"
+                    >
+                      <RefreshCw size={15} className={syncingComponents ? "animate-spin" : ""} />
+                      {syncingComponents ? "Syncing Authentic Catalog..." : "Sync Authentic Catalog"}
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setShowAddForm((prev) => !prev);
+                        setComponentsError(null);
+                      }}
+                      className="rounded-lg bg-red-600 px-5 py-2 text-sm font-semibold text-white hover:bg-red-700"
+                    >
+                      {showAddForm ? "Cancel" : "+ Add Component"}
+                    </button>
+                  </div>
                 </div>
+
+                {syncResult && (
+                  <div className="mb-4 flex items-center justify-between rounded-lg border border-emerald-500/40 bg-emerald-950/30 px-4 py-3 text-sm text-emerald-400">
+                    <div className="flex items-center gap-2">
+                      <CheckCircle2 size={16} />
+                      <span>{syncResult}</span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setSyncResult(null)}
+                      className="text-xs text-zinc-400 hover:text-white"
+                    >
+                      Dismiss
+                    </button>
+                  </div>
+                )}
 
                 {componentsError && (
                   <p className="mb-4 text-sm text-red-500">{componentsError}</p>

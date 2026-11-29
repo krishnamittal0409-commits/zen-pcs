@@ -12,7 +12,15 @@ import InstallButton from "@/components/InstallButton";
 
 const supabase = createClient();
 
-const NAV_LINKS = [
+const DESKTOP_NAV_LINKS = [
+  { href: "/ready-pcs", label: "Ready PCs" },
+  { href: "/pc-builder", label: "Custom Builder" },
+  { href: "/bring-your-parts", label: "Bring Your Own Parts" },
+  { href: "/fps-calculator", label: "FPS Calculator" },
+  { href: "/support", label: "Support" },
+];
+
+const MOBILE_NAV_LINKS = [
   { href: "/", label: "Home" },
   { href: "/ready-pcs", label: "Ready PCs" },
   { href: "/pc-builder", label: "Custom Builder" },
@@ -76,8 +84,12 @@ export default function Navbar() {
       <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-6 lg:px-8">
         <div className="flex items-center gap-8 xl:gap-10">
           {/* Brand Logo - Official 3D Graphic Mark from User Artwork */}
-          <Link href="/" className="group flex items-center shrink-0 transition">
-            <div className="relative h-11 w-44 sm:h-12 sm:w-48 transition-transform duration-300 group-hover:scale-105">
+          <Link
+            href="/"
+            aria-label="Zen PCs - Home"
+            className="group flex items-center shrink-0 transition mr-2 lg:mr-4"
+          >
+            <div className="relative h-10 w-[175px] sm:h-11 sm:w-[195px] transition-transform duration-300 group-hover:scale-105">
               <Image
                 src="/images/logo/zen-logo-horizontal-v2.png"
                 alt="Zen PCs Logo"
@@ -89,9 +101,9 @@ export default function Navbar() {
             </div>
           </Link>
 
-          {/* Navigation - Clean, guaranteed gap from the logo */}
-          <nav className="hidden items-center gap-6 xl:gap-7 lg:flex">
-            {NAV_LINKS.map((link) => {
+          {/* Navigation - Clean, guaranteed gap from the logo with no redundant Home label */}
+          <nav className="hidden items-center gap-6 xl:gap-8 lg:flex">
+            {DESKTOP_NAV_LINKS.map((link) => {
               const isActive = pathname === link.href;
               return (
                 <Link
@@ -177,7 +189,7 @@ export default function Navbar() {
           <div className="flex flex-col gap-3">
             <InstallButton />
 
-            {NAV_LINKS.map((link) => {
+            {MOBILE_NAV_LINKS.map((link) => {
               const isActive = pathname === link.href;
               return (
                 <Link
