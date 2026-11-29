@@ -126,7 +126,7 @@ function OrderConfirmationContent() {
                 className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-500/30 bg-emerald-950/40 px-3.5 py-1.5 text-xs font-semibold text-emerald-300 hover:bg-emerald-900/40 hover:text-white transition shadow-sm"
               >
                 <FileText className="h-3.5 w-3.5 text-emerald-400" />
-                <span>View & Print GST Tax Invoice</span>
+                <span>View & Print Tax Invoice</span>
               </Link>
             </div>
 

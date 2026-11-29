@@ -454,7 +454,7 @@ export default function OrdersPage() {
                         type="button"
                         onClick={() => setActiveInvoiceOrder(order)}
                         className="inline-flex items-center gap-1.5 rounded-xl border border-zinc-700 bg-zinc-900/90 px-3.5 py-1.5 text-xs font-bold text-zinc-200 transition hover:border-red-500/50 hover:bg-zinc-800 hover:text-white shadow-sm"
-                        title="View & Download Official GST Tax Invoice"
+                        title="View & Download Tax Invoice"
                       >
                         <FileText className="h-3.5 w-3.5 text-red-500" />
                         <span>Tax Invoice</span>
@@ -917,7 +917,7 @@ export default function OrdersPage() {
                       className="inline-flex items-center gap-1.5 font-semibold text-zinc-300 hover:text-white underline decoration-zinc-700 underline-offset-4"
                     >
                       <FileText className="h-3.5 w-3.5 text-red-500" />
-                      <span>Download Official Tax Invoice (PDF)</span>
+                      <span>Download Tax Invoice (PDF)</span>
                     </button>
                   </div>
                   <Link href="/support" className="text-red-400 hover:underline">

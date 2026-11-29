@@ -87,7 +87,7 @@ function InvoiceContent() {
     return (
       <div className="flex min-h-[60vh] flex-col items-center justify-center gap-4 text-zinc-400">
         <Loader2 className="h-8 w-8 animate-spin text-red-500" />
-        <p className="text-sm">Preparing Official GST Tax Invoice…</p>
+        <p className="text-sm">Preparing Tax Invoice…</p>
       </div>
     );
   }

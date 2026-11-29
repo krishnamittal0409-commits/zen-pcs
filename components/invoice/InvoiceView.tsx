@@ -14,6 +14,7 @@ import {
   ArrowLeft,
   Building2,
   FileText,
+  AlertCircle,
 } from "lucide-react";
 import {
   generateInvoiceNumber,
@@ -96,15 +97,30 @@ export default function InvoiceView({
   const cgst = totalGst / 2;
   const sgst = totalGst / 2;
 
-  // Check if any build or component
-  const hasBYOP = items.some((i) => i.name.toLowerCase().includes("byop"));
-  const hasFullBuild = items.some(
+  // Determine build classification
+  const isBYOP = items.some(
     (i) =>
-      i.name.toLowerCase().includes("zen-") ||
-      i.name.toLowerCase().includes("build") ||
-      i.name.toLowerCase().includes("ready pc") ||
-      i.name.toLowerCase().includes("custom pc")
+      i.name.toLowerCase().includes("byop") ||
+      i.name.toLowerCase().includes("bring your own parts") ||
+      i.name.toLowerCase().includes("assembly fee") ||
+      i.name.toLowerCase().includes("parts assembly")
   );
+
+  const hasPreBuildOrFullBuild =
+    !isBYOP &&
+    (items.some(
+      (i) =>
+        i.name.toLowerCase().includes("zen") ||
+        i.name.toLowerCase().includes("starter") ||
+        i.name.toLowerCase().includes("pro") ||
+        i.name.toLowerCase().includes("horizon") ||
+        i.name.toLowerCase().includes("ultra") ||
+        i.name.toLowerCase().includes("apex") ||
+        i.name.toLowerCase().includes("build") ||
+        i.name.toLowerCase().includes("ready pc") ||
+        i.name.toLowerCase().includes("custom pc") ||
+        i.name.toLowerCase().includes("gaming pc")
+    ) || items.length >= 3);
 
   const handlePrint = () => {
     window.print();
@@ -120,13 +136,16 @@ export default function InvoiceView({
           </div>
           <div>
             <div className="flex items-center gap-2">
-              <span className="text-sm font-bold text-white">Official Tax Invoice</span>
+              <span className="text-sm font-bold text-white">Tax Invoice</span>
               <span className="rounded bg-zinc-800 px-2 py-0.5 text-[11px] font-mono text-zinc-300">
                 {invoiceNo}
               </span>
+              <span className="rounded border border-amber-500/30 bg-amber-500/10 px-2 py-0.5 text-[10px] font-bold text-amber-400">
+                Demo Project
+              </span>
             </div>
             <p className="text-xs text-zinc-400">
-              Indian GST Compliant • Original for Recipient • A4 Vector Print
+              A4 Vector Print • Academic / Portfolio Project Showcase
             </p>
           </div>
         </div>
@@ -172,6 +191,11 @@ export default function InvoiceView({
         className="invoice-paper mx-auto overflow-hidden rounded-2xl border border-zinc-300 bg-white p-8 sm:p-12 text-zinc-900 shadow-2xl print:border-none print:shadow-none print:p-0 print:rounded-none"
         style={{ minHeight: "1123px" }}
       >
+        {/* Demo Notice Banner */}
+        <div className="mb-4 rounded-lg border border-amber-300 bg-amber-50 px-4 py-2 text-center text-xs text-amber-800 font-medium">
+          <strong>DEMO PROJECT SHOWCASE:</strong> This invoice is generated for demonstration purposes within the Zen PCs web project. Not for legal commercial or tax filing.
+        </div>
+
         {/* Header Section */}
         <div className="border-b-2 border-zinc-900 pb-6">
           <div className="flex flex-col sm:flex-row items-start justify-between gap-4">
@@ -180,33 +204,33 @@ export default function InvoiceView({
                 <span className="text-2xl sm:text-3xl font-black tracking-tight text-zinc-950">
                   ZEN<span className="text-red-600">PCS</span>
                 </span>
-                <span className="rounded border border-red-200 bg-red-50 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-red-700">
-                  Official Hardware Lab
+                <span className="rounded border border-zinc-300 bg-zinc-100 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-zinc-700">
+                  Demo Project Lab
                 </span>
               </div>
               <p className="mt-1 text-xs font-medium text-zinc-600">
-                High-Performance Custom Gaming Rigs & Component Lab
+                High-Performance Custom Gaming Rigs & Hardware Platform
               </p>
               <div className="mt-2 text-xs text-zinc-600 leading-relaxed">
-                <p className="font-semibold text-zinc-900">Zen PCs Hardware & Systems Lab</p>
-                <p>Lab Bay 04, Okhla Industrial Area Phase-III</p>
-                <p>New Delhi, Delhi - 110020, India</p>
+                <p className="font-semibold text-zinc-900">Zen PCs Lab (Academic / Portfolio Project)</p>
+                <p>ABCD Building, ABCD Street, Phase ABCD</p>
+                <p>ABCD City, State ABCD - 000000 (DEMO ADDRESS)</p>
                 <p>
-                  <span className="font-semibold text-zinc-800">GSTIN:</span> 07AABCZ8921F1ZX |{" "}
-                  <span className="font-semibold text-zinc-800">State:</span> Delhi (07)
+                  <span className="font-semibold text-zinc-800">GSTIN:</span> UNREGISTERED (Demo Project) |{" "}
+                  <span className="font-semibold text-zinc-800">State:</span> ABCD (00)
                 </p>
                 <p>
-                  <span className="font-semibold text-zinc-800">Support:</span> support@zenpcs.in | +91 98765 43210
+                  <span className="font-semibold text-zinc-800">Contact:</span> demo@example.com | +91 00000 00000 (Demo Only)
                 </p>
               </div>
             </div>
 
             <div className="text-left sm:text-right">
               <div className="inline-block rounded-lg bg-zinc-900 px-3.5 py-1 text-xs font-extrabold uppercase tracking-widest text-white print:bg-zinc-900 print:text-white">
-                TAX INVOICE
+                TAX INVOICE (DEMO)
               </div>
               <p className="mt-1 text-[11px] font-semibold text-zinc-500 uppercase tracking-wider">
-                Original for Recipient
+                Customer Copy (Demonstration)
               </p>
 
               <div className="mt-4 space-y-1 text-xs">
@@ -224,7 +248,7 @@ export default function InvoiceView({
                 </p>
                 <p>
                   <span className="text-zinc-500 font-medium">Place of Supply: </span>
-                  <span className="font-semibold text-zinc-900">Delhi (State Code 07) / Interstate</span>
+                  <span className="font-semibold text-zinc-900">State ABCD (Code 00) / Inter-State</span>
                 </p>
                 <p>
                   <span className="text-zinc-500 font-medium">Reverse Charge: </span>
@@ -365,15 +389,15 @@ export default function InvoiceView({
               {/* Tax Breakup Box */}
               <div className="rounded-xl border border-zinc-200 p-3.5 text-[11px]">
                 <span className="block font-bold text-zinc-800 mb-2 uppercase tracking-wider text-[10px]">
-                  GST Breakdown Schedule:
+                  Tax Assessment Schedule (18% GST Applicable Rate):
                 </span>
                 <div className="space-y-1 text-zinc-600">
                   <div className="flex justify-between">
-                    <span>Central GST (CGST @ 9%):</span>
+                    <span>Central Tax (CGST @ 9%):</span>
                     <span className="font-mono font-semibold text-zinc-800">{formatINR(cgst)}</span>
                   </div>
                   <div className="flex justify-between">
-                    <span>State GST (SGST @ 9%):</span>
+                    <span>State Tax (SGST @ 9%):</span>
                     <span className="font-mono font-semibold text-zinc-800">{formatINR(sgst)}</span>
                   </div>
                   <div className="flex justify-between border-t border-zinc-200 pt-1 font-bold text-zinc-900">
@@ -422,34 +446,51 @@ export default function InvoiceView({
           <h5 className="font-bold uppercase tracking-wider text-zinc-900 text-[11px]">
             Terms of Sale, Warranty Mandates & Conditions:
           </h5>
-          <ol className="list-decimal pl-4 space-y-1.5 leading-relaxed">
-            <li>
-              <strong className="text-zinc-900">Component Brand Warranty:</strong> Individual hardware
-              components (CPUs, GPUs, Motherboards, RAM, Storage drives, PSUs, Coolers, Cases, etc.) carry
-              their respective manufacturer warranties directly provided by the brand (e.g. ASUS, MSI, Gigabyte,
-              Corsair, AMD, Intel, Zotac, Western Digital, Kingston, DeepCool). Component warranty is up to the
-              brand itself and not Zen PCs. Zen PCs provides authorized RMA coordination support.
-            </li>
-            <li>
-              <strong className="text-zinc-900">System Build Labor Warranty:</strong> Full PC builds purchased
-              from Zen PCs include our 3-Year Diagnostic & Labor Hardware Warranty along with 3 complimentary annual
-              maintenance and repasting services (customer covers insured courier shipping). BYOP assemblies include
-              1-Year Assembly Warranty with 1 complimentary service.
-            </li>
+          <ol className="list-decimal pl-4 space-y-2 leading-relaxed">
+            {hasPreBuildOrFullBuild ? (
+              <li>
+                <strong className="text-zinc-900">Zen PCs 3-Year Comprehensive Hardware Warranty:</strong> Pre-built
+                gaming PCs and custom system builds purchased from Zen PCs carry our comprehensive{" "}
+                <strong className="text-zinc-900">3-Year Hardware Warranty</strong> directly provided by Zen PCs.
+                This covers 100% free diagnostics, technical labor, and hardware repair/replacement handled directly
+                by Zen PCs. The customer does not need to handle warranty claims with individual component brands.
+                Additionally, this system includes{" "}
+                <strong className="text-zinc-900">3 Complimentary Annual Maintenance & Thermal Repasting Services</strong>{" "}
+                (shipping covered by the customer).
+              </li>
+            ) : isBYOP ? (
+              <li>
+                <strong className="text-zinc-900">Zen PCs 1-Year Assembly Warranty:</strong> Bring-Your-Own-Parts (BYOP)
+                assemblies include our 1-Year Comprehensive Assembly Warranty covering cleanroom assembly craftsmanship
+                and 1 complimentary maintenance service. Because individual hardware components were provided by the
+                customer, individual component warranties remain directly with their respective brands.
+              </li>
+            ) : (
+              <li>
+                <strong className="text-zinc-900">Component Manufacturer Warranty:</strong> Individual standalone
+                components purchased separately (without a full system build) carry their official manufacturer
+                warranties serviced directly by the respective brands (e.g. ASUS, MSI, Gigabyte, Corsair, Zotac, AMD,
+                Intel, Kingston, WD) through their authorized national service centers.
+              </li>
+            )}
+
             <li>
               <strong className="text-zinc-900">Strict Return & Refund Policy:</strong> As per company policy,
               all sales of custom-built systems, pre-configured gaming rigs, precision assemblies, and components are
               strictly final. We operate on a strict <strong>NO REFUNDS / NO RETURNS</strong> policy once an order
               has been placed, dispatched, or assembled.
             </li>
+
             <li>
               <strong className="text-zinc-900">Damaged in Transit / DOA:</strong> Any transit physical damage
               or Dead-On-Arrival component must be reported with unboxing video footage within 24 hours of delivery
-              to initiate immediate brand replacement.
+              for prompt replacement.
             </li>
+
             <li>
-              <strong className="text-zinc-900">Jurisdiction:</strong> All disputes are subject to the exclusive
-              jurisdiction of the competent courts in New Delhi, India.
+              <strong className="text-zinc-900">Showcase Project Disclaimer:</strong> This document is a
+              demonstration invoice generated for academic and portfolio showcase purposes within the Zen PCs web
+              project. All addresses, tax identifiers, and contact details are demo placeholders (ABCD).
             </li>
           </ol>
         </div>
@@ -458,24 +499,23 @@ export default function InvoiceView({
         <div className="mt-8 border-t border-zinc-200 pt-6">
           <div className="flex flex-col sm:flex-row items-end justify-between gap-6">
             <div className="text-[10px] text-zinc-500 max-w-sm">
-              <p className="font-semibold text-zinc-800 uppercase tracking-wider">Declaration:</p>
+              <p className="font-semibold text-zinc-800 uppercase tracking-wider">Project Notice & Declaration:</p>
               <p className="mt-1 leading-relaxed">
-                We declare that this invoice shows the actual price of the goods/services described and that all
-                particulars are true and correct. This is a computer-generated tax invoice generated under the
-                Central Goods and Services Tax Act, 2017.
+                This is a demonstration invoice generated for academic showcase and portfolio demonstration
+                purposes for the Zen PCs web application. No commercial legal tax liability is implied.
               </p>
             </div>
 
             <div className="text-right">
               <div className="inline-block border border-dashed border-zinc-300 rounded-lg p-3 bg-zinc-50/50 text-center min-w-[200px]">
-                <div className="text-[11px] font-bold text-zinc-900">For ZEN PCS LABS</div>
+                <div className="text-[11px] font-bold text-zinc-900">For ZEN PCS (Demo Project)</div>
                 <div className="my-2 flex justify-center">
                   <div className="inline-flex items-center gap-1.5 rounded-full border border-emerald-300 bg-emerald-50 px-2.5 py-0.5 text-[9px] font-bold text-emerald-700">
                     <CheckCircle2 className="h-3 w-3" />
-                    <span>Digitally Authenticated</span>
+                    <span>Demo Authenticated</span>
                   </div>
                 </div>
-                <p className="text-[10px] text-zinc-500">Authorized Signatory</p>
+                <p className="text-[10px] text-zinc-500">Authorized Signatory (Demo)</p>
               </div>
             </div>
           </div>
