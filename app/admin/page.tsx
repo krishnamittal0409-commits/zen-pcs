@@ -42,7 +42,7 @@ import {
   injectWarrantyMetadata,
   extractWarrantyMetadata,
 } from "@/lib/warranty";
-import { AUTHENTIC_COMPONENTS } from "@/lib/components-data";
+import { AUTHENTIC_COMPONENTS, resolveComponentWarranty } from "@/lib/components-data";
 
 const supabase = createClient();
 
@@ -95,6 +95,7 @@ interface Component {
   stock: number;
   active: boolean;
   brand: string | null;
+  warranty?: string | null;
   socket: string | null;
   chipset: string | null;
   capacity: string | null;
@@ -492,7 +493,11 @@ export default function AdminPage() {
       return;
     }
 
-    setComponents((data ?? []) as Component[]);
+    const mapped = ((data ?? []) as any[]).map((c) => ({
+      ...c,
+      warranty: c.warranty || resolveComponentWarranty(c),
+    })) as Component[];
+    setComponents(mapped);
     setComponentsLoading(false);
   }
 
@@ -2120,9 +2125,9 @@ export default function AdminPage() {
                                   </span>
                                 )}
                               </p>
-                              <p className="text-xs text-gray-500">
+                              <p className="text-xs text-gray-400">
                                 {component.category} · {component.brand ?? "—"} · Stock:{" "}
-                                {component.stock}
+                                {component.stock} · <span className="text-amber-400 font-medium">Warranty: {component.warranty || resolveComponentWarranty(component)}</span>
                               </p>
                             </div>
 

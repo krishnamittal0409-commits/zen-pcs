@@ -6,7 +6,7 @@ import Navbar from "@/components/layout/Navbar";
 import Footer from "@/components/layout/Footer";
 import { createClient } from "@/lib/supabase/client";
 import { useAuth } from "@/context/AuthContext";
-import { AUTHENTIC_COMPONENTS } from "@/lib/components-data";
+import { AUTHENTIC_COMPONENTS, resolveComponentWarranty } from "@/lib/components-data";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -46,6 +46,7 @@ interface ComponentItem {
   stock: number;
   active: boolean;
   brand: string;
+  warranty: string;
   socket?: string | null;
   chipset?: string | null;
   capacity?: string | null;
@@ -174,6 +175,7 @@ export default function ComponentsStorePage() {
               stock: row.stock ?? 10,
               active: row.active ?? true,
               brand: row.brand || "Zen Hardware",
+              warranty: row.warranty || resolveComponentWarranty(row),
               socket: row.socket,
               chipset: row.chipset,
               capacity: row.capacity,
@@ -187,7 +189,7 @@ export default function ComponentsStorePage() {
           });
         }
 
-        // Merge in all authentic components to guarantee full 145-item catalog
+        // Merge in all authentic components to guarantee full 154-item catalog
         const existingNames = new Set(list.map((c) => c.name.toLowerCase().trim()));
         let synthId = 30000;
 
@@ -201,6 +203,7 @@ export default function ComponentsStorePage() {
               stock: seed.stock,
               active: seed.active,
               brand: seed.brand,
+              warranty: seed.warranty || resolveComponentWarranty(seed),
               socket: seed.socket ?? null,
               chipset: seed.chipset ?? null,
               capacity: seed.capacity ?? null,
@@ -699,14 +702,14 @@ export default function ComponentsStorePage() {
                         )}
                       </div>
 
-                      {/* Official Warranty & No-Refund Tag */}
+                      {/* Official Company Warranty & No-Refund Tag */}
                       <div className="mt-3.5 space-y-1 rounded-xl border border-zinc-800/60 bg-black/40 p-2.5 text-[11px]">
-                        <div className="flex items-center gap-1.5 text-zinc-300">
+                        <div className="flex items-center gap-1.5 text-zinc-200">
                           <ShieldCheck className="h-3.5 w-3.5 text-amber-500 shrink-0" />
-                          <span className="font-medium">{warranty}</span>
+                          <span className="font-semibold">{item.warranty || resolveComponentWarranty(item)}</span>
                         </div>
                         <div className="flex items-center justify-between text-[10px] text-zinc-500 pt-1 border-t border-zinc-800/50">
-                          <span>Warranty is up to brand (not us)</span>
+                          <span>Company Warranty: Serviced by {item.brand} (not us)</span>
                           <span className="font-semibold text-red-400">No Refunds</span>
                         </div>
                       </div>

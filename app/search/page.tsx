@@ -6,7 +6,7 @@ import Navbar from "@/components/layout/Navbar";
 import Footer from "@/components/layout/Footer";
 import { createClient } from "@/lib/supabase/client";
 import { useAuth } from "@/context/AuthContext";
-import { AUTHENTIC_COMPONENTS } from "@/lib/components-data";
+import { AUTHENTIC_COMPONENTS, resolveComponentWarranty } from "@/lib/components-data";
 import Link from "next/link";
 import {
   Search,
@@ -20,6 +20,7 @@ import {
   CheckCircle2,
   Sparkles,
   ArrowRight,
+  ShieldCheck,
 } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 
@@ -33,6 +34,7 @@ interface SearchResultItem {
   stock?: number;
   type: "component" | "ready_pc";
   specs?: string[];
+  warranty?: string;
 }
 
 function formatPrice(value: number): string {
@@ -92,6 +94,7 @@ export default function SearchPage() {
               price: p.price,
               type: "ready_pc",
               specs: p.specs,
+              warranty: "3-Year On-Site System Warranty (3 Free Services)",
             });
           });
         }
@@ -105,6 +108,7 @@ export default function SearchPage() {
               price: c.price,
               stock: c.stock ?? 10,
               type: "component",
+              warranty: (c as any).warranty || resolveComponentWarranty(c),
             });
           });
         }
@@ -122,6 +126,7 @@ export default function SearchPage() {
               price: item.price,
               stock: item.stock,
               type: "component",
+              warranty: item.warranty || resolveComponentWarranty(item),
               specs: [
                 item.brand,
                 item.capacity,
@@ -331,6 +336,13 @@ export default function SearchPage() {
                         <li key={i} className="truncate">✓ {s}</li>
                       ))}
                     </ul>
+                  )}
+
+                  {item.warranty && (
+                    <div className="mt-3 flex items-center gap-1.5 text-[11px] text-amber-400">
+                      <ShieldCheck className="h-3.5 w-3.5 shrink-0" />
+                      <span className="truncate">{item.warranty}</span>
+                    </div>
                   )}
                 </div>
 

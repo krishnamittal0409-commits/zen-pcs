@@ -6,7 +6,7 @@ import { createClient } from "@/lib/supabase/client";
 import Navbar from "@/components/layout/Navbar";
 import Footer from "@/components/layout/Footer";
 import { useAuth } from "@/context/AuthContext";
-import { AUTHENTIC_COMPONENTS } from "@/lib/components-data";
+import { AUTHENTIC_COMPONENTS, resolveComponentWarranty } from "@/lib/components-data";
 import { motion, AnimatePresence } from "framer-motion";
 import {
   Cpu,
@@ -51,6 +51,7 @@ interface ComponentRow {
   active: boolean;
   created_at?: string;
   brand: string | null;
+  warranty?: string | null;
   socket: string | null;
   chipset: string | null;
   capacity: string | null;
@@ -302,6 +303,20 @@ function getCompatibilityIssues(build: Build): CompatibilityIssue[] {
         message: `DIMM Slot Mismatch: AM5 motherboards (${build.motherboard?.name}) feature DDR5 slots only. DDR4 memory cannot physically fit.`,
       });
     }
+
+    // LGA1851 Platform (Intel Core Ultra): Strictly DDR5
+    if (cpuSocket === "LGA1851" && ramGen === "DDR4") {
+      issues.push({
+        categories: ["cpu", "ram"],
+        message: `Memory Conflict: Intel Core Ultra (LGA1851) exclusively supports DDR5 memory. ${build.ram.name} is DDR4 and cannot be used.`,
+      });
+    }
+    if (moboSocket === "LGA1851" && ramGen === "DDR4") {
+      issues.push({
+        categories: ["motherboard", "ram"],
+        message: `DIMM Slot Mismatch: LGA1851 motherboards (${build.motherboard?.name}) feature DDR5 slots only. DDR4 memory cannot physically fit.`,
+      });
+    }
   }
 
   // 3. Power Supply Headroom & Capacity
@@ -381,7 +396,10 @@ export default function PCBuilderPage() {
         console.warn("Supabase components fetch error, falling back to authentic catalog:", fetchError);
       }
 
-      const dbItems = (data ?? []) as ComponentRow[];
+      const dbItems = ((data ?? []) as any[]).map((row) => ({
+        ...row,
+        warranty: row.warranty || resolveComponentWarranty(row),
+      })) as ComponentRow[];
       const existingNames = new Set(dbItems.map((c) => c.name.toLowerCase().trim()));
       let syntheticId = 10000;
       const merged: ComponentRow[] = [...dbItems];
@@ -396,6 +414,7 @@ export default function PCBuilderPage() {
             stock: seed.stock,
             active: seed.active,
             brand: seed.brand,
+            warranty: seed.warranty || resolveComponentWarranty(seed),
             socket: seed.socket ?? null,
             chipset: seed.chipset ?? null,
             capacity: seed.capacity ?? null,
@@ -778,6 +797,9 @@ export default function PCBuilderPage() {
                               Standard: <strong className="text-emerald-400">{resolveRamGeneration(selected) || "DDR"}</strong>
                             </span>
                           )}
+                          <span className="rounded-md border border-amber-900/40 bg-amber-950/30 px-2 py-0.5 text-[10px] text-amber-300">
+                            Brand Warranty: <strong className="text-white">{selected.warranty || resolveComponentWarranty(selected)}</strong>
+                          </span>
                         </div>
                       )}
 
