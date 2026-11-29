@@ -72,7 +72,7 @@ const CATEGORY_TABS: {
   icon: any;
   description: string;
 }[] = [
-  { key: "all", label: "All Hardware", icon: LayoutGrid, description: "Browse our entire catalog of 145+ authentic retail components." },
+  { key: "all", label: "All Hardware", icon: LayoutGrid, description: "Browse our entire catalog of 281+ authentic retail components." },
   { key: "gpu", label: "Graphics Cards", icon: Tv, description: "NVIDIA RTX 50 & 40 Series, AMD Radeon RX 7000 Series & Intel Arc." },
   { key: "psu", label: "Power Supplies", icon: Zap, description: "Tier-A Gold & Platinum ATX 3.0 / PCIe 5.0 high-wattage power supplies." },
   { key: "cpu", label: "Processors", icon: Cpu, description: "AMD Ryzen 9000, 7000X3D, 5000 & Intel Core Ultra / 14th Gen CPUs." },
@@ -189,7 +189,7 @@ export default function ComponentsStorePage() {
           });
         }
 
-        // Merge in all authentic components to guarantee full 154-item catalog
+        // Merge in all authentic components to guarantee full 281-item catalog
         const existingNames = new Set(list.map((c) => c.name.toLowerCase().trim()));
         let synthId = 30000;
 

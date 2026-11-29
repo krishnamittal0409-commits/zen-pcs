@@ -25,7 +25,7 @@ export default function Home() {
                     <Zap className="h-5 w-5" />
                   </div>
                   <span className="rounded bg-zinc-800 px-2.5 py-0.5 text-[11px] font-semibold text-zinc-300">
-                    145+ Genuine Parts
+                    281+ Genuine Parts
                   </span>
                 </div>
 
