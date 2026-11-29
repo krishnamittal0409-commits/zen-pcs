@@ -5,6 +5,7 @@ import { useEffect, useMemo, useState } from "react";
 import Navbar from "@/components/layout/Navbar";
 import Footer from "@/components/layout/Footer";
 import { supabase } from "@/lib/supabase";
+import { AUTHENTIC_COMPONENTS } from "@/lib/components-data";
 import { Tv, Cpu, Gauge, Zap } from "lucide-react";
 
 type Component = {
@@ -18,13 +19,25 @@ type Component = {
 // Fallback calibration benchmarks for known models
 const KNOWN_GPU_BENCHMARKS: Record<string, { score: number; vram: string }> = {
   "5090": { score: 100, vram: "32GB" },
-  "5080": { score: 91, vram: "16GB" },
   "4090": { score: 94, vram: "24GB" },
+  "5080": { score: 91, vram: "16GB" },
+  "7900 xtx": { score: 88, vram: "24GB" },
+  "4080 super": { score: 87, vram: "16GB" },
   "4080": { score: 86, vram: "16GB" },
+  "4070 ti super": { score: 79, vram: "16GB" },
+  "7900 xt": { score: 78, vram: "20GB" },
+  "7900 gre": { score: 70, vram: "16GB" },
   "4070 super": { score: 68, vram: "12GB" },
+  "7800 xt": { score: 67, vram: "16GB" },
   "4070": { score: 62, vram: "12GB" },
-  "4060 ti": { score: 48, vram: "8GB" },
+  "7700 xt": { score: 58, vram: "12GB" },
+  "4060 ti": { score: 48, vram: "16GB" },
+  "7600 xt": { score: 46, vram: "16GB" },
+  "arc a770": { score: 43, vram: "16GB" },
+  "7600": { score: 40, vram: "8GB" },
   "4060": { score: 38, vram: "8GB" },
+  "6600": { score: 34, vram: "8GB" },
+  "3050": { score: 26, vram: "6GB" },
 };
 
 const KNOWN_CPU_BENCHMARKS: Record<string, { ipcScore: number }> = {
@@ -32,9 +45,20 @@ const KNOWN_CPU_BENCHMARKS: Record<string, { ipcScore: number }> = {
   "9800x3d": { ipcScore: 100 },
   "7950x3d": { ipcScore: 94 },
   "7800x3d": { ipcScore: 95 },
+  "9950x": { ipcScore: 94 },
+  "9900x": { ipcScore: 92 },
+  "9700x": { ipcScore: 91 },
+  "7950x": { ipcScore: 91 },
   "14900k": { ipcScore: 94 },
+  "14700k": { ipcScore: 90 },
+  "13700k": { ipcScore: 86 },
+  "7700x": { ipcScore: 85 },
+  "7600x": { ipcScore: 80 },
   "7600": { ipcScore: 75 },
+  "5800x3d": { ipcScore: 82 },
+  "5700x3d": { ipcScore: 78 },
   "5600": { ipcScore: 60 },
+  "12400f": { ipcScore: 62 },
 };
 
 const RESOLUTIONS = [
@@ -85,17 +109,36 @@ export default function FpsCalculatorPage() {
 
       if (cancelled) return;
 
-      if (!error && data && data.length > 0) {
-        const cpuList = data.filter((c) => c.category === "cpu");
-        const gpuList = data.filter((c) => c.category === "gpu");
+      const dbItems = data ?? [];
+      const existingNames = new Set(dbItems.map((c) => c.name.toLowerCase().trim()));
+      let synthId = 30000;
+      const merged: Component[] = [...dbItems];
 
-        setCpus(cpuList);
-        setGpus(gpuList);
-
-        // Default to top GPU and CPU from user's database
-        setSelectedGpuId(gpuList[0]?.id ?? null);
-        setSelectedCpuId(cpuList[0]?.id ?? null);
+      for (const item of AUTHENTIC_COMPONENTS) {
+        if (
+          (item.category === "cpu" || item.category === "gpu") &&
+          !existingNames.has(item.name.toLowerCase().trim())
+        ) {
+          merged.push({
+            id: synthId++,
+            name: item.name,
+            category: item.category,
+            price: item.price,
+            benchmark_score: item.benchmark_score ?? null,
+          });
+        }
       }
+
+      merged.sort((a, b) => b.price - a.price);
+
+      const cpuList = merged.filter((c) => c.category === "cpu");
+      const gpuList = merged.filter((c) => c.category === "gpu");
+
+      setCpus(cpuList);
+      setGpus(gpuList);
+
+      setSelectedGpuId((prev) => prev ?? gpuList[0]?.id ?? null);
+      setSelectedCpuId((prev) => prev ?? cpuList[0]?.id ?? null);
       setLoading(false);
     }
 
