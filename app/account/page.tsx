@@ -21,7 +21,27 @@ import {
   Headphones,
   Sliders,
   ExternalLink,
+  MapPin,
+  Plus,
+  Edit3,
+  Trash2,
+  Building2,
+  Home,
+  Compass,
+  AlertCircle,
+  CheckCircle2,
+  Phone,
 } from "lucide-react";
+import {
+  AddressData,
+  INDIAN_STATES,
+  INITIAL_ADDRESS,
+  validateAddress,
+  formatDeliveryAddress,
+  getSavedAddress,
+  saveAddressToStorage,
+  clearSavedAddress,
+} from "@/lib/address";
 
 const supabase = createClient();
 
@@ -54,6 +74,13 @@ export default function AccountPage() {
   const [uploadingAvatar, setUploadingAvatar] = useState(false);
   const [saveSuccess, setSaveSuccess] = useState(false);
 
+  // ----- Saved Delivery Address State -----
+  const [savedAddress, setSavedAddress] = useState<AddressData | null>(null);
+  const [isEditingAddress, setIsEditingAddress] = useState(false);
+  const [addressForm, setAddressForm] = useState<AddressData>(INITIAL_ADDRESS);
+  const [addressError, setAddressError] = useState<string | null>(null);
+  const [addressSaveSuccess, setAddressSaveSuccess] = useState(false);
+
   const [cartItems, setCartItems] = useState<CartItem[]>([]);
   const [loading, setLoading] = useState(true);
 
@@ -73,6 +100,7 @@ export default function AccountPage() {
     }
 
     async function loadData() {
+      // 1. Fetch Profile
       const { data: profileData } = await supabase
         .from("profiles")
         .select("full_name, avatar_url")
@@ -86,12 +114,49 @@ export default function AccountPage() {
         setProfile({ full_name: null, avatar_url: null });
       }
 
+      // 2. Fetch Cart
       const { data: cartData } = await supabase
         .from("cart_items")
         .select("id, name, price, quantity")
         .order("added_at", { ascending: true });
 
       setCartItems((cartData ?? []) as CartItem[]);
+
+      // 3. Load Saved Address (LocalStorage priority + fallback to most recent order)
+      const cached = getSavedAddress(user!.id);
+      if (cached) {
+        setSavedAddress(cached);
+        setAddressForm(cached);
+      } else {
+        const { data: recentOrders } = await supabase
+          .from("orders")
+          .select("customer_name, customer_phone, customer_address")
+          .eq("user_id", user!.id)
+          .order("created_at", { ascending: false })
+          .limit(1);
+
+        if (recentOrders && recentOrders.length > 0) {
+          const lastOrder = recentOrders[0];
+          const rawAddr = (lastOrder.customer_address || "").split(/\[Payment:/i)[0].trim();
+          if (rawAddr) {
+            const fallbackAddr: AddressData = {
+              fullName: lastOrder.customer_name || profileData?.full_name || "",
+              phone: (lastOrder.customer_phone || "").replace(/\D/g, "").slice(-10),
+              flatBuilding: rawAddr.split(",")[0] || rawAddr,
+              streetArea: rawAddr.split(",")[1] || "Sector / Area",
+              landmark: "",
+              city: "City",
+              state: "Delhi (NCT)",
+              pincode: rawAddr.match(/\b\d{6}\b/)?.[0] || "",
+              addressType: rawAddr.includes("Office") ? "Office" : rawAddr.includes("Studio") ? "Studio" : "Home",
+            };
+            setSavedAddress(fallbackAddr);
+            setAddressForm(fallbackAddr);
+            saveAddressToStorage(user!.id, fallbackAddr);
+          }
+        }
+      }
+
       setLoading(false);
     }
 
@@ -158,6 +223,32 @@ export default function AccountPage() {
     setProfile((prev) => ({ ...(prev ?? { full_name: null }), avatar_url: avatarUrl }));
   }
 
+  function handleSaveAddress() {
+    if (!user) return;
+    const val = validateAddress(addressForm);
+    if (!val.isValid) {
+      setAddressError(val.error);
+      return;
+    }
+
+    setAddressError(null);
+    saveAddressToStorage(user.id, addressForm);
+    setSavedAddress({ ...addressForm });
+    setIsEditingAddress(false);
+    setAddressSaveSuccess(true);
+    setTimeout(() => setAddressSaveSuccess(false), 3500);
+  }
+
+  function handleClearAddress() {
+    if (!user) return;
+    if (confirm("Are you sure you want to remove your saved delivery address?")) {
+      clearSavedAddress(user.id);
+      setSavedAddress(null);
+      setAddressForm({ ...INITIAL_ADDRESS, fullName: profile?.full_name || "" });
+      setIsEditingAddress(false);
+    }
+  }
+
   async function handleEmailAuth() {
     setAuthError(null);
     setAuthMessage(null);
@@ -220,7 +311,7 @@ export default function AccountPage() {
                 Personal <span className="text-red-500">Dashboard</span>
               </h1>
               <p className="mt-1 text-xs text-zinc-400">
-                Manage your hardware preferences, order telemetry, and verified atelier profile.
+                Manage your hardware preferences, saved delivery destination, and verified atelier profile.
               </p>
             </div>
 
@@ -401,7 +492,7 @@ export default function AccountPage() {
         ) : (
           /* Signed In Client Dashboard View */
           <div className="grid grid-cols-1 gap-8 lg:grid-cols-12">
-            {/* Left 7 Columns: Profile Identity Card */}
+            {/* Left 7 Columns: Profile Identity Card & Saved Delivery Address Card */}
             <div className="space-y-6 lg:col-span-7">
               {/* Profile Card */}
               <div className="rounded-3xl border border-zinc-800/90 bg-zinc-950 p-6 sm:p-8 shadow-xl">
@@ -510,6 +601,350 @@ export default function AccountPage() {
                     associated with your verified credentials.
                   </span>
                 </div>
+              </div>
+
+              {/* Saved Delivery Address Card */}
+              <div className="rounded-3xl border border-zinc-800/90 bg-zinc-950 p-6 sm:p-8 shadow-xl">
+                <div className="flex items-center justify-between border-b border-zinc-800/80 pb-4 mb-6">
+                  <div>
+                    <h2 className="flex items-center gap-2.5 text-base font-bold text-white">
+                      <MapPin className="h-4 w-4 text-red-500" />
+                      Saved Delivery Address & Destination
+                    </h2>
+                    <p className="mt-0.5 text-xs text-zinc-400">
+                      Pre-configured shipping coordinates for 1-click checkout and insured courier delivery.
+                    </p>
+                  </div>
+
+                  {!isEditingAddress && savedAddress && (
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setAddressForm({ ...savedAddress });
+                          setIsEditingAddress(true);
+                          setAddressError(null);
+                        }}
+                        className="inline-flex items-center gap-1.5 rounded-xl border border-zinc-800 bg-zinc-900 px-3 py-1.5 text-xs font-semibold text-zinc-300 transition hover:border-red-500 hover:text-white"
+                      >
+                        <Edit3 className="h-3.5 w-3.5 text-red-400" />
+                        Edit
+                      </button>
+                      <button
+                        type="button"
+                        onClick={handleClearAddress}
+                        className="inline-flex items-center gap-1 rounded-xl border border-zinc-800 bg-zinc-900 px-2.5 py-1.5 text-xs font-semibold text-zinc-400 transition hover:border-red-500/50 hover:text-red-400"
+                        title="Delete saved address"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+                  )}
+                </div>
+
+                {/* Success Alert Banner */}
+                {addressSaveSuccess && (
+                  <div className="mb-5 flex items-center gap-2 rounded-xl border border-emerald-500/30 bg-emerald-950/40 p-3.5 text-xs text-emerald-300">
+                    <CheckCircle2 className="h-4 w-4 text-emerald-400 shrink-0" />
+                    <span>Delivery address successfully saved to your profile! You can now 1-click autofill it at checkout.</span>
+                  </div>
+                )}
+
+                {/* State A: Display Saved Address Card */}
+                {!isEditingAddress && savedAddress ? (
+                  <div className="space-y-4">
+                    <div className="rounded-2xl border border-zinc-800/80 bg-black/60 p-5">
+                      <div className="flex items-center justify-between mb-3">
+                        <span className="text-xs font-bold text-white uppercase tracking-wider">
+                          Primary Dispatch Destination
+                        </span>
+                        <span className="rounded-full border border-red-500/30 bg-red-600/10 px-2.5 py-0.5 text-[10px] font-bold text-red-400">
+                          {savedAddress.addressType === "Office"
+                            ? "🏢 Office / Tech Park"
+                            : savedAddress.addressType === "Studio"
+                            ? "🎨 Studio / Lab"
+                            : "🏠 Home Residence"}
+                        </span>
+                      </div>
+
+                      <div className="space-y-1.5 text-xs">
+                        <p className="text-sm font-bold text-white">{savedAddress.fullName}</p>
+                        <p className="text-zinc-400 flex items-center gap-1.5">
+                          <Phone className="h-3.5 w-3.5 text-zinc-500" />
+                          +91 {savedAddress.phone}
+                        </p>
+                        <div className="pt-2 text-zinc-300 leading-relaxed font-sans">
+                          <p>{savedAddress.flatBuilding}</p>
+                          <p>{savedAddress.streetArea}</p>
+                          {savedAddress.landmark && (
+                            <p className="text-zinc-400 text-[11px]">
+                              Landmark: {savedAddress.landmark}
+                            </p>
+                          )}
+                          <p className="font-semibold text-white pt-1">
+                            {savedAddress.city}, {savedAddress.state} - {savedAddress.pincode}
+                          </p>
+                        </div>
+                      </div>
+
+                      {/* Formatted courier string display */}
+                      <div className="mt-4 border-t border-zinc-800/80 pt-3">
+                        <span className="text-[10px] font-bold uppercase tracking-wider text-zinc-500">
+                          Standardized Courier Dispatch Label:
+                        </span>
+                        <p className="mt-1 font-mono text-[11px] text-zinc-400">
+                          {formatDeliveryAddress(savedAddress)}
+                        </p>
+                      </div>
+                    </div>
+
+                    <div className="flex items-center justify-between text-xs text-zinc-400 pt-1">
+                      <span className="flex items-center gap-1.5 text-emerald-400 text-[11px] font-semibold">
+                        <CheckCircle2 className="h-3.5 w-3.5" />
+                        Enabled for instant 1-click checkout
+                      </span>
+                      <Link
+                        href="/checkout"
+                        className="font-bold text-red-400 hover:text-red-300 flex items-center gap-1"
+                      >
+                        Go to Checkout <ArrowRight className="h-3 w-3" />
+                      </Link>
+                    </div>
+                  </div>
+                ) : !isEditingAddress && !savedAddress ? (
+                  /* State B: Empty State - No Saved Address */
+                  <div className="rounded-2xl border border-dashed border-zinc-800 bg-black/30 p-8 text-center">
+                    <div className="mx-auto flex h-10 w-10 items-center justify-center rounded-2xl bg-zinc-900 text-zinc-400 mb-3">
+                      <MapPin className="h-5 w-5" />
+                    </div>
+                    <h3 className="text-sm font-bold text-white">No Saved Delivery Address</h3>
+                    <p className="mt-1 text-xs text-zinc-400 max-w-sm mx-auto">
+                      Save your address here to enable rapid 1-click checkout and automated courier label generation for your PC orders.
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setAddressForm({
+                          ...INITIAL_ADDRESS,
+                          fullName: profile?.full_name || "",
+                        });
+                        setIsEditingAddress(true);
+                        setAddressError(null);
+                      }}
+                      className="mt-4 inline-flex items-center gap-2 rounded-xl bg-red-600 px-4 py-2.5 text-xs font-bold text-white transition hover:bg-red-700 shadow-md shadow-red-950/40"
+                    >
+                      <Plus className="h-4 w-4" />
+                      Add Delivery Address
+                    </button>
+                  </div>
+                ) : (
+                  /* State C: Edit / Add Form */
+                  <div className="space-y-4">
+                    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                      <div>
+                        <label className="mb-1.5 flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-zinc-400">
+                          <User className="h-3.5 w-3.5 text-zinc-500" />
+                          Recipient Full Name <span className="text-red-500">*</span>
+                        </label>
+                        <input
+                          type="text"
+                          value={addressForm.fullName}
+                          onChange={(e) => setAddressForm({ ...addressForm, fullName: e.target.value })}
+                          placeholder="e.g. Krishna Mittal"
+                          className="w-full rounded-xl border border-zinc-800 bg-black/90 px-4 py-2.5 text-xs text-white placeholder-zinc-600 outline-none focus:border-red-500"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="mb-1.5 flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-zinc-400">
+                          <Phone className="h-3.5 w-3.5 text-zinc-500" />
+                          10-Digit Mobile Number <span className="text-red-500">*</span>
+                        </label>
+                        <div className="relative flex items-center">
+                          <span className="absolute left-3.5 text-xs font-bold text-zinc-500 select-none">
+                            +91
+                          </span>
+                          <input
+                            type="tel"
+                            maxLength={10}
+                            value={addressForm.phone}
+                            onChange={(e) => {
+                              const val = e.target.value.replace(/\D/g, "");
+                              setAddressForm({ ...addressForm, phone: val });
+                            }}
+                            placeholder="9876543210"
+                            className="w-full rounded-xl border border-zinc-800 bg-black/90 pl-12 pr-4 py-2.5 text-xs text-white placeholder-zinc-600 outline-none focus:border-red-500"
+                          />
+                        </div>
+                      </div>
+                    </div>
+
+                    <div>
+                      <label className="mb-1.5 flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-zinc-400">
+                        <Home className="h-3.5 w-3.5 text-zinc-500" />
+                        Flat, House No., Building, Suite <span className="text-red-500">*</span>
+                      </label>
+                      <input
+                        type="text"
+                        value={addressForm.flatBuilding}
+                        onChange={(e) => setAddressForm({ ...addressForm, flatBuilding: e.target.value })}
+                        placeholder="e.g. Flat 402, Lotus Towers, Block B"
+                        className="w-full rounded-xl border border-zinc-800 bg-black/90 px-4 py-2.5 text-xs text-white placeholder-zinc-600 outline-none focus:border-red-500"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="mb-1.5 flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-zinc-400">
+                        <Building2 className="h-3.5 w-3.5 text-zinc-500" />
+                        Street, Sector, Road, Colony <span className="text-red-500">*</span>
+                      </label>
+                      <input
+                        type="text"
+                        value={addressForm.streetArea}
+                        onChange={(e) => setAddressForm({ ...addressForm, streetArea: e.target.value })}
+                        placeholder="e.g. Sector 62, Near Electronic City"
+                        className="w-full rounded-xl border border-zinc-800 bg-black/90 px-4 py-2.5 text-xs text-white placeholder-zinc-600 outline-none focus:border-red-500"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="mb-1.5 flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-zinc-400">
+                        <Compass className="h-3.5 w-3.5 text-zinc-500" />
+                        Nearby Landmark <span className="text-[10px] text-zinc-500 lowercase">(optional)</span>
+                      </label>
+                      <input
+                        type="text"
+                        value={addressForm.landmark ?? ""}
+                        onChange={(e) => setAddressForm({ ...addressForm, landmark: e.target.value })}
+                        placeholder="e.g. Opposite Sector 62 Metro Gate 2"
+                        className="w-full rounded-xl border border-zinc-800 bg-black/90 px-4 py-2.5 text-xs text-white placeholder-zinc-600 outline-none focus:border-red-500"
+                      />
+                    </div>
+
+                    <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+                      <div>
+                        <label className="mb-1.5 block text-xs font-bold uppercase tracking-wider text-zinc-400">
+                          City / District <span className="text-red-500">*</span>
+                        </label>
+                        <input
+                          type="text"
+                          value={addressForm.city}
+                          onChange={(e) => setAddressForm({ ...addressForm, city: e.target.value })}
+                          placeholder="e.g. Noida"
+                          className="w-full rounded-xl border border-zinc-800 bg-black/90 px-4 py-2.5 text-xs text-white placeholder-zinc-600 outline-none focus:border-red-500"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="mb-1.5 block text-xs font-bold uppercase tracking-wider text-zinc-400">
+                          State / UT <span className="text-red-500">*</span>
+                        </label>
+                        <select
+                          value={addressForm.state}
+                          onChange={(e) => setAddressForm({ ...addressForm, state: e.target.value })}
+                          className="w-full rounded-xl border border-zinc-800 bg-black/90 px-3 py-2.5 text-xs text-white outline-none focus:border-red-500"
+                        >
+                          {INDIAN_STATES.map((st) => (
+                            <option key={st} value={st} className="bg-zinc-900 text-white">
+                              {st}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+
+                      <div>
+                        <label className="mb-1.5 block text-xs font-bold uppercase tracking-wider text-zinc-400">
+                          PIN Code <span className="text-red-500">*</span>
+                        </label>
+                        <input
+                          type="text"
+                          maxLength={6}
+                          value={addressForm.pincode}
+                          onChange={(e) => {
+                            const val = e.target.value.replace(/\D/g, "");
+                            setAddressForm({ ...addressForm, pincode: val });
+                          }}
+                          placeholder="e.g. 201301"
+                          className="w-full rounded-xl border border-zinc-800 bg-black/90 px-4 py-2.5 text-xs text-white placeholder-zinc-600 outline-none focus:border-red-500"
+                        />
+                      </div>
+                    </div>
+
+                    <div>
+                      <label className="mb-1.5 block text-xs font-bold uppercase tracking-wider text-zinc-400">
+                        Address Type
+                      </label>
+                      <div className="grid grid-cols-3 gap-2.5">
+                        {[
+                          { key: "Home", label: "🏠 Home Residence" },
+                          { key: "Office", label: "🏢 Office / Tech Park" },
+                          { key: "Studio", label: "🎨 Studio / Lab" },
+                        ].map((t) => (
+                          <button
+                            key={t.key}
+                            type="button"
+                            onClick={() =>
+                              setAddressForm({
+                                ...addressForm,
+                                addressType: t.key as AddressData["addressType"],
+                              })
+                            }
+                            className={`rounded-xl border py-2 px-3 text-xs font-bold transition ${
+                              addressForm.addressType === t.key
+                                ? "border-red-600 bg-red-600/10 text-white shadow-sm"
+                                : "border-zinc-800 bg-black/40 text-zinc-400 hover:border-zinc-700"
+                            }`}
+                          >
+                            {t.label}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+
+                    {/* Preview */}
+                    {(addressForm.flatBuilding || addressForm.city || addressForm.pincode) && (
+                      <div className="rounded-xl border border-zinc-800/80 bg-black/50 p-3 text-xs">
+                        <span className="text-[10px] font-bold uppercase tracking-wider text-zinc-500">
+                          Label Preview:
+                        </span>
+                        <p className="mt-0.5 font-mono text-[11px] text-zinc-300">
+                          {formatDeliveryAddress(addressForm)}
+                        </p>
+                      </div>
+                    )}
+
+                    {addressError && (
+                      <div className="flex items-center gap-2 rounded-xl border border-red-500/40 bg-red-950/40 p-3 text-xs text-red-300">
+                        <AlertCircle className="h-4 w-4 shrink-0 text-red-400" />
+                        <span>{addressError}</span>
+                      </div>
+                    )}
+
+                    <div className="flex items-center gap-3 pt-2">
+                      <button
+                        type="button"
+                        onClick={handleSaveAddress}
+                        className="inline-flex items-center gap-1.5 rounded-xl bg-red-600 px-5 py-2.5 text-xs font-bold text-white transition hover:bg-red-700 shadow-md shadow-red-950/40"
+                      >
+                        <Check className="h-4 w-4" />
+                        Save Address to Profile
+                      </button>
+
+                      {savedAddress && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setIsEditingAddress(false);
+                            setAddressError(null);
+                          }}
+                          className="rounded-xl border border-zinc-800 bg-zinc-900 px-4 py-2.5 text-xs font-semibold text-zinc-400 hover:text-white"
+                        >
+                          Cancel
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                )}
               </div>
             </div>
 
