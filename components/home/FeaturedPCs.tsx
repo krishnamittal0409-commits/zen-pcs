@@ -165,7 +165,7 @@ export default function FeaturedPCs() {
   return (
     <section className="relative overflow-hidden bg-gradient-to-b from-black via-zinc-950 to-black px-6 py-20 lg:px-8">
       {/* Background Ambient Glow */}
-      <div className="absolute top-1/2 left-1/4 h-96 w-96 -translate-y-1/2 rounded-full bg-red-600/5 blur-[160px] pointer-events-none" />
+      <div className="pointer-events-none absolute top-1/2 left-1/4 h-96 w-96 -translate-y-1/2 rounded-full bg-[radial-gradient(circle,rgba(220,38,38,0.08)_0%,transparent_70%)]" />
 
       <div className="mx-auto max-w-7xl">
         {/* Header with Title and Scroll Arrows */}

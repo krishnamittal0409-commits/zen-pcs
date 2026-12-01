@@ -137,7 +137,7 @@ export default function BringYourOwnPartsPage() {
 
       {/* Header Banner */}
       <section className="relative overflow-hidden border-b border-zinc-800/80 bg-gradient-to-b from-zinc-950 via-black to-black py-16">
-        <div className="absolute top-0 right-1/4 h-80 w-80 rounded-full bg-red-600/10 blur-[130px] pointer-events-none" />
+        <div className="pointer-events-none absolute top-0 right-1/4 h-80 w-80 rounded-full bg-[radial-gradient(circle,rgba(220,38,38,0.14)_0%,transparent_70%)]" />
 
         <div className="mx-auto max-w-5xl px-6 lg:px-8">
           <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-widest text-red-500">

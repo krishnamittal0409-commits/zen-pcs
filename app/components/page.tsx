@@ -145,6 +145,7 @@ export default function ComponentsStorePage() {
   const [searchQuery, setSearchQuery] = useState<string>("");
   const [selectedBrand, setSelectedBrand] = useState<string>("all");
   const [sortBy, setSortBy] = useState<"featured" | "price-asc" | "price-desc" | "name-asc">("featured");
+  const [visibleCount, setVisibleCount] = useState<number>(24);
 
   // Quantity selection per component
   const [quantities, setQuantities] = useState<Record<number, number>>({});
@@ -384,7 +385,7 @@ export default function ComponentsStorePage() {
 
       {/* Header & Hero */}
       <section className="relative overflow-hidden border-b border-zinc-900 bg-gradient-to-b from-zinc-950 via-black to-black px-6 py-12 lg:py-16 lg:px-8">
-        <div className="absolute top-1/4 left-1/2 -translate-x-1/2 -translate-y-1/2 h-80 w-96 rounded-full bg-red-600/10 blur-[130px] pointer-events-none" />
+        <div className="pointer-events-none absolute top-1/4 left-1/2 -translate-x-1/2 -translate-y-1/2 h-80 w-96 rounded-full bg-[radial-gradient(circle,rgba(220,38,38,0.14)_0%,transparent_70%)]" />
 
         <div className="relative mx-auto max-w-7xl">
           <div className="flex flex-col md:flex-row md:items-end md:justify-between gap-6">
@@ -593,7 +594,7 @@ export default function ComponentsStorePage() {
             </div>
 
             <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-3">
-              {filteredItems.map((item) => {
+              {filteredItems.slice(0, visibleCount).map((item) => {
                 const qty = quantities[item.id] || 1;
                 const warranty = getCategoryWarranty(item.category, item.brand, item.name);
                 const isAdding = addingId === item.id;
@@ -767,6 +768,25 @@ export default function ComponentsStorePage() {
                 );
               })}
             </div>
+
+            {visibleCount < filteredItems.length && (
+              <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
+                <button
+                  type="button"
+                  onClick={() => setVisibleCount((prev) => prev + 24)}
+                  className="rounded-xl border border-zinc-700 bg-zinc-900 px-6 py-2.5 text-xs font-bold text-white transition hover:border-red-500 hover:bg-zinc-800"
+                >
+                  Load 24 More ({filteredItems.length - visibleCount} remaining)
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setVisibleCount(filteredItems.length)}
+                  className="rounded-xl border border-zinc-800 bg-black px-5 py-2.5 text-xs font-semibold text-zinc-400 transition hover:text-white"
+                >
+                  Show All ({filteredItems.length})
+                </button>
+              </div>
+            )}
           </div>
         )}
       </div>

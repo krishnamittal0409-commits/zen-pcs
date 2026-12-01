@@ -25,7 +25,9 @@ import {
 } from "lucide-react";
 import { calculateWarrantyRecord, WarrantyRecord } from "@/lib/warranty";
 import { getOrderStageProgress } from "@/lib/order-pipeline";
-import InvoiceView from "@/components/invoice/InvoiceView";
+import dynamic from "next/dynamic";
+
+const InvoiceView = dynamic(() => import("@/components/invoice/InvoiceView"), { ssr: false });
 
 const supabase = createClient();
 
@@ -169,7 +171,7 @@ export default function OrdersPage() {
 
       {/* Cyber Header */}
       <section className="relative overflow-hidden border-b border-zinc-800/80 bg-gradient-to-b from-zinc-950 via-black to-black py-16">
-        <div className="absolute top-0 right-1/3 h-80 w-80 rounded-full bg-red-600/10 blur-[130px] pointer-events-none" />
+        <div className="pointer-events-none absolute top-0 right-1/3 h-80 w-80 rounded-full bg-[radial-gradient(circle,rgba(220,38,38,0.14)_0%,transparent_70%)]" />
 
         <div className="mx-auto max-w-6xl px-6 lg:px-8">
           <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-widest text-red-400">
@@ -365,7 +367,7 @@ export default function OrdersPage() {
                         <Wrench className="h-4 w-4 text-red-500" />
                       </div>
                       <div className="mt-2 text-2xl font-black text-white">
-                        {activeWarrantiesCount * 3}{" "}
+                        {warrantyRecords.reduce((acc, w) => acc + (w.isActive ? w.servicesTotal : 0), 0)}{" "}
                         <span className="text-xs font-normal text-zinc-400">Complimentary Sessions</span>
                       </div>
                       <p className="mt-1 text-[11px] text-zinc-400">
@@ -534,7 +536,38 @@ export default function OrdersPage() {
                     </div>
                   </div>
 
-                  {/* 3-Year Warranty & Protection Card */}
+                  {/* Warranty & Protection Card */}
+                  {warranty.isComponentOnly ? (
+                    <div className="mt-6 rounded-2xl border border-zinc-800 bg-zinc-950/80 p-5 sm:p-6">
+                      <div className="flex flex-wrap items-center justify-between gap-3">
+                        <div className="flex items-center gap-3">
+                          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-zinc-800 bg-zinc-900 text-zinc-300">
+                            <ShieldCheck className="h-5 w-5 text-sky-400" />
+                          </div>
+                          <div>
+                            <div className="flex flex-wrap items-center gap-2">
+                              <h4 className="text-sm font-bold text-white sm:text-base">
+                                Manufacturer / Brand Direct Warranty (OEM)
+                              </h4>
+                              <span className="inline-flex items-center gap-1 rounded-full border border-sky-500/30 bg-sky-500/10 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-sky-300">
+                                {warranty.statusLabel}
+                              </span>
+                            </div>
+                            <p className="mt-0.5 text-xs text-zinc-400">
+                              Standalone components carry official manufacturer warranty (handled directly by the brand). No Zen PCs assembly or annual PC maintenance applies.
+                            </p>
+                          </div>
+                        </div>
+                        <Link
+                          href="/warranty-rma"
+                          className="inline-flex items-center gap-1 text-xs font-semibold text-zinc-300 transition hover:text-white hover:underline"
+                        >
+                          <span>Warranty & RMA Policy</span>
+                          <ExternalLink className="h-3 w-3 text-red-400" />
+                        </Link>
+                      </div>
+                    </div>
+                  ) : (
                   <div
                     className={`mt-6 rounded-2xl border p-5 sm:p-6 transition ${
                       warranty.isActive
@@ -853,6 +886,7 @@ export default function OrdersPage() {
                       )}
                     </div>
                   </div>
+                  )}
 
                 {/* Items in this Order */}
                 <div className="pt-6">

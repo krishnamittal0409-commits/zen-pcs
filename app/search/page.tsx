@@ -22,7 +22,6 @@ import {
   ArrowRight,
   ShieldCheck,
 } from "lucide-react";
-import { motion, AnimatePresence } from "framer-motion";
 
 const supabase = createClient();
 
@@ -205,7 +204,7 @@ export default function SearchPage() {
 
       {/* Cyberpunk Header with Live Search Input */}
       <section className="relative overflow-hidden border-b border-zinc-800/80 bg-gradient-to-b from-zinc-950 via-black to-black py-16">
-        <div className="absolute top-0 left-1/2 -translate-x-1/2 h-80 w-80 rounded-full bg-red-600/10 blur-[120px] pointer-events-none" />
+        <div className="pointer-events-none absolute top-0 left-1/2 -translate-x-1/2 h-80 w-80 rounded-full bg-[radial-gradient(circle,rgba(220,38,38,0.14)_0%,transparent_70%)]" />
 
         <div className="mx-auto max-w-7xl px-6 lg:px-8">
           <div className="mx-auto max-w-3xl text-center">
@@ -404,28 +403,21 @@ export default function SearchPage() {
       </section>
 
       {/* Floating Toast Notification */}
-      <AnimatePresence>
-        {toastMessage && (
-          <motion.div
-            initial={{ opacity: 0, y: 30 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: 30 }}
-            className="fixed bottom-8 right-8 z-50 flex items-center gap-3 rounded-2xl border border-emerald-500/40 bg-zinc-950 p-4 shadow-2xl backdrop-blur-xl"
+      {toastMessage && (
+        <div className="fixed bottom-8 right-8 z-50 flex items-center gap-3 rounded-2xl border border-emerald-500/40 bg-zinc-950/95 p-4 shadow-2xl transition-all duration-300">
+          <CheckCircle2 className="h-5 w-5 text-emerald-400" />
+          <div>
+            <h4 className="text-xs font-bold text-white">{toastMessage}</h4>
+            <p className="text-[11px] text-zinc-400">Ready in cart for checkout.</p>
+          </div>
+          <Link
+            href="/cart"
+            className="ml-2 rounded-lg bg-red-600 px-3 py-1.5 text-xs font-bold text-white hover:bg-red-700"
           >
-            <CheckCircle2 className="h-5 w-5 text-emerald-400" />
-            <div>
-              <h4 className="text-xs font-bold text-white">{toastMessage}</h4>
-              <p className="text-[11px] text-zinc-400">Ready in cart for checkout.</p>
-            </div>
-            <Link
-              href="/cart"
-              className="ml-2 rounded-lg bg-red-600 px-3 py-1.5 text-xs font-bold text-white hover:bg-red-700"
-            >
-              View Cart
-            </Link>
-          </motion.div>
-        )}
-      </AnimatePresence>
+            View Cart
+          </Link>
+        </div>
+      )}
 
       <Footer />
     </main>

@@ -298,7 +298,7 @@ export default function AccountPage() {
 
       {/* Hero Ambient Header */}
       <section className="relative overflow-hidden border-b border-zinc-800/80 bg-gradient-to-b from-zinc-950 via-black to-black py-16">
-        <div className="absolute top-0 right-1/4 h-80 w-80 rounded-full bg-red-600/10 blur-[140px] pointer-events-none" />
+        <div className="pointer-events-none absolute top-0 right-1/4 h-80 w-80 rounded-full bg-[radial-gradient(circle,rgba(220,38,38,0.14)_0%,transparent_70%)]" />
 
         <div className="mx-auto max-w-6xl px-6 lg:px-8">
           <div className="flex flex-col gap-6 sm:flex-row sm:items-center sm:justify-between">

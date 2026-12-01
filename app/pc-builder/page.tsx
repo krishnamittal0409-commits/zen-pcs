@@ -7,7 +7,6 @@ import Navbar from "@/components/layout/Navbar";
 import Footer from "@/components/layout/Footer";
 import { useAuth } from "@/context/AuthContext";
 import { AUTHENTIC_COMPONENTS, resolveComponentWarranty } from "@/lib/components-data";
-import { motion, AnimatePresence } from "framer-motion";
 import {
   Cpu,
   Tv,
@@ -510,7 +509,7 @@ export default function PCBuilderPage() {
 
       {/* Cyberpunk Header */}
       <section className="relative overflow-hidden border-b border-zinc-800/80 bg-gradient-to-b from-zinc-950 via-black to-black py-16">
-        <div className="absolute top-0 right-1/3 h-96 w-96 rounded-full bg-red-600/10 blur-[130px] pointer-events-none" />
+        <div className="pointer-events-none absolute top-0 right-1/3 h-96 w-96 rounded-full bg-[radial-gradient(circle,rgba(220,38,38,0.14)_0%,transparent_70%)]" />
 
         <div className="mx-auto max-w-7xl px-6 lg:px-8">
           <div className="flex flex-col gap-6 md:flex-row md:items-end md:justify-between">
@@ -852,28 +851,21 @@ export default function PCBuilderPage() {
       </section>
 
       {/* Toast Alert */}
-      <AnimatePresence>
-        {toastMessage && (
-          <motion.div
-            initial={{ opacity: 0, y: 30 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: 30 }}
-            className="fixed bottom-8 right-8 z-50 flex items-center gap-3 rounded-2xl border border-emerald-500/40 bg-zinc-950 p-4 shadow-2xl backdrop-blur-xl"
+      {toastMessage && (
+        <div className="fixed bottom-8 right-8 z-50 flex items-center gap-3 rounded-2xl border border-emerald-500/40 bg-zinc-950/95 p-4 shadow-2xl transition-all duration-300">
+          <CheckCircle2 className="h-5 w-5 text-emerald-400" />
+          <div>
+            <h4 className="text-xs font-bold text-white">{toastMessage}</h4>
+            <p className="text-[11px] text-zinc-400">Ready in cart for card or bank transfer checkout.</p>
+          </div>
+          <a
+            href="/cart"
+            className="ml-2 rounded-lg bg-red-600 px-3 py-1.5 text-xs font-bold text-white hover:bg-red-700"
           >
-            <CheckCircle2 className="h-5 w-5 text-emerald-400" />
-            <div>
-              <h4 className="text-xs font-bold text-white">{toastMessage}</h4>
-              <p className="text-[11px] text-zinc-400">Ready in cart for card or bank transfer checkout.</p>
-            </div>
-            <a
-              href="/cart"
-              className="ml-2 rounded-lg bg-red-600 px-3 py-1.5 text-xs font-bold text-white hover:bg-red-700"
-            >
-              View Cart
-            </a>
-          </motion.div>
-        )}
-      </AnimatePresence>
+            View Cart
+          </a>
+        </div>
+      )}
 
       {/* Sign-In Prompt Modal */}
       {showSignInPrompt && (

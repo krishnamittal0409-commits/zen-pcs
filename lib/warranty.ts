@@ -1,6 +1,8 @@
 // lib/warranty.ts
 // Comprehensive Zen PCs Warranty & Service Lifecycle Management Engine
 
+import { detectOrderFulfillmentType } from "./order-pipeline";
+
 export interface WarrantyMetadata {
   servicesClaimed?: number;
   lastServiceDate?: string | null;
@@ -20,6 +22,7 @@ export interface WarrantyRecord {
 
   // Core status
   isBYOP: boolean;
+  isComponentOnly: boolean;
   warrantyYears: number;
   warrantyTypeLabel: string;
   serviceTermsSummary: string;
@@ -112,6 +115,7 @@ export function calculateWarrantyRecord(order: {
   const rawAddress = order.customer_address || "";
   const metadata = extractWarrantyMetadata(rawAddress);
 
+  const fulfillmentType = detectOrderFulfillmentType(order.items || [], rawAddress);
   const isBYOP =
     (order.items || []).some((item) => {
       const n = (item.name || "").toLowerCase();
@@ -126,14 +130,19 @@ export function calculateWarrantyRecord(order: {
     rawAddress.toLowerCase().includes("[byop]") ||
     rawAddress.toLowerCase().includes("byop");
 
-  const warrantyYears = isBYOP ? 1 : 3;
-  const servicesTotal = isBYOP ? 1 : 3;
+  const isComponentOnly = fulfillmentType === "component" && !isBYOP;
+  const warrantyYears = isComponentOnly ? 0 : isBYOP ? 1 : 3;
+  const servicesTotal = isComponentOnly ? 0 : isBYOP ? 1 : 3;
   const servicesClaimed = Math.min(servicesTotal, Math.max(0, metadata.servicesClaimed || 0));
 
-  const warrantyTypeLabel = isBYOP
+  const warrantyTypeLabel = isComponentOnly
+    ? "Manufacturer / Brand Direct Warranty"
+    : isBYOP
     ? "Includes 1-Year Comprehensive Assembly Warranty"
     : "Zen PCs 3-Year Hardware Warranty & Protection";
-  const serviceTermsSummary = isBYOP
+  const serviceTermsSummary = isComponentOnly
+    ? "Serviced directly by the component manufacturer / brand (not Zen PCs)"
+    : isBYOP
     ? "1 Free Service (Deep Clean & Thermal Tune-Up included within 1 year; shipping on customer)"
     : "3 Free Annual Services (Thermal Repaste & Cleanroom Service; shipping on customer)";
 
@@ -148,6 +157,7 @@ export function calculateWarrantyRecord(order: {
     createdAt: order.created_at,
     items: order.items || [],
     isBYOP,
+    isComponentOnly,
     warrantyYears,
     warrantyTypeLabel,
     serviceTermsSummary,
@@ -180,6 +190,14 @@ export function calculateWarrantyRecord(order: {
       ...baseRecord,
       statusLabel: "Warranty Void (Cancelled)",
       statusBadgeColor: "border-red-500/40 bg-red-950/40 text-red-400",
+    };
+  }
+
+  if (isComponentOnly) {
+    return {
+      ...baseRecord,
+      statusLabel: "Manufacturer Warranty (OEM)",
+      statusBadgeColor: "border-zinc-700 bg-zinc-900 text-zinc-300",
     };
   }
 
