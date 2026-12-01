@@ -139,6 +139,7 @@ export default function OrdersPage() {
       const { data: ordersData } = await supabase
         .from("orders")
         .select("id, total, status, customer_name, customer_phone, customer_address, created_at")
+        .eq("user_id", user!.id)
         .order("created_at", { ascending: false });
 
       if (!ordersData || ordersData.length === 0) {

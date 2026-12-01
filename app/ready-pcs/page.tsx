@@ -76,16 +76,34 @@ export default function ReadyPCsPage() {
     setAddingId(pc.id);
 
     try {
-      const { error: insertError } = await supabase.from("cart_items").insert({
-        user_id: user.id,
-        name: pc.name,
-        price: pc.price,
-        quantity: 1,
-      });
+      const { data: existing } = await supabase
+        .from("cart_items")
+        .select("id, quantity")
+        .eq("user_id", user.id)
+        .eq("name", pc.name)
+        .maybeSingle();
 
-      if (insertError) {
-        alert("Couldn't add to cart: " + insertError.message);
-        return;
+      if (existing) {
+        const { error: updateErr } = await supabase
+          .from("cart_items")
+          .update({ quantity: existing.quantity + 1 })
+          .eq("id", existing.id);
+        if (updateErr) {
+          alert("Couldn't update cart: " + updateErr.message);
+          return;
+        }
+      } else {
+        const { error: insertError } = await supabase.from("cart_items").insert({
+          user_id: user.id,
+          name: pc.name,
+          price: pc.price,
+          quantity: 1,
+        });
+
+        if (insertError) {
+          alert("Couldn't add to cart: " + insertError.message);
+          return;
+        }
       }
 
       if (typeof window !== "undefined") window.dispatchEvent(new Event("zen-cart-updated"));

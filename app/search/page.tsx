@@ -155,16 +155,46 @@ export default function SearchPage() {
       return;
     }
 
-    const { error: insertError } = await supabase.from("cart_items").insert({
-      user_id: user.id,
-      name: item.name,
-      price: item.price,
-      quantity: 1,
-    });
-
-    if (insertError) {
-      alert("Could not add to cart: " + insertError.message);
+    const availableStock = item.stock ?? 1;
+    if (availableStock <= 0) {
+      setToastMessage(`${item.name} is currently out of stock.`);
+      setTimeout(() => setToastMessage(null), 3500);
       return;
+    }
+
+    const { data: existing } = await supabase
+      .from("cart_items")
+      .select("id, quantity")
+      .eq("user_id", user.id)
+      .eq("name", item.name)
+      .maybeSingle();
+
+    if (existing) {
+      if (existing.quantity >= availableStock) {
+        setToastMessage(`Maximum available stock (${availableStock}) already in cart.`);
+        setTimeout(() => setToastMessage(null), 3500);
+        return;
+      }
+      const { error: updateErr } = await supabase
+        .from("cart_items")
+        .update({ quantity: existing.quantity + 1 })
+        .eq("id", existing.id);
+      if (updateErr) {
+        alert("Could not update cart: " + updateErr.message);
+        return;
+      }
+    } else {
+      const { error: insertError } = await supabase.from("cart_items").insert({
+        user_id: user.id,
+        name: item.name,
+        price: item.price,
+        quantity: 1,
+      });
+
+      if (insertError) {
+        alert("Could not add to cart: " + insertError.message);
+        return;
+      }
     }
 
     if (typeof window !== "undefined") window.dispatchEvent(new Event("zen-cart-updated"));
@@ -177,17 +207,17 @@ export default function SearchPage() {
       <Navbar />
 
       {/* Cyberpunk Header with Live Search Input */}
-      <section className="relative overflow-hidden border-b border-zinc-800/80 bg-gradient-to-b from-zinc-950 via-black to-black py-16">
+      <section className="relative overflow-hidden border-b border-zinc-800/80 bg-gradient-to-b from-zinc-950 via-black to-black py-7">
         <div className="pointer-events-none absolute top-0 left-1/2 -translate-x-1/2 h-80 w-80 rounded-full bg-[radial-gradient(circle,rgba(220,38,38,0.14)_0%,transparent_70%)]" />
 
         <div className="mx-auto max-w-7xl px-6 lg:px-8">
           <div className="mx-auto max-w-3xl text-center">
-            <div className="inline-flex items-center gap-2 rounded-full border border-red-500/30 bg-red-500/10 px-4 py-1.5 text-xs font-bold uppercase tracking-widest text-red-400">
+            <div className="inline-flex items-center gap-2 rounded-full border border-red-500/30 bg-red-500/10 px-3 py-1 text-[11px] font-bold uppercase tracking-widest text-red-400">
               <Sparkles className="h-3.5 w-3.5 text-red-500" />
               Live Hardware Inventory Catalog
             </div>
 
-            <h1 className="mt-4 text-4xl font-black text-white sm:text-6xl">
+            <h1 className="mt-2.5 text-3xl font-black text-white sm:text-4xl">
               Search <span className="text-red-500">Components & Systems</span>
             </h1>
 
