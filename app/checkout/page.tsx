@@ -195,7 +195,8 @@ export default function CheckoutPage() {
   }, [user, authLoading]);
 
   const subtotal = items.reduce((sum, item) => sum + item.price * item.quantity, 0);
-  const total = Math.max(0, subtotal - promoDiscount);
+  const effectivePromoDiscount = subtotal >= 10000 ? promoDiscount : 0;
+  const total = Math.max(0, subtotal - effectivePromoDiscount);
 
   async function finalizeByopSubmissions(paymentMode: "online" | "cod") {
     const byopIds = items
@@ -216,6 +217,7 @@ export default function CheckoutPage() {
 
     if (typeof window !== "undefined") {
       sessionStorage.removeItem("zen_promo_code");
+      window.dispatchEvent(new Event("zen-cart-updated"));
     }
   }
 
@@ -551,10 +553,10 @@ export default function CheckoutPage() {
 
               <div className="my-5 border-t border-zinc-800/80" />
 
-              {promoDiscount > 0 && (
+              {effectivePromoDiscount > 0 && (
                 <div className="mb-3 flex items-center justify-between text-xs font-semibold text-emerald-400">
                   <span>Promo Discount Applied</span>
-                  <span>-{formatPrice(promoDiscount)}</span>
+                  <span>-{formatPrice(effectivePromoDiscount)}</span>
                 </div>
               )}
 

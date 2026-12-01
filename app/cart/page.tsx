@@ -86,12 +86,28 @@ export default function CartPage() {
 
   async function removeItem(id: number) {
     await supabase.from("cart_items").delete().eq("id", id);
-    setItems((prev) => prev.filter((item) => item.id !== id));
+    setItems((prev) => {
+      const next = prev.filter((item) => item.id !== id);
+      const nextSub = next.reduce((s, i) => s + i.price * i.quantity, 0);
+      if (nextSub < 10000 && promoDiscount > 0) {
+        setPromoDiscount(0);
+        setPromoMessage("Promo removed (requires ₹10,000+ subtotal).");
+        if (typeof window !== "undefined") sessionStorage.removeItem("zen_promo_code");
+      }
+      return next;
+    });
+    if (typeof window !== "undefined") window.dispatchEvent(new Event("zen-cart-updated"));
   }
 
   function handleApplyPromo() {
     const code = promoCode.trim().toUpperCase();
     if (code === "ZEN5000" || code === "ZENPRO") {
+      if (subtotal < 10000) {
+        setPromoDiscount(0);
+        setPromoMessage("Minimum subtotal of ₹10,000 required for promo code.");
+        if (typeof window !== "undefined") sessionStorage.removeItem("zen_promo_code");
+        return;
+      }
       setPromoDiscount(2500);
       setPromoMessage("✓ Promo code applied! ₹2,500 off your assembly.");
       if (typeof window !== "undefined") sessionStorage.setItem("zen_promo_code", code);
@@ -103,7 +119,8 @@ export default function CartPage() {
   }
 
   const subtotal = items.reduce((sum, item) => sum + item.price * item.quantity, 0);
-  const finalTotal = Math.max(0, subtotal - promoDiscount);
+  const activePromoDiscount = subtotal >= 10000 ? promoDiscount : 0;
+  const finalTotal = Math.max(0, subtotal - activePromoDiscount);
 
   return (
     <main className="min-h-screen bg-black text-white selection:bg-red-600 selection:text-white">

@@ -199,15 +199,15 @@ export default function FpsCalculatorPage() {
       <Navbar />
 
       {/* Header */}
-      <section className="border-b border-zinc-900 bg-black px-6 py-16 lg:px-8">
+      <section className="border-b border-zinc-900 bg-black px-6 py-7 lg:px-8">
         <div className="mx-auto max-w-7xl">
-          <p className="mb-2 text-xs font-bold uppercase tracking-[4px] text-red-500">
+          <p className="mb-1 text-xs font-bold uppercase tracking-[4px] text-red-500">
             Performance Engine
           </p>
-          <h1 className="text-4xl font-black text-white sm:text-5xl">
+          <h1 className="text-3xl font-black text-white sm:text-4xl">
             FPS <span className="text-red-500">Calculator</span>
           </h1>
-          <p className="mt-3 max-w-2xl text-sm text-zinc-400">
+          <p className="mt-1.5 max-w-2xl text-xs sm:text-sm text-zinc-400">
             Select your hardware configuration from our live catalog to calculate realistic
             frame rates and frame time latency across popular titles.
           </p>
@@ -215,7 +215,7 @@ export default function FpsCalculatorPage() {
       </section>
 
       {/* Main 2-Column Section */}
-      <section className="mx-auto max-w-7xl px-6 py-14 lg:px-8">
+      <section className="mx-auto max-w-7xl px-6 py-7 lg:px-8">
         <div className="grid grid-cols-1 gap-8 lg:grid-cols-12">
           {/* Controls Column (5 Cols) */}
           <div className="space-y-6 lg:col-span-5">

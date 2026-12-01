@@ -596,6 +596,30 @@ export default function AdminPage() {
     setSubmissions((prev) =>
       prev.map((s) => (s.id === submissionId ? { ...s, status: newStatus } : s))
     );
+
+    // Keep linked Order status in sync if the customer already checked out this BYOP submission
+    const statusMap: Record<string, string> = {
+      assembling: "Assembly (Cleanroom Wiring)",
+      "stress testing": "Stress Test (48h Thermal Run)",
+      shipped: "Shipped",
+      completed: "Completed",
+      rejected: "Cancelled",
+    };
+    const mappedOrderStatus = statusMap[newStatus];
+    if (mappedOrderStatus) {
+      const { data: matchedItems } = await supabase
+        .from("order_items")
+        .select("order_id")
+        .ilike("name", `BYOP Assembly Service (#${submissionId}%`);
+
+      const orderIds = (matchedItems ?? []).map((i) => i.order_id);
+      if (orderIds.length > 0) {
+        await supabase.from("orders").update({ status: mappedOrderStatus }).in("id", orderIds);
+        setOrders((prev) =>
+          prev.map((o) => (orderIds.includes(o.id) ? { ...o, status: mappedOrderStatus } : o))
+        );
+      }
+    }
   }
 
   async function saveByopMessage(submissionId: number, messageText: string) {

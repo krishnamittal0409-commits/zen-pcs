@@ -167,6 +167,7 @@ export default function SearchPage() {
       return;
     }
 
+    if (typeof window !== "undefined") window.dispatchEvent(new Event("zen-cart-updated"));
     setToastMessage(`${item.name} added to cart!`);
     setTimeout(() => setToastMessage(null), 3500);
   }

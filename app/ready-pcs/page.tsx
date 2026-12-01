@@ -88,6 +88,7 @@ export default function ReadyPCsPage() {
         return;
       }
 
+      if (typeof window !== "undefined") window.dispatchEvent(new Event("zen-cart-updated"));
       setToastMessage(`${pc.name} added to cart!`);
       setTimeout(() => setToastMessage(null), 3000);
     } catch (err) {

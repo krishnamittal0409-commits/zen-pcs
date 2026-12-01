@@ -473,6 +473,7 @@ export default function PCBuilderPage() {
       return;
     }
 
+    if (typeof window !== "undefined") window.dispatchEvent(new Event("zen-cart-updated"));
     setToastMessage("Custom PC build successfully added to cart!");
     setTimeout(() => setToastMessage(null), 4000);
   }

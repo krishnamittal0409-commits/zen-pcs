@@ -194,6 +194,7 @@ export default function RecommendedPCs() {
       return;
     }
 
+    if (typeof window !== "undefined") window.dispatchEvent(new Event("zen-cart-updated"));
     setAddedMsg(`${activePc.name} added to your cart!`);
     setTimeout(() => setAddedMsg(null), 3500);
   }

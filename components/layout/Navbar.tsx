@@ -76,10 +76,17 @@ export default function Navbar() {
     }
 
     fetchProfileAndCart();
+
+    const handleCartUpdated = () => {
+      fetchProfileAndCart();
+    };
+    window.addEventListener("zen-cart-updated", handleCartUpdated);
+
     return () => {
       cancelled = true;
+      window.removeEventListener("zen-cart-updated", handleCartUpdated);
     };
-  }, [user]);
+  }, [user, pathname]);
 
   return (
     <header className="sticky top-0 z-50 w-full border-b border-zinc-800 bg-black/90 backdrop-blur-md">
