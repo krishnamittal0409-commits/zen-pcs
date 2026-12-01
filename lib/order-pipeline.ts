@@ -41,7 +41,7 @@ const COMPONENT_STAGES: PipelineStage[] = [
   { key: "completed", label: "Delivered", desc: "Delivered & Verified" },
 ];
 
-const READY_PC_NAMES = ["zen starter", "zen pro", "zen ultra", "zen apex"];
+const READY_PC_NAMES = ["zen starter", "zen pro", "zen horizon", "zen ultra", "zen apex"];
 
 export function detectOrderFulfillmentType(
   items: Array<{ name: string }> = [],

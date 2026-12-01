@@ -3,6 +3,7 @@ import Navbar from "@/components/layout/Navbar";
 import Hero from "@/components/home/Hero";
 import Features from "@/components/home/Features";
 import FeaturedPCs from "@/components/home/FeaturedPCs";
+import RecommendedPCs from "@/components/home/RecommendedPCs";
 import Footer from "@/components/layout/Footer";
 import Link from "next/link";
 import { Wrench, Gauge, ArrowRight, Zap } from "lucide-react";
@@ -120,6 +121,9 @@ export default function Home() {
 
       {/* Featured Ready PCs from Database */}
       <FeaturedPCs />
+
+      {/* Beginner-Friendly Recommended PCs by Use Case */}
+      <RecommendedPCs />
 
       {/* Engineering Values & Features */}
       <Features />
