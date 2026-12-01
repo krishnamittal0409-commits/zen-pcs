@@ -69,6 +69,13 @@ interface AccountTicket {
   created_at: string;
 }
 
+interface AccountByopSubmission {
+  id: number;
+  status: string;
+  total_fee: number | null;
+  created_at: string;
+}
+
 function formatPrice(value: number): string {
   return new Intl.NumberFormat("en-IN", {
     style: "currency",
@@ -96,6 +103,7 @@ export default function AccountPage() {
 
   const [cartItems, setCartItems] = useState<CartItem[]>([]);
   const [myTickets, setMyTickets] = useState<AccountTicket[]>([]);
+  const [myByopRequests, setMyByopRequests] = useState<AccountByopSubmission[]>([]);
   const [loading, setLoading] = useState(true);
 
   // ----- Email/password sign-in state -----
@@ -147,6 +155,16 @@ export default function AccountPage() {
 
         setMyTickets((ticketData ?? []) as AccountTicket[]);
       }
+
+      // 2c. Fetch BYOP Requests for this user
+      const { data: byopData } = await supabase
+        .from("custom_build_submissions")
+        .select("id, status, total_fee, created_at")
+        .eq("user_id", user!.id)
+        .order("created_at", { ascending: false })
+        .limit(4);
+
+      setMyByopRequests((byopData ?? []) as AccountByopSubmission[]);
 
       // 3. Load Saved Address (LocalStorage priority + fallback to most recent order)
       const cached = getSavedAddress(user!.id);
@@ -1134,6 +1152,66 @@ export default function AccountPage() {
                   </Link>
                   <Link
                     href="/support"
+                    className="rounded-xl bg-red-600 px-4 py-2.5 text-center text-xs font-bold text-white transition hover:bg-red-700"
+                  >
+                    + New
+                  </Link>
+                </div>
+              </div>
+
+              {/* My BYOP Build Requests Card */}
+              <div className="rounded-3xl border border-zinc-800/90 bg-zinc-950 p-6 shadow-xl">
+                <div className="flex items-center justify-between border-b border-zinc-800/80 pb-4 mb-4">
+                  <h3 className="flex items-center gap-2 text-sm font-bold text-white">
+                    <Sliders className="h-4 w-4 text-red-500" />
+                    My BYOP Build Requests
+                  </h3>
+                  <Link
+                    href="/bring-your-parts/requests"
+                    className="text-xs font-bold text-red-400 hover:text-red-300 flex items-center gap-1"
+                  >
+                    Track All <ArrowRight className="h-3 w-3" />
+                  </Link>
+                </div>
+
+                {myByopRequests.length === 0 ? (
+                  <p className="text-xs text-zinc-500 py-2">
+                    No Bring Your Own Parts requests yet. Submit your parts list for eligibility review.
+                  </p>
+                ) : (
+                  <div className="space-y-3">
+                    {myByopRequests.slice(0, 3).map((sub) => (
+                      <Link
+                        key={sub.id}
+                        href="/bring-your-parts/requests"
+                        className="block rounded-xl border border-zinc-800/80 bg-black/50 p-3 transition hover:border-red-500/40"
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-xs font-bold text-white">
+                            BYOP Request #{sub.id}
+                          </span>
+                          <span className="rounded-full border border-zinc-700 bg-zinc-900 px-2 py-0.5 text-[10px] font-bold uppercase text-zinc-300">
+                            {sub.status}
+                          </span>
+                        </div>
+                        <p className="mt-1.5 text-[11px] text-zinc-400">
+                          Fee: ₹{(sub.total_fee ?? 5000).toLocaleString("en-IN")} •{" "}
+                          {new Date(sub.created_at).toLocaleDateString("en-IN")}
+                        </p>
+                      </Link>
+                    ))}
+                  </div>
+                )}
+
+                <div className="mt-4 flex gap-2">
+                  <Link
+                    href="/bring-your-parts/requests"
+                    className="flex-1 rounded-xl border border-zinc-800 bg-zinc-900/80 py-2.5 text-center text-xs font-bold text-white transition hover:border-red-500"
+                  >
+                    Open BYOP Tracker
+                  </Link>
+                  <Link
+                    href="/bring-your-parts"
                     className="rounded-xl bg-red-600 px-4 py-2.5 text-center text-xs font-bold text-white transition hover:bg-red-700"
                   >
                     + New

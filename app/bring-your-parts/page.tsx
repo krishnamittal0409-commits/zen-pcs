@@ -254,9 +254,18 @@ export default function BringYourOwnPartsPage() {
         <div className="pointer-events-none absolute top-0 right-1/4 h-80 w-80 rounded-full bg-[radial-gradient(circle,rgba(220,38,38,0.14)_0%,transparent_70%)]" />
 
         <div className="mx-auto max-w-5xl px-6 lg:px-8">
-          <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-widest text-red-500">
-            <Wrench className="h-4 w-4" />
-            <span>BYOP White-Glove Atelier Service</span>
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-widest text-red-500">
+              <Wrench className="h-4 w-4" />
+              <span>BYOP White-Glove Atelier Service</span>
+            </div>
+            <Link
+              href="/bring-your-parts/requests"
+              className="inline-flex items-center gap-1.5 rounded-xl border border-zinc-700 bg-zinc-900 px-3.5 py-1.5 text-xs font-bold text-white transition hover:border-red-500"
+            >
+              <span>My BYOP Requests{mySubmissions.length > 0 ? ` (${mySubmissions.length})` : ""}</span>
+              <ArrowRight className="h-3.5 w-3.5 text-red-400" />
+            </Link>
           </div>
 
           <h1 className="mt-1.5 text-3xl font-black text-white sm:text-4xl">
@@ -304,13 +313,21 @@ export default function BringYourOwnPartsPage() {
             <p className="mt-2 text-xs text-zinc-300 max-w-md mx-auto leading-relaxed">
               <strong className="text-amber-300">Do not ship or drop off your parts yet.</strong> Our engineering team will verify compatibility and confirm eligibility first — or notify you if the build is not possible.
             </p>
-            <button
-              type="button"
-              onClick={() => setSubmittedSuccess(false)}
-              className="mt-6 rounded-xl bg-red-600 px-6 py-2.5 text-xs font-bold text-white transition hover:bg-red-700"
-            >
-              View Status &amp; Requests
-            </button>
+            <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
+              <Link
+                href="/bring-your-parts/requests"
+                className="rounded-xl bg-red-600 px-6 py-2.5 text-xs font-bold text-white transition hover:bg-red-700"
+              >
+                Open Dedicated BYOP Tracker
+              </Link>
+              <button
+                type="button"
+                onClick={() => setSubmittedSuccess(false)}
+                className="rounded-xl border border-zinc-700 bg-zinc-900 px-5 py-2.5 text-xs font-bold text-zinc-200 transition hover:bg-zinc-800"
+              >
+                Submit Another Build
+              </button>
+            </div>
           </div>
         ) : (
           <div className="grid grid-cols-1 gap-8 lg:grid-cols-[1fr_360px]">
@@ -565,9 +582,17 @@ export default function BringYourOwnPartsPage() {
                   My BYOP Build Requests
                 </h2>
               </div>
-              <span className="rounded-full border border-zinc-800 bg-zinc-900 px-3 py-1 text-xs font-bold text-zinc-300">
-                {mySubmissions.length} Request{mySubmissions.length === 1 ? "" : "s"}
-              </span>
+              <div className="flex items-center gap-2.5">
+                <span className="rounded-full border border-zinc-800 bg-zinc-900 px-3 py-1 text-xs font-bold text-zinc-300">
+                  {mySubmissions.length} Request{mySubmissions.length === 1 ? "" : "s"}
+                </span>
+                <Link
+                  href="/bring-your-parts/requests"
+                  className="inline-flex items-center gap-1 rounded-full border border-red-500/40 bg-red-950/30 px-3 py-1 text-xs font-bold text-red-300 hover:bg-red-950/50"
+                >
+                  Full Tracker <ArrowRight className="h-3 w-3" />
+                </Link>
+              </div>
             </div>
 
             {loadingSubmissions ? (

@@ -1191,6 +1191,13 @@ export default function AdminPage() {
                 Storefront Home
               </Link>
               <Link
+                href="/admin/byop"
+                className="flex items-center gap-2 rounded-lg px-2.5 py-1.5 text-xs font-medium text-zinc-400 transition hover:bg-zinc-900 hover:text-white"
+              >
+                <Wrench className="h-3 w-3 text-red-500" />
+                Dedicated BYOP Console
+              </Link>
+              <Link
                 href="/orders"
                 className="flex items-center gap-2 rounded-lg px-2.5 py-1.5 text-xs font-medium text-zinc-400 transition hover:bg-zinc-900 hover:text-white"
               >
@@ -1936,6 +1943,17 @@ export default function AdminPage() {
             {/* BYOP Submissions tab */}
             {activeTab === "byop" && (
               <div className="space-y-5">
+                <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-zinc-800 bg-zinc-900/70 px-5 py-3.5">
+                  <p className="text-xs text-zinc-300">
+                    Prefer a full-screen workspace with status filters &amp; search?
+                  </p>
+                  <Link
+                    href="/admin/byop"
+                    className="inline-flex items-center gap-1.5 rounded-xl bg-red-600 px-4 py-2 text-xs font-bold text-white transition hover:bg-red-500"
+                  >
+                    Open Dedicated BYOP Console <ArrowRight className="h-3.5 w-3.5" />
+                  </Link>
+                </div>
                 {submissionsLoading ? (
                   <p className="text-gray-400">Loading submissions…</p>
                 ) : submissions.length === 0 ? (
