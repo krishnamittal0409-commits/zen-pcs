@@ -232,7 +232,7 @@ export default function RecommendedPCs() {
         </div>
 
         {/* Use-Case Selector Tabs */}
-        <div className="mb-4 grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="mb-3 sm:mb-4 grid grid-cols-2 gap-2 lg:grid-cols-4">
           {USE_CASE_GUIDES.map((guide) => {
             const Icon = getTabIcon(guide.id);
             const matchedPc = resolvePcForGuide(guide);
@@ -243,26 +243,26 @@ export default function RecommendedPCs() {
                 key={guide.id}
                 type="button"
                 onClick={() => setSelectedId(guide.id)}
-                className={`flex items-center gap-2.5 rounded-xl border p-3 text-left transition ${
+                className={`flex items-center gap-2 rounded-xl border p-2 sm:p-3 text-left transition ${
                   isSelected
                     ? "border-red-600 bg-red-600/10 shadow-lg shadow-red-950/20"
                     : "border-zinc-800 bg-zinc-900/40 hover:border-zinc-700 hover:bg-zinc-900/80"
                 }`}
               >
                 <div
-                  className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border ${
+                  className={`flex h-7 w-7 sm:h-8 sm:w-8 shrink-0 items-center justify-center rounded-lg border ${
                     isSelected
                       ? "border-red-500/40 bg-red-600 text-white"
                       : "border-zinc-800 bg-zinc-950 text-zinc-400"
                   }`}
                 >
-                  <Icon className="h-4 w-4" />
+                  <Icon className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
                 </div>
                 <div className="min-w-0">
-                  <span className="block truncate text-xs font-bold text-white">
+                  <span className="block truncate text-[11px] sm:text-xs font-bold text-white">
                     {guide.tabLabel}
                   </span>
-                  <span className="block truncate text-[11px] text-zinc-400">
+                  <span className="block truncate text-[10px] sm:text-[11px] text-zinc-400">
                     {loading
                       ? "Loading..."
                       : matchedPc
@@ -330,27 +330,27 @@ export default function RecommendedPCs() {
                 </div>
 
                 {/* Actions & Good For Pills */}
-                <div className="flex flex-wrap items-center justify-between gap-3">
-                  <div className="flex w-full sm:w-auto flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center gap-2">
+                <div className="flex flex-wrap items-center justify-between gap-2.5">
+                  <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto sm:flex-wrap sm:items-center">
                     <button
                       type="button"
                       onClick={handleQuickAdd}
                       disabled={adding}
-                      className="inline-flex w-full sm:w-auto items-center justify-center gap-2 rounded-xl bg-red-600 px-4 py-2 sm:px-5 sm:py-2.5 text-xs font-bold text-white shadow-lg shadow-red-950/40 transition hover:bg-red-700 disabled:opacity-60"
+                      className="inline-flex w-full sm:w-auto items-center justify-center gap-1.5 rounded-xl bg-red-600 px-3 py-2 sm:px-4 sm:py-2 text-[11px] sm:text-xs font-bold text-white shadow-lg shadow-red-950/40 transition hover:bg-red-700 disabled:opacity-60"
                     >
                       <ShoppingCart className="h-3.5 w-3.5 shrink-0" />
                       <span className="truncate">
                         {adding
-                          ? "Adding to Cart..."
+                          ? "Adding..."
                           : user
-                          ? `Buy ${activePc.name} (${formatPrice(activePc.price)})`
-                          : `Sign In & Buy ${activePc.name}`}
+                          ? `Buy ${activePc.name}`
+                          : `Sign In & Buy`}
                       </span>
                     </button>
 
                     <Link
                       href="/ready-pcs"
-                      className="inline-flex w-full sm:w-auto items-center justify-center gap-1.5 rounded-xl border border-zinc-800 bg-zinc-900 px-4 py-2 sm:py-2.5 text-xs font-bold text-zinc-300 transition hover:border-zinc-700 hover:text-white"
+                      className="inline-flex w-full sm:w-auto items-center justify-center gap-1.5 rounded-xl border border-zinc-800 bg-zinc-900 px-3 py-2 sm:px-4 sm:py-2 text-[11px] sm:text-xs font-bold text-zinc-300 transition hover:border-zinc-700 hover:text-white"
                     >
                       <span>View Specs</span>
                       <ArrowRight className="h-3.5 w-3.5" />

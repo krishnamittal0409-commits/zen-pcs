@@ -7,9 +7,9 @@ export default function Footer() {
   return (
     <footer className="border-t border-zinc-900 bg-black text-zinc-400">
       {/* Top Value Strip */}
-      <div className="border-b border-zinc-900 py-6">
-        <div className="mx-auto max-w-7xl px-6 lg:px-8">
-          <div className="grid grid-cols-2 gap-4 sm:grid-cols-4 text-xs">
+      <div className="border-b border-zinc-900 py-4 sm:py-6">
+        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+          <div className="grid grid-cols-2 gap-3 sm:gap-4 sm:grid-cols-4 text-[11px] sm:text-xs">
             <Link href="/warranty-rma" className="flex items-center gap-2.5 transition hover:opacity-80">
               <ShieldCheck className="h-4 w-4 text-red-500 shrink-0" />
               <span className="font-medium text-zinc-300">3-Yr Warranty (3 Free Services)</span>
@@ -31,10 +31,10 @@ export default function Footer() {
       </div>
 
       {/* Main Footer Links */}
-      <div className="mx-auto max-w-7xl px-6 py-12 lg:px-8">
-        <div className="grid grid-cols-1 gap-8 md:grid-cols-4">
+      <div className="mx-auto max-w-7xl px-4 py-6 sm:px-6 sm:py-12 lg:px-8">
+        <div className="grid grid-cols-2 gap-5 sm:gap-8 md:grid-cols-4">
           {/* Brand Info */}
-          <div className="space-y-4">
+          <div className="col-span-2 space-y-2.5 sm:space-y-4 md:col-span-1">
             <Link href="/" className="inline-block">
               <div className="relative h-12 w-48 transition-transform duration-300 hover:scale-105">
                 <Image

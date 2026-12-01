@@ -307,34 +307,34 @@ export default function ComponentsStorePage() {
                   Genuine Hardware & Upgrades Store
                 </span>
               </div>
-              <h1 className="text-3xl font-black tracking-tight text-white sm:text-4xl">
+              <h1 className="text-2xl font-black tracking-tight text-white sm:text-4xl">
                 PC Components <span className="text-red-500">& Upgrades</span>
               </h1>
-              <p className="mt-1.5 max-w-2xl text-xs sm:text-sm text-zinc-400 leading-relaxed">
+              <p className="mt-1 max-w-2xl text-[11px] sm:text-sm text-zinc-400 leading-relaxed">
                 Need just a graphics card, a higher-wattage power supply, or enthusiast-grade thermal paste? 
                 Purchase authentic, individual components at real Indian retail market pricing.
               </p>
             </div>
 
             {/* Quick Stats / Highlights */}
-            <div className="flex flex-wrap items-center gap-3">
-              <div className="rounded-xl border border-zinc-800 bg-zinc-900/60 px-4 py-2.5 text-left">
-                <span className="block text-[10px] font-bold uppercase tracking-wider text-zinc-500">Live Inventory</span>
-                <span className="text-sm font-extrabold text-white">{items.length} Products</span>
+            <div className="grid grid-cols-3 gap-2 sm:flex sm:flex-wrap sm:items-center sm:gap-3">
+              <div className="rounded-xl border border-zinc-800 bg-zinc-900/60 px-2.5 py-1.5 sm:px-4 sm:py-2.5 text-left">
+                <span className="block text-[9px] sm:text-[10px] font-bold uppercase tracking-wider text-zinc-500">Inventory</span>
+                <span className="text-xs sm:text-sm font-extrabold text-white">{items.length} Parts</span>
               </div>
-              <div className="rounded-xl border border-zinc-800 bg-zinc-900/60 px-4 py-2.5 text-left">
-                <span className="block text-[10px] font-bold uppercase tracking-wider text-zinc-500">Warranty Provider</span>
-                <span className="text-sm font-extrabold text-amber-400">Official Brand Direct</span>
+              <div className="rounded-xl border border-zinc-800 bg-zinc-900/60 px-2.5 py-1.5 sm:px-4 sm:py-2.5 text-left">
+                <span className="block text-[9px] sm:text-[10px] font-bold uppercase tracking-wider text-zinc-500">Warranty</span>
+                <span className="text-xs sm:text-sm font-extrabold text-amber-400">Brand Direct</span>
               </div>
-              <div className="rounded-xl border border-zinc-800 bg-zinc-900/60 px-4 py-2.5 text-left">
-                <span className="block text-[10px] font-bold uppercase tracking-wider text-zinc-500">Return Policy</span>
-                <span className="text-sm font-extrabold text-zinc-200">Final Sale (No Returns)</span>
+              <div className="rounded-xl border border-zinc-800 bg-zinc-900/60 px-2.5 py-1.5 sm:px-4 sm:py-2.5 text-left">
+                <span className="block text-[9px] sm:text-[10px] font-bold uppercase tracking-wider text-zinc-500">Returns</span>
+                <span className="text-xs sm:text-sm font-extrabold text-zinc-200">Final Sale</span>
               </div>
             </div>
           </div>
 
           {/* Trust Value Badges Strip */}
-          <div className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-4 pt-4 border-t border-zinc-900 text-xs">
+          <div className="mt-3 sm:mt-5 grid grid-cols-2 gap-2 sm:gap-3 sm:grid-cols-4 pt-3 sm:pt-4 border-t border-zinc-900 text-[11px] sm:text-xs">
             <div className="flex items-center gap-2 text-zinc-400">
               <ShieldCheck className="h-4 w-4 text-red-500 shrink-0" />
               <span>100% Brand-New Sealed Units</span>
@@ -602,8 +602,8 @@ export default function ComponentsStorePage() {
                     </div>
 
                     {/* Price & Purchase Actions */}
-                    <div className="mt-5 border-t border-zinc-800/80 pt-4">
-                      <div className="flex items-baseline justify-between mb-3">
+                    <div className="mt-3.5 sm:mt-5 border-t border-zinc-800/80 pt-3 sm:pt-4">
+                      <div className="flex items-baseline justify-between mb-2.5 sm:mb-3">
                         <div>
                           <div className="text-lg font-black text-white">
                             {formatPrice(item.price)}
@@ -655,7 +655,7 @@ export default function ComponentsStorePage() {
                               type="button"
                               disabled={isAdding}
                               onClick={() => handleAddToCart(item, false)}
-                              className="flex items-center justify-center gap-1.5 rounded-xl border border-zinc-700 bg-zinc-800/80 py-2.5 text-xs font-bold text-zinc-200 transition hover:border-zinc-500 hover:bg-zinc-700 hover:text-white disabled:opacity-50"
+                              className="flex items-center justify-center gap-1 rounded-xl border border-zinc-700 bg-zinc-800/80 py-2 sm:py-2.5 text-[11px] sm:text-xs font-bold text-zinc-200 transition hover:border-zinc-500 hover:bg-zinc-700 hover:text-white disabled:opacity-50"
                             >
                               <ShoppingCart className="h-3.5 w-3.5" />
                               <span>{isAdding ? "Adding..." : "Add to Cart"}</span>
@@ -665,7 +665,7 @@ export default function ComponentsStorePage() {
                               type="button"
                               disabled={isAdding}
                               onClick={() => handleAddToCart(item, true)}
-                              className="flex items-center justify-center gap-1.5 rounded-xl bg-red-600 py-2.5 text-xs font-bold text-white transition hover:bg-red-700 shadow-sm shadow-red-950/40 disabled:opacity-50"
+                              className="flex items-center justify-center gap-1 rounded-xl bg-red-600 py-2 sm:py-2.5 text-[11px] sm:text-xs font-bold text-white transition hover:bg-red-700 shadow-sm shadow-red-950/40 disabled:opacity-50"
                             >
                               <span>Buy Now</span>
                               <ArrowRight className="h-3.5 w-3.5" />

@@ -110,7 +110,7 @@ export default function FeaturedPCs() {
   };
 
   return (
-    <section className="relative overflow-hidden bg-gradient-to-b from-black via-zinc-950 to-black px-6 py-8 lg:px-8">
+    <section className="relative overflow-hidden bg-gradient-to-b from-black via-zinc-950 to-black px-4 py-5 sm:px-6 sm:py-8 lg:px-8">
       {/* Background Ambient Glow */}
       <div className="pointer-events-none absolute top-1/2 left-1/4 h-96 w-96 -translate-y-1/2 rounded-full bg-[radial-gradient(circle,rgba(220,38,38,0.08)_0%,transparent_70%)]" />
 
@@ -124,7 +124,7 @@ export default function FeaturedPCs() {
                 Featured Systems
               </p>
             </div>
-            <h2 className="text-3xl font-black text-white sm:text-4xl tracking-tight">
+            <h2 className="text-2xl font-black text-white sm:text-4xl tracking-tight">
               Ready-To-Ship <span className="text-red-500">Rigs</span>
             </h2>
             <p className="mt-1 text-xs text-zinc-400">
@@ -140,13 +140,13 @@ export default function FeaturedPCs() {
                 onClick={() => scroll("left")}
                 disabled={!canScrollLeft}
                 aria-label="Scroll left"
-                className={`flex h-10 w-10 items-center justify-center rounded-xl border transition ${
+                className={`flex h-8 w-8 sm:h-10 sm:w-10 items-center justify-center rounded-xl border transition ${
                   canScrollLeft
                     ? "border-zinc-700 bg-zinc-900 text-white hover:border-red-500 hover:bg-zinc-800"
                     : "border-zinc-800/60 bg-zinc-900/30 text-zinc-600 cursor-not-allowed"
                 }`}
               >
-                <ChevronLeft className="h-5 w-5" />
+                <ChevronLeft className="h-4 w-4 sm:h-5 sm:w-5" />
               </button>
 
               <button
@@ -154,13 +154,13 @@ export default function FeaturedPCs() {
                 onClick={() => scroll("right")}
                 disabled={!canScrollRight}
                 aria-label="Scroll right"
-                className={`flex h-10 w-10 items-center justify-center rounded-xl border transition ${
+                className={`flex h-8 w-8 sm:h-10 sm:w-10 items-center justify-center rounded-xl border transition ${
                   canScrollRight
                     ? "border-zinc-700 bg-zinc-900 text-white hover:border-red-500 hover:bg-zinc-800"
                     : "border-zinc-800/60 bg-zinc-900/30 text-zinc-600 cursor-not-allowed"
                 }`}
               >
-                <ChevronRight className="h-5 w-5" />
+                <ChevronRight className="h-4 w-4 sm:h-5 sm:w-5" />
               </button>
             </div>
 
@@ -195,11 +195,11 @@ export default function FeaturedPCs() {
           ) : pcs.map((pc, idx) => (
             <div
               key={`${pc.id}-${pc.name}`}
-              className="group relative flex w-[250px] sm:w-[275px] shrink-0 snap-start flex-col justify-between overflow-hidden rounded-2xl border border-zinc-800 bg-zinc-900/50 p-4 transition-all duration-300 hover:border-red-500/50 hover:bg-zinc-900/80 hover:shadow-xl hover:shadow-red-950/20"
+              className="group relative flex w-[220px] sm:w-[275px] shrink-0 snap-start flex-col justify-between overflow-hidden rounded-2xl border border-zinc-800 bg-zinc-900/50 p-3.5 sm:p-4 transition-all duration-300 hover:border-red-500/50 hover:bg-zinc-900/80 hover:shadow-xl hover:shadow-red-950/20"
             >
               <div>
                 {/* Image Showcase */}
-                <div className="relative mb-3.5 flex h-36 items-center justify-center overflow-hidden rounded-xl border border-zinc-800/80 bg-zinc-950 transition-all group-hover:border-zinc-700">
+                <div className="relative mb-2.5 sm:mb-3.5 flex h-28 sm:h-36 items-center justify-center overflow-hidden rounded-xl border border-zinc-800/80 bg-zinc-950 transition-all group-hover:border-zinc-700">
                   {pc.badge && (
                     <span className="absolute right-2.5 top-2.5 z-10 rounded-md bg-red-600 px-2 py-0.5 text-[9px] font-bold uppercase tracking-wider text-white shadow-md shadow-red-950/50">
                       {pc.badge}

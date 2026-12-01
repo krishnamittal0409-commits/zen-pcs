@@ -190,12 +190,12 @@ export default function ReadyPCsPage() {
               </div>
 
               {/* Action Button */}
-              <div className="mt-4">
+              <div className="mt-3 sm:mt-4">
                 <button
                   type="button"
                   disabled={addingId === pc.id}
                   onClick={() => handleAddToCart(pc)}
-                  className="flex w-full items-center justify-center gap-1.5 rounded-xl bg-red-600 py-2.5 text-xs font-bold text-white transition hover:bg-red-700 disabled:opacity-60"
+                  className="flex w-full items-center justify-center gap-1.5 rounded-xl bg-red-600 py-2 sm:py-2.5 text-[11px] sm:text-xs font-bold text-white transition hover:bg-red-700 disabled:opacity-60"
                 >
                   <ShoppingCart className="h-3.5 w-3.5" />
                   <span>{addingId === pc.id ? "Adding..." : "Add to Cart"}</span>

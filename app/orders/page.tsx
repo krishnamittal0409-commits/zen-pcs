@@ -333,7 +333,7 @@ export default function OrdersPage() {
                   )}
 
                   <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-                    <div className="rounded-2xl border border-zinc-800 bg-zinc-950/80 p-5 shadow-lg">
+                    <div className="rounded-2xl border border-zinc-800 bg-zinc-950/80 p-3.5 sm:p-5 shadow-lg">
                       <div className="flex items-center justify-between">
                         <span className="text-xs font-bold uppercase tracking-wider text-zinc-500">
                           Total Orders
@@ -360,7 +360,7 @@ export default function OrdersPage() {
                       <p className="mt-1 text-[11px] text-emerald-300/80">Full hardware diagnostic & RMA coverage</p>
                     </div>
 
-                    <div className="rounded-2xl border border-zinc-800 bg-zinc-950/80 p-5 shadow-lg">
+                    <div className="rounded-2xl border border-zinc-800 bg-zinc-950/80 p-3.5 sm:p-5 shadow-lg">
                       <div className="flex items-center justify-between">
                         <span className="text-xs font-bold uppercase tracking-wider text-zinc-500">
                           Free Annual Maintenance

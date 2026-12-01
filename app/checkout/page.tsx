@@ -1002,7 +1002,7 @@ export default function CheckoutPage() {
               type="button"
               onClick={handlePlaceOrder}
               disabled={placingOrder}
-              className="w-full rounded-2xl bg-red-600 py-4 text-sm sm:text-base font-black transition hover:bg-red-700 disabled:cursor-not-allowed disabled:opacity-60 shadow-xl shadow-red-950/40"
+              className="w-full rounded-xl bg-red-600 py-2.5 sm:py-3.5 text-xs sm:text-sm font-black transition hover:bg-red-700 disabled:cursor-not-allowed disabled:opacity-60 shadow-xl shadow-red-950/40"
             >
               {placingOrder
                 ? paymentMethod === "online"

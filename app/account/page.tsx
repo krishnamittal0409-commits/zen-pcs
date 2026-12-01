@@ -498,7 +498,7 @@ export default function AccountPage() {
                 type="button"
                 onClick={handleEmailAuth}
                 disabled={authSubmitting}
-                className="w-full rounded-xl bg-red-600 py-3 text-xs font-bold text-white shadow-lg shadow-red-950/50 transition hover:bg-red-700 disabled:opacity-60"
+                className="w-full rounded-xl bg-red-600 py-2.5 text-xs font-bold text-white shadow-lg shadow-red-950/50 transition hover:bg-red-700 disabled:opacity-60"
               >
                 {authSubmitting
                   ? "Authenticating…"
