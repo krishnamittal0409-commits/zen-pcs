@@ -20,13 +20,13 @@ export default function WarrantyRmaPage() {
       <Navbar />
 
       {/* Hero Header */}
-      <section className="relative overflow-hidden border-b border-zinc-900 bg-gradient-to-b from-zinc-950 to-black px-6 py-16 lg:px-8">
+      <section className="relative overflow-hidden border-b border-zinc-900 bg-gradient-to-b from-zinc-950 to-black px-4 py-8 sm:px-6 sm:py-14 lg:px-8">
         <div className="mx-auto max-w-5xl">
-          <div className="inline-flex items-center gap-2 rounded-full border border-red-900/50 bg-red-950/30 px-3 py-1 text-xs font-semibold text-red-400 mb-4">
+          <div className="inline-flex items-center gap-2 rounded-full border border-red-900/50 bg-red-950/30 px-3 py-1 text-xs font-semibold text-red-400 mb-3">
             <ShieldCheck size={14} className="text-red-500" />
             Official Zen PCs Protection & Policy
           </div>
-          <h1 className="text-4xl font-black tracking-tight sm:text-5xl text-white">
+          <h1 className="text-2xl font-black tracking-tight sm:text-5xl text-white">
             Warranty, RMA & <span className="text-red-500">Service Policy</span>
           </h1>
           <p className="mt-4 max-w-3xl text-sm leading-relaxed text-zinc-400">
@@ -218,6 +218,7 @@ export default function WarrantyRmaPage() {
                 <li>Guarantees zero-defect physical installation, motherboard standoff alignment, and CPU cooler torque seating.</li>
                 <li>Comprehensive cable management with comb routing and fan curve optimization.</li>
                 <li>Pre-dispatch 48-hour thermal stress testing and BIOS/XMP profile calibration.</li>
+                <li>Requires compatibility approval before shipping/drop-off; once paid at Checkout, builds are tracked in Orders.</li>
                 <li>Individual customer-provided parts remain covered under their respective manufacturer warranties.</li>
               </ul>
             </div>

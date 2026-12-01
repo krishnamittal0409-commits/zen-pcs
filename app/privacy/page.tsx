@@ -17,13 +17,13 @@ export default function PrivacyPolicyPage() {
       <Navbar />
 
       {/* Hero Header */}
-      <section className="relative overflow-hidden border-b border-zinc-900 bg-gradient-to-b from-zinc-950 to-black px-6 py-16 lg:px-8">
+      <section className="relative overflow-hidden border-b border-zinc-900 bg-gradient-to-b from-zinc-950 to-black px-4 py-8 sm:px-6 sm:py-14 lg:px-8">
         <div className="mx-auto max-w-5xl">
-          <div className="inline-flex items-center gap-2 rounded-full border border-red-900/50 bg-red-950/30 px-3 py-1 text-xs font-semibold text-red-400 mb-4">
+          <div className="inline-flex items-center gap-2 rounded-full border border-red-900/50 bg-red-950/30 px-3 py-1 text-xs font-semibold text-red-400 mb-3">
             <Lock size={14} className="text-red-500" />
             Data Protection & User Privacy
           </div>
-          <h1 className="text-4xl font-black tracking-tight sm:text-5xl text-white">
+          <h1 className="text-2xl font-black tracking-tight sm:text-5xl text-white">
             Privacy <span className="text-red-500">Policy</span>
           </h1>
           <p className="mt-4 max-w-3xl text-sm leading-relaxed text-zinc-400">
@@ -96,29 +96,33 @@ export default function PrivacyPolicyPage() {
       </section>
 
       {/* Main Privacy Sections */}
-      <section className="mx-auto max-w-5xl px-6 py-14 lg:px-8 space-y-10">
+      <section className="mx-auto max-w-5xl px-4 py-8 sm:px-6 sm:py-14 lg:px-8 space-y-6 sm:space-y-10">
         {/* Section 1: Information We Collect */}
-        <div className="rounded-2xl border border-zinc-800 bg-zinc-900/30 p-8 space-y-4">
-          <h2 className="text-xl font-bold text-white flex items-center gap-2.5">
+        <div className="rounded-2xl border border-zinc-800 bg-zinc-900/30 p-4 sm:p-8 space-y-3 sm:space-y-4">
+          <h2 className="text-base sm:text-xl font-bold text-white flex items-center gap-2.5">
             <span className="text-red-500">1.</span>
             <span>Information We Collect</span>
           </h2>
           <p className="text-xs text-zinc-300 leading-relaxed">
-            We only collect information necessary to fulfill hardware builds, process payments, and ensure
-            reliable shipping across India:
+            We only collect information necessary to fulfill hardware builds, process payments, provide support,
+            and ensure reliable shipping across India:
           </p>
           <ul className="text-xs text-zinc-400 space-y-2 list-disc pl-5">
             <li>
-              <strong>Identity & Contact: </strong> Full name, verified email address (via Google OAuth 2.0),
-              and customer contact phone number.
+              <strong>Identity &amp; Contact: </strong> Full name, verified email address (via Google OAuth 2.0),
+              profile avatar, and customer contact phone number.
             </li>
             <li>
               <strong>Delivery Logistics: </strong> Complete physical delivery address, city, state, and pin
-              code for insured courier dispatch.
+              code for insured courier dispatch (optionally saved in your profile for 1-click checkout).
             </li>
             <li>
-              <strong>Build & Order History: </strong> Saved custom component selections, specifications,
-              serialized component tracking, and order timestamps.
+              <strong>Build, BYOP &amp; Order History: </strong> Saved custom component selections, BYOP submitted
+              hardware lists &amp; OS choices, serialized component tracking, and tax invoices.
+            </li>
+            <li>
+              <strong>Support Tickets &amp; Chat Threads: </strong> Support inquiries, order references, ticket
+              messages, and engineer replies stored in our ticket system for diagnostics and RMA tracking.
             </li>
             <li>
               <strong>Technical Telemetry: </strong> Anonymous device type and browser version to optimize our
@@ -128,25 +132,25 @@ export default function PrivacyPolicyPage() {
         </div>
 
         {/* Section 2: How We Use Your Data */}
-        <div className="rounded-2xl border border-zinc-800 bg-zinc-900/30 p-8 space-y-4">
-          <h2 className="text-xl font-bold text-white flex items-center gap-2.5">
+        <div className="rounded-2xl border border-zinc-800 bg-zinc-900/30 p-4 sm:p-8 space-y-3 sm:space-y-4">
+          <h2 className="text-base sm:text-xl font-bold text-white flex items-center gap-2.5">
             <span className="text-red-500">2.</span>
             <span>How Your Data Is Used</span>
           </h2>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
             <div className="rounded-xl border border-zinc-800 bg-black/40 p-4 space-y-1.5">
-              <h4 className="font-semibold text-white">Order Assembly & Fulfillment</h4>
+              <h4 className="font-semibold text-white">Order Assembly &amp; BYOP Review</h4>
               <p className="text-zinc-400 leading-relaxed">
-                To cross-check component socket compatibility, allocate stock, and print shipping labels for
-                insured courier delivery.
+                To verify BYOP parts compatibility before shipment, cross-check socket compatibility, allocate
+                stock, and generate courier shipping labels.
               </p>
             </div>
 
             <div className="rounded-xl border border-zinc-800 bg-black/40 p-4 space-y-1.5">
-              <h4 className="font-semibold text-white">Warranty & RMA Verification</h4>
+              <h4 className="font-semibold text-white">Warranty, Services &amp; Support Verification</h4>
               <p className="text-zinc-400 leading-relaxed">
-                To validate your 3-Year Warranty coverage and schedule your 3 complimentary maintenance and
-                deep-cleaning service sessions.
+                To validate your 3-Year System Warranty (3 free services), 1-Year BYOP Assembly Warranty (1 free
+                service), brand-direct component invoices, and support ticket conversations.
               </p>
             </div>
 
@@ -183,16 +187,17 @@ export default function PrivacyPolicyPage() {
         </div>
 
         {/* Section 4: Cookies & PWA Storage */}
-        <div className="rounded-2xl border border-zinc-800 bg-zinc-900/30 p-8 space-y-4">
-          <h2 className="text-xl font-bold text-white flex items-center gap-2.5">
+        <div className="rounded-2xl border border-zinc-800 bg-zinc-900/30 p-4 sm:p-8 space-y-3 sm:space-y-4">
+          <h2 className="text-base sm:text-xl font-bold text-white flex items-center gap-2.5">
             <span className="text-red-500">4.</span>
-            <span>Cookies & Service Worker Caching</span>
+            <span>Cookies, Local Storage &amp; Service Worker Caching</span>
           </h2>
           <p className="text-xs text-zinc-300 leading-relaxed">
             Zen PCs uses secure, HTTP-only authentication session cookies managed via Supabase SSR to keep you
-            logged in. Our Progressive Web App service worker (<code className="text-red-400 font-mono text-[11px]">sw.js</code>)
-            caches static UI assets (icons, styles, component manifests) locally in your browser to enable fast
-            sub-second page loads and offline capabilities.
+            logged in, and optional browser <code className="text-red-400 font-mono text-[11px]">localStorage</code>{" "}
+            for your saved delivery address (which you can clear anytime from your Profile). Our Progressive Web App
+            service worker (<code className="text-red-400 font-mono text-[11px]">sw.js</code>) caches static UI
+            assets locally in your browser for fast page loads.
           </p>
         </div>
 

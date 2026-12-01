@@ -12,13 +12,13 @@ export default function TermsAndConditionsPage() {
       <Navbar />
 
       {/* Hero Header */}
-      <section className="relative overflow-hidden border-b border-zinc-900 bg-gradient-to-b from-zinc-950 to-black px-6 py-16 lg:px-8">
+      <section className="relative overflow-hidden border-b border-zinc-900 bg-gradient-to-b from-zinc-950 to-black px-4 py-8 sm:px-6 sm:py-14 lg:px-8">
         <div className="mx-auto max-w-5xl">
-          <div className="inline-flex items-center gap-2 rounded-full border border-red-900/50 bg-red-950/30 px-3 py-1 text-xs font-semibold text-red-400 mb-4">
+          <div className="inline-flex items-center gap-2 rounded-full border border-red-900/50 bg-red-950/30 px-3 py-1 text-xs font-semibold text-red-400 mb-3">
             <FileText size={14} className="text-red-500" />
             Legal Agreement & Terms of Service
           </div>
-          <h1 className="text-4xl font-black tracking-tight sm:text-5xl text-white">
+          <h1 className="text-2xl font-black tracking-tight sm:text-5xl text-white">
             Terms & <span className="text-red-500">Conditions</span>
           </h1>
           <p className="mt-4 max-w-3xl text-sm leading-relaxed text-zinc-400">
@@ -51,39 +51,41 @@ export default function TermsAndConditionsPage() {
       </section>
 
       {/* Terms Body */}
-      <section className="mx-auto max-w-5xl px-6 py-14 lg:px-8 space-y-10">
+      <section className="mx-auto max-w-5xl px-4 py-8 sm:px-6 sm:py-14 lg:px-8 space-y-6 sm:space-y-10">
         {/* Section 1: Custom Build Contract */}
-        <div className="rounded-2xl border border-zinc-800 bg-zinc-900/30 p-8 space-y-4">
-          <h2 className="text-xl font-bold text-white flex items-center gap-2.5">
+        <div className="rounded-2xl border border-zinc-800 bg-zinc-900/30 p-4 sm:p-8 space-y-3 sm:space-y-4">
+          <h2 className="text-base sm:text-xl font-bold text-white flex items-center gap-2.5">
             <span className="text-red-500">1.</span>
-            <span>Bespoke Build-to-Order Contract</span>
+            <span>Bespoke Build-to-Order &amp; BYOP Eligibility Contract</span>
           </h2>
           <p className="text-xs text-zinc-300 leading-relaxed">
-            All personal computers purchased through Zen PCs—including both Custom Builder configurations and
-            pre-configured Ready PCs—are custom assembled and calibrated specifically upon order confirmation.
-            Submitting an order constitutes a binding contractual request for Zen PCs to procure components,
-            unseal manufacturer packaging, perform precision assembly, and conduct 72-hour thermal stress
-            testing.
+            All personal computers purchased through Zen PCs—including Custom Builder configurations and
+            pre-configured Ready PCs—are custom assembled and calibrated upon order confirmation. For{" "}
+            <strong>Bring Your Own Parts (BYOP)</strong> requests, our engineering team first reviews your
+            submitted parts list for compatibility and eligibility. Customers may only ship or drop off parts at an
+            authorized Zen PCs hub after receiving <strong>Approved – Waiting for Parts</strong> confirmation, after
+            which assembly payment and return shipping details are finalized through Checkout and tracked in Orders.
           </p>
         </div>
 
         {/* Section 2: Strict No-Return & No-Refund Policy */}
-        <div className="rounded-2xl border border-zinc-800 bg-zinc-900/30 p-8 space-y-4">
-          <h2 className="text-xl font-bold text-white flex items-center gap-2.5">
+        <div className="rounded-2xl border border-zinc-800 bg-zinc-900/30 p-4 sm:p-8 space-y-3 sm:space-y-4">
+          <h2 className="text-base sm:text-xl font-bold text-white flex items-center gap-2.5">
             <span className="text-red-500">2.</span>
-            <span>No Returns & No Refunds Policy (All Sales Final)</span>
+            <span>No Returns &amp; No Refunds Policy (All Sales Final)</span>
           </h2>
           <div className="rounded-xl border border-red-900/50 bg-red-950/20 p-4 text-xs text-red-300 space-y-2">
             <p className="font-semibold text-red-400">Strict All-Sales-Final Policy:</p>
             <p className="leading-relaxed">
-              Due to the bespoke, customized nature of high-end personal computing hardware and individual
-              OEM warranty registrations, <strong>Zen PCs operates under a strict NO RETURNS and NO CASH
-              REFUNDS policy</strong> once an order is placed and component unboxing or assembly has commenced.
+              Due to the bespoke nature of custom PC hardware and serialized OEM warranty registrations,{" "}
+              <strong>Zen PCs operates under a strict NO RETURNS and NO CASH REFUNDS policy</strong> across Ready PCs,
+              Custom Builds, BYOP assembly fees (once parts are received/bench-tested), and standalone Components.
             </p>
             <p className="leading-relaxed text-zinc-400">
-              Buyer remorse, change of mind, external financial delays, or personal incompatibility do not
-              qualify for cancellation or refund. Any defective or non-functional component received is
-              strictly covered under our <strong>3-Year Warranty & RMA Replacement Protocol</strong>.
+              Defective or non-functional hardware is covered by the applicable warranty tier: our{" "}
+              <strong>3-Year System Warranty</strong> (Ready PCs &amp; Custom Builds),{" "}
+              <strong>1-Year BYOP Assembly Warranty</strong> (BYOP labor/wiring), or{" "}
+              <strong>Direct Brand/Manufacturer Warranty</strong> (standalone Components).
             </p>
           </div>
         </div>
