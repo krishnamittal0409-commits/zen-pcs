@@ -58,6 +58,7 @@ export default function CartPage() {
       const { data } = await supabase
         .from("cart_items")
         .select("id, name, price, quantity")
+        .eq("user_id", user!.id)
         .order("added_at", { ascending: true });
 
       setItems((data ?? []) as CartItem[]);
@@ -65,6 +66,14 @@ export default function CartPage() {
     }
 
     fetchCart();
+    if (typeof window !== "undefined") {
+      const savedPromo = sessionStorage.getItem("zen_promo_code");
+      if (savedPromo === "ZEN5000" || savedPromo === "ZENPRO") {
+        setPromoCode(savedPromo);
+        setPromoDiscount(2500);
+        setPromoMessage("✓ Promo code applied! ₹2,500 off your assembly.");
+      }
+    }
   }, [user, authLoading]);
 
   async function updateQuantity(id: number, newQty: number) {
@@ -85,9 +94,11 @@ export default function CartPage() {
     if (code === "ZEN5000" || code === "ZENPRO") {
       setPromoDiscount(2500);
       setPromoMessage("✓ Promo code applied! ₹2,500 off your assembly.");
+      if (typeof window !== "undefined") sessionStorage.setItem("zen_promo_code", code);
     } else {
       setPromoDiscount(0);
       setPromoMessage("Invalid promo code. Try 'ZENPRO'.");
+      if (typeof window !== "undefined") sessionStorage.removeItem("zen_promo_code");
     }
   }
 

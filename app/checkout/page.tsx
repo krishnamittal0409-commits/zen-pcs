@@ -125,6 +125,7 @@ export default function CheckoutPage() {
   const [savedAddress, setSavedAddress] = useState<AddressData | null>(null);
   const [isUsingSaved, setIsUsingSaved] = useState<boolean>(false);
   const [customOrderNote, setCustomOrderNote] = useState<string>("");
+  const [promoDiscount, setPromoDiscount] = useState<number>(0);
   const [formError, setFormError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -135,13 +136,21 @@ export default function CheckoutPage() {
     }
 
     async function loadData() {
-      // 1. Fetch Cart Items
+      // 1. Fetch Cart Items for this user
       const { data: cartData } = await supabase
         .from("cart_items")
         .select("id, name, price, quantity")
+        .eq("user_id", user!.id)
         .order("added_at", { ascending: true });
 
       setItems((cartData ?? []) as CartItem[]);
+
+      if (typeof window !== "undefined") {
+        const savedPromo = sessionStorage.getItem("zen_promo_code");
+        if (savedPromo === "ZEN5000" || savedPromo === "ZENPRO") {
+          setPromoDiscount(2500);
+        }
+      }
 
       // 2. Load Saved Profile Address (LocalStorage priority, with Supabase past order fallback)
       const cached = getSavedAddress(user!.id);
@@ -185,7 +194,30 @@ export default function CheckoutPage() {
     loadData();
   }, [user, authLoading]);
 
-  const total = items.reduce((sum, item) => sum + item.price * item.quantity, 0);
+  const subtotal = items.reduce((sum, item) => sum + item.price * item.quantity, 0);
+  const total = Math.max(0, subtotal - promoDiscount);
+
+  async function finalizeByopSubmissions(paymentMode: "online" | "cod") {
+    const byopIds = items
+      .map((item) => {
+        const match = item.name.match(/BYOP Assembly Service \(#(\d+)/i);
+        return match ? Number(match[1]) : null;
+      })
+      .filter((id): id is number => id !== null && !isNaN(id));
+
+    if (byopIds.length > 0) {
+      const nextStatus =
+        paymentMode === "online" ? "paid - waiting for parts" : "confirmed - waiting for parts";
+      await supabase
+        .from("custom_build_submissions")
+        .update({ status: nextStatus })
+        .in("id", byopIds);
+    }
+
+    if (typeof window !== "undefined") {
+      sessionStorage.removeItem("zen_promo_code");
+    }
+  }
 
   function handleApplySavedAddress() {
     if (!savedAddress) return;
@@ -204,8 +236,9 @@ export default function CheckoutPage() {
     setPlacingOrder(true);
 
     const formattedAddress = formatDeliveryAddress(address);
+    const hasByopItem = items.some((i) => i.name.toLowerCase().includes("byop"));
     const fullAddressPayload = injectCustomOrderMessage(
-      `${formattedAddress}\n\n[Payment: Cash on Delivery / Pay on Setup]`,
+      `${formattedAddress}${hasByopItem ? "\n\n[BYOP]" : ""}\n\n[Payment: Cash on Delivery / Pay on Setup]`,
       customOrderNote
     );
 
@@ -252,6 +285,7 @@ export default function CheckoutPage() {
 
     const cartIds = items.map((item) => item.id);
     await supabase.from("cart_items").delete().in("id", cartIds);
+    await finalizeByopSubmissions("cod");
 
     setPlacingOrder(false);
     router.push(`/order-confirmation?order=${order.id}&payment=cod`);
@@ -366,7 +400,9 @@ export default function CheckoutPage() {
                 customer_name: address.fullName.trim(),
                 customer_phone: address.phone.trim(),
                 customer_address: injectCustomOrderMessage(
-                  `${formattedAddress}\n\n[Payment: Paid Online via Razorpay (Test API) | Payment ID: ${response.razorpay_payment_id} | Order ID: ${response.razorpay_order_id}]`,
+                  `${formattedAddress}${
+                    items.some((i) => i.name.toLowerCase().includes("byop")) ? "\n\n[BYOP]" : ""
+                  }\n\n[Payment: Paid Online via Razorpay (Test API) | Payment ID: ${response.razorpay_payment_id} | Order ID: ${response.razorpay_order_id}]`,
                   customOrderNote
                 ),
               })
@@ -394,9 +430,10 @@ export default function CheckoutPage() {
               saveAddressToStorage(user.id, address);
             }
 
-            // 7. Clear cart items
+            // 7. Clear cart items & update BYOP status
             const cartIds = items.map((item) => item.id);
             await supabase.from("cart_items").delete().in("id", cartIds);
+            await finalizeByopSubmissions("online");
 
             setPlacingOrder(false);
             router.push(`/order-confirmation?order=${order.id}&payment=online&payment_id=${response.razorpay_payment_id}`);
@@ -513,6 +550,13 @@ export default function CheckoutPage() {
               </div>
 
               <div className="my-5 border-t border-zinc-800/80" />
+
+              {promoDiscount > 0 && (
+                <div className="mb-3 flex items-center justify-between text-xs font-semibold text-emerald-400">
+                  <span>Promo Discount Applied</span>
+                  <span>-{formatPrice(promoDiscount)}</span>
+                </div>
+              )}
 
               <div className="flex items-baseline justify-between">
                 <div>

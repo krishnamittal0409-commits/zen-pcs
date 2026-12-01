@@ -229,6 +229,8 @@ const ORDER_STATUSES = [
 const SUBMISSION_STATUSES = [
   "pending review",
   "approved - waiting for parts",
+  "paid - waiting for parts",
+  "confirmed - waiting for parts",
   "assembling",
   "stress testing",
   "shipped",
@@ -282,6 +284,8 @@ function submissionStatusColor(status: string): string {
     case "pending":
       return "border-yellow-900 bg-yellow-950/40 text-yellow-400";
     case "approved - waiting for parts":
+    case "paid - waiting for parts":
+    case "confirmed - waiting for parts":
     case "approved":
       return "border-emerald-800 bg-emerald-950/40 text-emerald-400";
     case "assembling":

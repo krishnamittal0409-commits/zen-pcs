@@ -4,6 +4,8 @@
 import Navbar from "@/components/layout/Navbar";
 import Footer from "@/components/layout/Footer";
 import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
+import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
 import { useAuth } from "@/context/AuthContext";
 import {
@@ -18,6 +20,8 @@ import {
   Truck,
   MessageSquare,
   AlertTriangle,
+  CreditCard,
+  ArrowRight,
 } from "lucide-react";
 
 const supabase = createClient();
@@ -60,6 +64,8 @@ const ASSEMBLY_FEE = 5000;
 
 export default function BringYourOwnPartsPage() {
   const { user, signInWithGoogle } = useAuth();
+  const router = useRouter();
+  const [payingSubId, setPayingSubId] = useState<number | null>(null);
 
   const [category, setCategory] = useState<string>(CATEGORIES[0].key);
   const [partText, setPartText] = useState("");
@@ -140,6 +146,43 @@ export default function BringYourOwnPartsPage() {
 
   function handleRemovePart(id: number) {
     setParts((prev) => prev.filter((p) => p.id !== id));
+  }
+
+  async function handleProceedToCheckout(sub: MySubmission) {
+    if (!user) {
+      setShowSignInPrompt(true);
+      return;
+    }
+
+    setPayingSubId(sub.id);
+    const osSuffix = sub.wants_os && sub.os_choice ? ` + ${sub.os_choice}` : "";
+    const itemName = `BYOP Assembly Service (#${sub.id}${osSuffix})`;
+
+    // Check if already in cart for this submission
+    const { data: existing } = await supabase
+      .from("cart_items")
+      .select("id")
+      .eq("user_id", user.id)
+      .ilike("name", `%#${sub.id}%`)
+      .maybeSingle();
+
+    if (!existing) {
+      const { error: cartErr } = await supabase.from("cart_items").insert({
+        user_id: user.id,
+        name: itemName,
+        price: sub.total_fee || ASSEMBLY_FEE,
+        quantity: 1,
+      });
+
+      if (cartErr) {
+        setPayingSubId(null);
+        alert("Could not add BYOP service to checkout: " + cartErr.message);
+        return;
+      }
+    }
+
+    setPayingSubId(null);
+    router.push("/checkout");
   }
 
   async function handleSubmit() {
@@ -534,7 +577,15 @@ export default function BringYourOwnPartsPage() {
               <div className="space-y-4">
                 {mySubmissions.map((sub) => {
                   const st = (sub.status || "pending review").toLowerCase();
-                  const isWaitingForParts = st.includes("waiting") || st.includes("approved");
+                  const isPaidOrActive =
+                    st.includes("paid") ||
+                    st.includes("confirmed") ||
+                    st.includes("assembl") ||
+                    st.includes("stress") ||
+                    st.includes("shipped") ||
+                    st.includes("completed");
+                  const isWaitingForParts =
+                    !isPaidOrActive && (st.includes("waiting") || st.includes("approved"));
                   const isRejected = st.includes("reject");
                   const isPending = st.includes("pending");
 
@@ -578,16 +629,54 @@ export default function BringYourOwnPartsPage() {
                       )}
 
                       {isWaitingForParts && (
-                        <div className="flex items-start gap-2 rounded-xl border border-emerald-500/40 bg-emerald-950/25 p-3 text-xs text-emerald-200">
-                          <Truck className="mt-0.5 h-4 w-4 shrink-0 text-emerald-400" />
-                          <div>
-                            <strong className="block text-emerald-300">
-                              ✅ Build Eligible &amp; Confirmed — Waiting for Parts!
-                            </strong>
-                            <span className="mt-0.5 block text-[11px] text-zinc-300">
-                              You may now ship your parts or drop them off at an authorized Zen PCs center (Quote Request #{sub.id} on the box).
-                            </span>
+                        <div className="flex flex-col gap-3 rounded-xl border border-emerald-500/40 bg-emerald-950/25 p-3.5 text-xs text-emerald-200 sm:flex-row sm:items-center sm:justify-between">
+                          <div className="flex items-start gap-2">
+                            <Truck className="mt-0.5 h-4 w-4 shrink-0 text-emerald-400" />
+                            <div>
+                              <strong className="block text-emerald-300">
+                                ✅ Build Eligible &amp; Confirmed — Ready for Payment &amp; Parts!
+                              </strong>
+                              <span className="mt-0.5 block text-[11px] text-zinc-300">
+                                Complete payment &amp; enter your return shipping address at checkout, then ship/drop off your parts at our authorized Zen PCs center (Quote #{sub.id}).
+                              </span>
+                            </div>
                           </div>
+                          <button
+                            type="button"
+                            disabled={payingSubId === sub.id}
+                            onClick={() => handleProceedToCheckout(sub)}
+                            className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-xl bg-emerald-600 px-4 py-2.5 text-xs font-bold text-white transition hover:bg-emerald-500 disabled:opacity-50"
+                          >
+                            <CreditCard className="h-3.5 w-3.5" />
+                            <span>
+                              {payingSubId === sub.id
+                                ? "Opening Checkout..."
+                                : `Pay ₹${(sub.total_fee || ASSEMBLY_FEE).toLocaleString("en-IN")} & Confirm Order`}
+                            </span>
+                          </button>
+                        </div>
+                      )}
+
+                      {isPaidOrActive && (
+                        <div className="flex flex-col gap-3 rounded-xl border border-sky-500/40 bg-sky-950/25 p-3.5 text-xs text-sky-200 sm:flex-row sm:items-center sm:justify-between">
+                          <div className="flex items-start gap-2">
+                            <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-sky-400" />
+                            <div>
+                              <strong className="block text-sky-300">
+                                Order Confirmed in Orders Portal
+                              </strong>
+                              <span className="mt-0.5 block text-[11px] text-zinc-300">
+                                Track cleanroom assembly, 48h stress testing, return shipping address, and your GST invoice in Orders.
+                              </span>
+                            </div>
+                          </div>
+                          <Link
+                            href="/orders"
+                            className="inline-flex shrink-0 items-center gap-1.5 rounded-xl border border-sky-500/40 bg-sky-900/40 px-4 py-2 text-xs font-bold text-white hover:bg-sky-800/50"
+                          >
+                            <span>View in Orders</span>
+                            <ArrowRight className="h-3.5 w-3.5" />
+                          </Link>
                         </div>
                       )}
 
