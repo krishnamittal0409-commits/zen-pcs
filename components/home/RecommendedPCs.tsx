@@ -199,10 +199,10 @@ export default function RecommendedPCs() {
   }
 
   return (
-    <section className="border-t border-zinc-900 bg-zinc-950/60 px-6 py-20 lg:px-8">
+    <section className="border-t border-zinc-900 bg-zinc-950/60 px-6 py-12 lg:px-8">
       <div className="mx-auto max-w-7xl">
         {/* Section Header */}
-        <div className="mb-10 flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
+        <div className="mb-6 flex flex-col gap-3 md:flex-row md:items-end md:justify-between">
           <div>
             <div className="inline-flex items-center gap-2 rounded-full border border-red-500/30 bg-red-600/10 px-3 py-1 text-[11px] font-bold uppercase tracking-widest text-red-400">
               <Sparkles className="h-3.5 w-3.5" />
@@ -227,7 +227,7 @@ export default function RecommendedPCs() {
         </div>
 
         {/* Use-Case Selector Tabs */}
-        <div className="mb-8 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="mb-5 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
           {USE_CASE_GUIDES.map((guide) => {
             const Icon = getTabIcon(guide.id);
             const matchedPc = resolvePcForGuide(guide);
@@ -275,9 +275,9 @@ export default function RecommendedPCs() {
           <div className="h-72 animate-pulse rounded-3xl border border-zinc-800 bg-zinc-950" />
         ) : activePc ? (
           <div className="overflow-hidden rounded-3xl border border-zinc-800 bg-zinc-950 shadow-2xl">
-            <div className="grid grid-cols-1 items-center gap-8 p-6 sm:p-10 lg:grid-cols-12">
+            <div className="grid grid-cols-1 items-center gap-6 p-5 sm:p-7 lg:grid-cols-12">
               {/* Left: PC Image */}
-              <div className="relative flex h-64 items-center justify-center rounded-2xl border border-zinc-800/80 bg-zinc-900/40 p-6 sm:h-72 lg:col-span-5">
+              <div className="relative flex h-48 items-center justify-center rounded-2xl border border-zinc-800/80 bg-zinc-900/40 p-4 sm:h-56 lg:col-span-5">
                 {activePc.badge && (
                   <span className="absolute top-4 left-4 rounded-full border border-red-500/30 bg-red-600/20 px-3 py-1 text-[10px] font-bold uppercase tracking-wider text-red-400">
                     {activePc.badge}

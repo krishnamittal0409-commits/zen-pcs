@@ -353,22 +353,22 @@ export default function ComponentsStorePage() {
       <Navbar />
 
       {/* Header & Hero */}
-      <section className="relative overflow-hidden border-b border-zinc-900 bg-gradient-to-b from-zinc-950 via-black to-black px-6 py-12 lg:py-16 lg:px-8">
+      <section className="relative overflow-hidden border-b border-zinc-900 bg-gradient-to-b from-zinc-950 via-black to-black px-6 py-7 lg:px-8">
         <div className="pointer-events-none absolute top-1/4 left-1/2 -translate-x-1/2 -translate-y-1/2 h-80 w-96 rounded-full bg-[radial-gradient(circle,rgba(220,38,38,0.14)_0%,transparent_70%)]" />
 
         <div className="relative mx-auto max-w-7xl">
-          <div className="flex flex-col md:flex-row md:items-end md:justify-between gap-6">
+          <div className="flex flex-col md:flex-row md:items-end md:justify-between gap-4">
             <div>
-              <div className="inline-flex items-center gap-2 rounded-full border border-red-500/30 bg-red-950/30 px-3 py-1 mb-4">
+              <div className="inline-flex items-center gap-2 rounded-full border border-red-500/30 bg-red-950/30 px-3 py-1 mb-2.5">
                 <PackageCheck className="h-3.5 w-3.5 text-red-400" />
                 <span className="text-[11px] font-bold uppercase tracking-[2px] text-red-400">
                   Genuine Hardware & Upgrades Store
                 </span>
               </div>
-              <h1 className="text-3xl font-black tracking-tight text-white sm:text-5xl">
+              <h1 className="text-3xl font-black tracking-tight text-white sm:text-4xl">
                 PC Components <span className="text-red-500">& Upgrades</span>
               </h1>
-              <p className="mt-3 max-w-2xl text-xs sm:text-sm text-zinc-400 leading-relaxed">
+              <p className="mt-1.5 max-w-2xl text-xs sm:text-sm text-zinc-400 leading-relaxed">
                 Need just a graphics card, a higher-wattage power supply, or enthusiast-grade thermal paste? 
                 Purchase authentic, individual components at real Indian retail market pricing.
               </p>
@@ -392,7 +392,7 @@ export default function ComponentsStorePage() {
           </div>
 
           {/* Trust Value Badges Strip */}
-          <div className="mt-8 grid grid-cols-2 gap-3 sm:grid-cols-4 pt-6 border-t border-zinc-900 text-xs">
+          <div className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-4 pt-4 border-t border-zinc-900 text-xs">
             <div className="flex items-center gap-2 text-zinc-400">
               <ShieldCheck className="h-4 w-4 text-red-500 shrink-0" />
               <span>100% Brand-New Sealed Units</span>
@@ -562,7 +562,7 @@ export default function ComponentsStorePage() {
               )}
             </div>
 
-            <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-3">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
               {filteredItems.slice(0, visibleCount).map((item) => {
                 const qty = quantities[item.id] || 1;
                 const warranty = getCategoryWarranty(item.category, item.brand, item.name);
@@ -571,7 +571,7 @@ export default function ComponentsStorePage() {
                 return (
                   <div
                     key={item.id}
-                    className="group flex flex-col justify-between rounded-2xl border border-zinc-800 bg-zinc-900/50 p-5 transition duration-200 hover:border-zinc-700 hover:bg-zinc-900/80 shadow-md"
+                    className="group flex flex-col justify-between rounded-2xl border border-zinc-800 bg-zinc-900/50 p-4 transition duration-200 hover:border-zinc-700 hover:bg-zinc-900/80 shadow-md"
                   >
                     <div>
                       {/* Top Badges */}

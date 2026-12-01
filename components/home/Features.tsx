@@ -30,9 +30,9 @@ const features = [
 
 export default function Features() {
   return (
-    <section className="border-t border-zinc-900 bg-black px-6 py-20 lg:px-8">
+    <section className="border-t border-zinc-900 bg-black px-6 py-12 lg:px-8">
       <div className="mx-auto max-w-7xl">
-        <div className="mb-14 text-center">
+        <div className="mb-8 text-center">
           <p className="mb-2 text-xs font-bold uppercase tracking-[4px] text-red-500">
             Why Choose Zen PCs
           </p>

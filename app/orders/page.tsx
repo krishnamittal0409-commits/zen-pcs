@@ -170,7 +170,7 @@ export default function OrdersPage() {
       <Navbar />
 
       {/* Cyber Header */}
-      <section className="relative overflow-hidden border-b border-zinc-800/80 bg-gradient-to-b from-zinc-950 via-black to-black py-16">
+      <section className="relative overflow-hidden border-b border-zinc-800/80 bg-gradient-to-b from-zinc-950 via-black to-black py-8">
         <div className="pointer-events-none absolute top-0 right-1/3 h-80 w-80 rounded-full bg-[radial-gradient(circle,rgba(220,38,38,0.14)_0%,transparent_70%)]" />
 
         <div className="mx-auto max-w-6xl px-6 lg:px-8">
@@ -178,10 +178,10 @@ export default function OrdersPage() {
             <Package className="h-4 w-4" />
             <span>Customer Hardware Portal</span>
           </div>
-          <h1 className="mt-3 text-4xl font-black text-white sm:text-5xl">
+          <h1 className="mt-2 text-3xl font-black text-white sm:text-4xl">
             Order & <span className="text-red-500">Build Tracking</span>
           </h1>
-          <p className="mt-2 text-sm text-zinc-400">
+          <p className="mt-1 text-xs sm:text-sm text-zinc-400">
             Monitor real-time assembly progress, thermal stress-test telemetry, and delivery status.
           </p>
         </div>

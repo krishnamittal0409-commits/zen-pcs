@@ -110,13 +110,13 @@ export default function FeaturedPCs() {
   };
 
   return (
-    <section className="relative overflow-hidden bg-gradient-to-b from-black via-zinc-950 to-black px-6 py-20 lg:px-8">
+    <section className="relative overflow-hidden bg-gradient-to-b from-black via-zinc-950 to-black px-6 py-12 lg:px-8">
       {/* Background Ambient Glow */}
       <div className="pointer-events-none absolute top-1/2 left-1/4 h-96 w-96 -translate-y-1/2 rounded-full bg-[radial-gradient(circle,rgba(220,38,38,0.08)_0%,transparent_70%)]" />
 
       <div className="mx-auto max-w-7xl">
         {/* Header with Title and Scroll Arrows */}
-        <div className="mb-10 flex flex-col items-start justify-between gap-6 sm:flex-row sm:items-end">
+        <div className="mb-6 flex flex-col items-start justify-between gap-4 sm:flex-row sm:items-end">
           <div>
             <div className="flex items-center gap-2 mb-2">
               <span className="h-1.5 w-1.5 rounded-full bg-red-500 animate-pulse" />
@@ -188,30 +188,30 @@ export default function FeaturedPCs() {
           {pcs.map((pc, idx) => (
             <div
               key={`${pc.id}-${pc.name}`}
-              className="group relative flex w-[300px] sm:w-[340px] shrink-0 snap-start flex-col justify-between overflow-hidden rounded-2xl border border-zinc-800 bg-zinc-900/50 p-5 backdrop-blur-sm transition-all duration-300 hover:border-red-500/50 hover:bg-zinc-900/80 hover:shadow-xl hover:shadow-red-950/20"
+              className="group relative flex w-[250px] sm:w-[275px] shrink-0 snap-start flex-col justify-between overflow-hidden rounded-2xl border border-zinc-800 bg-zinc-900/50 p-4 transition-all duration-300 hover:border-red-500/50 hover:bg-zinc-900/80 hover:shadow-xl hover:shadow-red-950/20"
             >
               <div>
                 {/* Image Showcase */}
-                <div className="relative mb-5 flex h-52 items-center justify-center overflow-hidden rounded-xl border border-zinc-800/80 bg-zinc-950 transition-all group-hover:border-zinc-700">
+                <div className="relative mb-3.5 flex h-36 items-center justify-center overflow-hidden rounded-xl border border-zinc-800/80 bg-zinc-950 transition-all group-hover:border-zinc-700">
                   {pc.badge && (
-                    <span className="absolute right-3 top-3 z-10 rounded-md bg-red-600 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-white shadow-md shadow-red-950/50">
+                    <span className="absolute right-2.5 top-2.5 z-10 rounded-md bg-red-600 px-2 py-0.5 text-[9px] font-bold uppercase tracking-wider text-white shadow-md shadow-red-950/50">
                       {pc.badge}
                     </span>
                   )}
-                  <div className="relative h-44 w-44 transition-transform duration-500 group-hover:scale-105">
+                  <div className="relative h-32 w-32 transition-transform duration-500 group-hover:scale-105">
                     <Image
                       src={normalizeImagePath(pc.image)}
                       alt={pc.name}
                       fill
-                      sizes="(max-width: 768px) 100vw, 300px"
-                      className="object-contain p-2"
+                      sizes="(max-width: 768px) 100vw, 220px"
+                      className="object-contain p-1.5"
                     />
                   </div>
                 </div>
 
                 {/* PC Info */}
                 <div className="flex items-baseline justify-between gap-2">
-                  <h3 className="text-lg font-bold text-white group-hover:text-red-400 transition-colors">
+                  <h3 className="text-base font-bold text-white group-hover:text-red-400 transition-colors">
                     {pc.name}
                   </h3>
                   <span className="text-[10px] font-mono uppercase text-zinc-500">
@@ -219,12 +219,12 @@ export default function FeaturedPCs() {
                   </span>
                 </div>
 
-                <p className="mt-1 text-2xl font-black text-red-500">
+                <p className="mt-0.5 text-xl font-black text-red-500">
                   {formatPrice(pc.price)}
                 </p>
 
                 {/* Specs List */}
-                <ul className="mt-4 space-y-1.5 border-t border-zinc-800/80 pt-3 text-xs text-zinc-300">
+                <ul className="mt-3 space-y-1 border-t border-zinc-800/80 pt-2.5 text-xs text-zinc-300">
                   {pc.specs.map((spec, i) => (
                     <li key={i} className="flex items-center gap-1.5 truncate text-zinc-400 text-[11px]">
                       <span className="h-1 w-1 rounded-full bg-red-500/60 shrink-0" />
@@ -235,7 +235,7 @@ export default function FeaturedPCs() {
               </div>
 
               {/* Action Button */}
-              <div className="mt-6 border-t border-zinc-800/60 pt-4">
+              <div className="mt-4 border-t border-zinc-800/60 pt-3">
                 <Link
                   href="/ready-pcs"
                   className="flex w-full items-center justify-center gap-2 rounded-xl bg-red-600 py-2.5 text-center text-xs font-bold text-white shadow-md shadow-red-950/40 transition hover:bg-red-500 active:scale-95"

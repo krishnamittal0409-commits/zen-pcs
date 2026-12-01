@@ -102,59 +102,59 @@ export default function ReadyPCsPage() {
       <Navbar />
 
       {/* Header */}
-      <section className="border-b border-zinc-900 bg-black px-6 py-16 lg:px-8">
+      <section className="border-b border-zinc-900 bg-black px-6 py-8 lg:px-8">
         <div className="mx-auto max-w-7xl">
-          <p className="mb-2 text-xs font-bold uppercase tracking-[4px] text-red-500">
+          <p className="mb-1 text-xs font-bold uppercase tracking-[4px] text-red-500">
             Ready PCs
           </p>
-          <h1 className="text-4xl font-black text-white sm:text-5xl">
+          <h1 className="text-3xl font-black text-white sm:text-4xl">
             Pre-Built Gaming Systems
           </h1>
-          <p className="mt-3 max-w-2xl text-sm text-zinc-400">
+          <p className="mt-2 max-w-2xl text-xs sm:text-sm text-zinc-400">
             Browse our professionally assembled gaming PCs designed for performance,
             reliability, and upgradeability. All systems are backed by our 3-year warranty.
           </p>
         </div>
       </section>
 
-      {/* PC Grid - Clean, spacious, zero overlapping */}
-      <section className="mx-auto max-w-7xl px-6 py-16 lg:px-8">
-        <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
+      {/* PC Grid - Compact, fits cleanly in viewport */}
+      <section className="mx-auto max-w-7xl px-6 py-8 lg:px-8">
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-5">
           {pcs.map((pc) => (
             <div
               key={`${pc.id}-${pc.name}`}
-              className="flex flex-col justify-between overflow-hidden rounded-2xl border border-zinc-800 bg-zinc-900/60 p-5 transition hover:border-zinc-700"
+              className="flex flex-col justify-between overflow-hidden rounded-2xl border border-zinc-800 bg-zinc-900/60 p-4 transition hover:border-zinc-700"
             >
               <div>
                 {/* Image Box */}
-                <div className="relative mb-5 flex h-56 items-center justify-center overflow-hidden rounded-xl border border-zinc-800/80 bg-black">
+                <div className="relative mb-3 flex h-36 items-center justify-center overflow-hidden rounded-xl border border-zinc-800/80 bg-black">
                   {pc.badge && (
-                    <span className="absolute right-3 top-3 z-10 rounded bg-red-600 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-white">
+                    <span className="absolute right-2.5 top-2.5 z-10 rounded bg-red-600 px-2 py-0.5 text-[9px] font-bold uppercase tracking-wider text-white">
                       {pc.badge}
                     </span>
                   )}
-                  <div className="relative h-48 w-48">
+                  <div className="relative h-32 w-32">
                     <Image
                       src={normalizeImagePath(pc.image)}
                       alt={pc.name}
                       fill
-                      sizes="(max-width: 768px) 100vw, 260px"
-                      className="object-contain p-2"
+                      sizes="(max-width: 768px) 100vw, 200px"
+                      className="object-contain p-1.5"
                     />
                   </div>
                 </div>
 
                 {/* Info */}
-                <h2 className="text-lg font-bold text-white">
+                <h2 className="text-base font-bold text-white">
                   {pc.name}
                 </h2>
 
-                <p className="mt-1 text-2xl font-black text-red-500">
+                <p className="mt-0.5 text-xl font-black text-red-500">
                   {formatPrice(pc.price)}
                 </p>
 
                 {/* Specs */}
-                <ul className="mt-4 space-y-1.5 border-t border-zinc-800/80 pt-3 text-xs text-zinc-300">
+                <ul className="mt-3 space-y-1 border-t border-zinc-800/80 pt-2.5 text-[11px] text-zinc-300">
                   {pc.specs.map((spec, i) => (
                     <li key={i} className="truncate text-zinc-400">
                       • {spec}
@@ -164,7 +164,7 @@ export default function ReadyPCsPage() {
               </div>
 
               {/* Action Button */}
-              <div className="mt-6">
+              <div className="mt-4">
                 <button
                   type="button"
                   disabled={addingId === pc.id}
