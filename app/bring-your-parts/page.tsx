@@ -3,10 +3,22 @@
 
 import Navbar from "@/components/layout/Navbar";
 import Footer from "@/components/layout/Footer";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { useAuth } from "@/context/AuthContext";
-import { Wrench, Plus, Trash2, CheckCircle2, ShieldCheck, Sparkles } from "lucide-react";
+import {
+  Wrench,
+  Plus,
+  Trash2,
+  CheckCircle2,
+  ShieldCheck,
+  Sparkles,
+  Clock,
+  XCircle,
+  Truck,
+  MessageSquare,
+  AlertTriangle,
+} from "lucide-react";
 
 const supabase = createClient();
 
@@ -26,6 +38,17 @@ type DraftPart = {
   category: string;
   rawText: string;
 };
+
+interface MySubmission {
+  id: number;
+  wants_os: boolean;
+  os_choice: string | null;
+  total_fee: number;
+  status: string;
+  created_at: string;
+  parts: Array<{ id: number; category: string; raw_text: string }>;
+  adminNote: string;
+}
 
 const OS_OPTIONS = [
   { key: "linux", label: "Linux", priceLabel: "Free", price: 0 },
@@ -48,6 +71,50 @@ export default function BringYourOwnPartsPage() {
   const [submitting, setSubmitting] = useState(false);
   const [showSignInPrompt, setShowSignInPrompt] = useState(false);
   const [submittedSuccess, setSubmittedSuccess] = useState(false);
+  const [mySubmissions, setMySubmissions] = useState<MySubmission[]>([]);
+  const [loadingSubmissions, setLoadingSubmissions] = useState(false);
+
+  async function loadMySubmissions(userId: string) {
+    setLoadingSubmissions(true);
+    const { data: subs } = await supabase
+      .from("custom_build_submissions")
+      .select("id, wants_os, os_choice, total_fee, status, created_at")
+      .eq("user_id", userId)
+      .order("created_at", { ascending: false });
+
+    if (!subs || subs.length === 0) {
+      setMySubmissions([]);
+      setLoadingSubmissions(false);
+      return;
+    }
+
+    const subIds = subs.map((s) => s.id);
+    const { data: partsData } = await supabase
+      .from("custom_build_parts")
+      .select("id, submission_id, category, raw_text")
+      .in("submission_id", subIds);
+
+    const formatted: MySubmission[] = subs.map((s) => {
+      const allParts = (partsData ?? []).filter((p) => p.submission_id === s.id);
+      const noteRow = allParts.find((p) => p.category === "__admin_note__");
+      return {
+        ...s,
+        parts: allParts.filter((p) => p.category !== "__admin_note__"),
+        adminNote: noteRow?.raw_text || "",
+      };
+    });
+
+    setMySubmissions(formatted);
+    setLoadingSubmissions(false);
+  }
+
+  useEffect(() => {
+    if (user?.id) {
+      loadMySubmissions(user.id);
+    } else {
+      setMySubmissions([]);
+    }
+  }, [user]);
 
   const categoriesCovered = new Set(parts.map((p) => p.category)).size;
   const progressPercent = Math.round((categoriesCovered / CATEGORIES.length) * 100);
@@ -99,7 +166,7 @@ export default function BringYourOwnPartsPage() {
         os_fee: osFee,
         assembly_fee: ASSEMBLY_FEE,
         total_fee: totalFee,
-        status: "pending",
+        status: "pending review",
       })
       .select()
       .single();
@@ -129,6 +196,7 @@ export default function BringYourOwnPartsPage() {
 
     setParts([]);
     setSubmittedSuccess(true);
+    loadMySubmissions(user.id);
   }
 
   return (
@@ -184,19 +252,18 @@ export default function BringYourOwnPartsPage() {
 
       <main className="mx-auto max-w-5xl px-6 py-6 lg:px-8">
         {submittedSuccess ? (
-          <div className="rounded-3xl border border-emerald-500/30 bg-zinc-950 p-12 text-center shadow-xl">
-            <CheckCircle2 className="mx-auto h-12 w-12 text-emerald-400 mb-3" />
-            <h2 className="text-2xl font-black text-white">Parts Submission Received!</h2>
-            <p className="mt-2 text-xs text-zinc-400 max-w-md mx-auto leading-relaxed">
-              Our lead lab engineer is reviewing your hardware list for clearance and power delivery.
-              Shipping instructions and a pre-paid insured transit label will be sent to your email.
+          <div className="rounded-3xl border border-amber-500/30 bg-zinc-950 p-10 text-center shadow-xl">
+            <Clock className="mx-auto h-12 w-12 text-amber-400 mb-3" />
+            <h2 className="text-2xl font-black text-white">BYOP Request Submitted for Review!</h2>
+            <p className="mt-2 text-xs text-zinc-300 max-w-md mx-auto leading-relaxed">
+              <strong className="text-amber-300">Do not ship or drop off your parts yet.</strong> Our engineering team will verify compatibility and confirm eligibility first — or notify you if the build is not possible.
             </p>
             <button
               type="button"
               onClick={() => setSubmittedSuccess(false)}
               className="mt-6 rounded-xl bg-red-600 px-6 py-2.5 text-xs font-bold text-white transition hover:bg-red-700"
             >
-              Submit Another Build
+              View Status &amp; Requests
             </button>
           </div>
         ) : (
@@ -428,9 +495,139 @@ export default function BringYourOwnPartsPage() {
                     Customer-supplied parts retain their original manufacturer warranties. Zen PCs guarantees assembly workmanship, cable comb routing, and cleanroom diagnostics.
                   </p>
                 </div>
+
+                <div className="mt-3 rounded-xl border border-amber-500/30 bg-amber-950/20 p-3 text-[11px] text-amber-200/90 flex items-start gap-2">
+                  <AlertTriangle className="h-4 w-4 shrink-0 text-amber-400 mt-0.5" />
+                  <span>
+                    <strong>Important:</strong> Ship or drop off your parts at a Zen PCs authorized center <strong>only after</strong> our team confirms your build is eligible.
+                  </span>
+                </div>
               </section>
             </div>
           </div>
+        )}
+
+        {/* My BYOP Requests & Eligibility Tracker */}
+        {user && (
+          <section className="mt-8 rounded-2xl border border-zinc-800/90 bg-zinc-950 p-5 sm:p-6 shadow-xl">
+            <div className="flex items-center justify-between border-b border-zinc-800/80 pb-3 mb-4">
+              <div>
+                <span className="text-[10px] font-bold uppercase tracking-widest text-red-500">
+                  Live Eligibility &amp; Bench Status
+                </span>
+                <h2 className="text-lg font-black text-white">
+                  My BYOP Build Requests
+                </h2>
+              </div>
+              <span className="rounded-full border border-zinc-800 bg-zinc-900 px-3 py-1 text-xs font-bold text-zinc-300">
+                {mySubmissions.length} Request{mySubmissions.length === 1 ? "" : "s"}
+              </span>
+            </div>
+
+            {loadingSubmissions ? (
+              <p className="text-xs text-zinc-400">Loading your BYOP requests...</p>
+            ) : mySubmissions.length === 0 ? (
+              <p className="text-xs text-zinc-500">
+                You haven&apos;t submitted any Bring Your Own Parts requests yet.
+              </p>
+            ) : (
+              <div className="space-y-4">
+                {mySubmissions.map((sub) => {
+                  const st = (sub.status || "pending review").toLowerCase();
+                  const isWaitingForParts = st.includes("waiting") || st.includes("approved");
+                  const isRejected = st.includes("reject");
+                  const isPending = st.includes("pending");
+
+                  return (
+                    <div
+                      key={sub.id}
+                      className="rounded-2xl border border-zinc-800 bg-zinc-900/50 p-4 sm:p-5 space-y-3"
+                    >
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div>
+                          <span className="text-xs font-bold text-white">
+                            BYOP Request #{sub.id}
+                          </span>
+                          <span className="ml-2 text-[11px] text-zinc-500">
+                            {new Date(sub.created_at).toLocaleDateString("en-IN")}
+                          </span>
+                        </div>
+                        <span
+                          className={`rounded-full border px-3 py-0.5 text-[10px] font-bold uppercase tracking-wider ${
+                            isRejected
+                              ? "border-red-500/40 bg-red-950/40 text-red-400"
+                              : isWaitingForParts
+                              ? "border-emerald-500/40 bg-emerald-950/40 text-emerald-300"
+                              : isPending
+                              ? "border-amber-500/40 bg-amber-950/40 text-amber-300"
+                              : "border-sky-500/40 bg-sky-950/40 text-sky-300"
+                          }`}
+                        >
+                          {sub.status}
+                        </span>
+                      </div>
+
+                      {/* Eligibility Gate Banner */}
+                      {isPending && (
+                        <div className="flex items-start gap-2 rounded-xl border border-amber-500/30 bg-amber-950/20 p-3 text-xs text-amber-200">
+                          <Clock className="mt-0.5 h-4 w-4 shrink-0 text-amber-400" />
+                          <span>
+                            <strong>Under Compatibility Review:</strong> Please wait for our team to confirm eligibility before shipping or dropping off your parts.
+                          </span>
+                        </div>
+                      )}
+
+                      {isWaitingForParts && (
+                        <div className="flex items-start gap-2 rounded-xl border border-emerald-500/40 bg-emerald-950/25 p-3 text-xs text-emerald-200">
+                          <Truck className="mt-0.5 h-4 w-4 shrink-0 text-emerald-400" />
+                          <div>
+                            <strong className="block text-emerald-300">
+                              ✅ Build Eligible &amp; Confirmed — Waiting for Parts!
+                            </strong>
+                            <span className="mt-0.5 block text-[11px] text-zinc-300">
+                              You may now ship your parts or drop them off at an authorized Zen PCs center (Quote Request #{sub.id} on the box).
+                            </span>
+                          </div>
+                        </div>
+                      )}
+
+                      {isRejected && (
+                        <div className="flex items-start gap-2 rounded-xl border border-red-500/40 bg-red-950/25 p-3 text-xs text-red-300">
+                          <XCircle className="mt-0.5 h-4 w-4 shrink-0 text-red-400" />
+                          <span>
+                            <strong>Build Not Possible (Rejected):</strong> This configuration could not be approved for assembly. Do not ship your parts.
+                          </span>
+                        </div>
+                      )}
+
+                      {sub.adminNote && (
+                        <div className="flex items-start gap-2 rounded-xl border border-zinc-700 bg-black/60 p-3 text-xs">
+                          <MessageSquare className="mt-0.5 h-4 w-4 shrink-0 text-red-400" />
+                          <div>
+                            <span className="block text-[10px] font-bold uppercase tracking-wider text-zinc-400">
+                              Message from Zen PCs Team
+                            </span>
+                            <p className="mt-0.5 text-zinc-200">{sub.adminNote}</p>
+                          </div>
+                        </div>
+                      )}
+
+                      <div className="flex flex-wrap gap-1.5 pt-1">
+                        {sub.parts.map((p) => (
+                          <span
+                            key={p.id}
+                            className="rounded-lg border border-zinc-800 bg-black px-2.5 py-1 text-[11px] text-zinc-300"
+                          >
+                            <span className="text-zinc-500">{p.category}:</span> {p.raw_text}
+                          </span>
+                        ))}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </section>
         )}
       </main>
 

@@ -53,6 +53,11 @@ import {
   injectCustomOrderMessage,
   stripOrderMetadata,
 } from "@/lib/order-pipeline";
+import {
+  parseTicketThread,
+  appendTicketMessage,
+  getLatestMessagePreview,
+} from "@/lib/support-chat";
 
 const supabase = createClient();
 
@@ -223,7 +228,7 @@ const ORDER_STATUSES = [
 ];
 const SUBMISSION_STATUSES = [
   "pending review",
-  "approved",
+  "approved - waiting for parts",
   "assembling",
   "stress testing",
   "shipped",
@@ -274,9 +279,17 @@ function orderStatusColor(status: string): string {
 function submissionStatusColor(status: string): string {
   switch (status) {
     case "pending review":
+    case "pending":
       return "border-yellow-900 bg-yellow-950/40 text-yellow-400";
+    case "approved - waiting for parts":
     case "approved":
-      return "border-green-900 bg-green-950/40 text-green-400";
+      return "border-emerald-800 bg-emerald-950/40 text-emerald-400";
+    case "assembling":
+      return "border-amber-800 bg-amber-950/40 text-amber-400";
+    case "stress testing":
+      return "border-orange-800 bg-orange-950/40 text-orange-400";
+    case "shipped":
+      return "border-purple-800 bg-purple-950/40 text-purple-400";
     case "rejected":
       return "border-red-900 bg-red-950/40 text-red-400";
     case "completed":
@@ -321,6 +334,8 @@ export default function AdminPage() {
   // BYOP submissions
   const [submissions, setSubmissions] = useState<Submission[]>([]);
   const [submissionsLoading, setSubmissionsLoading] = useState(true);
+  const [byopMessageInputs, setByopMessageInputs] = useState<Record<number, string>>({});
+  const [savingByopMsgId, setSavingByopMsgId] = useState<number | null>(null);
 
   // Components
   const [components, setComponents] = useState<Component[]>([]);
@@ -577,6 +592,29 @@ export default function AdminPage() {
     setSubmissions((prev) =>
       prev.map((s) => (s.id === submissionId ? { ...s, status: newStatus } : s))
     );
+  }
+
+  async function saveByopMessage(submissionId: number, messageText: string) {
+    setSavingByopMsgId(submissionId);
+    const trimmed = messageText.trim();
+
+    // Remove existing __admin_note__ row if any, then insert if non-empty
+    await supabase
+      .from("custom_build_parts")
+      .delete()
+      .eq("submission_id", submissionId)
+      .eq("category", "__admin_note__");
+
+    if (trimmed) {
+      await supabase.from("custom_build_parts").insert({
+        submission_id: submissionId,
+        category: "__admin_note__",
+        raw_text: trimmed,
+      });
+    }
+
+    await fetchSubmissions();
+    setSavingByopMsgId(null);
   }
 
   // ----- Components -----
@@ -877,11 +915,52 @@ export default function AdminPage() {
     setTicketsLoading(false);
   }
 
+  const [selectedTicketId, setSelectedTicketId] = useState<number | null>(null);
+  const [ticketReplyText, setTicketReplyText] = useState("");
+  const [sendingTicketReply, setSendingTicketReply] = useState(false);
+
   async function updateTicketStatus(ticketId: number, newStatus: string) {
     await supabase.from("support_tickets").update({ status: newStatus }).eq("id", ticketId);
     setTickets((prev) =>
       prev.map((t) => (t.id === ticketId ? { ...t, status: newStatus } : t))
     );
+  }
+
+  async function sendAdminTicketReply(ticket: Ticket) {
+    if (!ticketReplyText.trim()) return;
+    setSendingTicketReply(true);
+
+    const updatedRaw = appendTicketMessage(
+      ticket.message,
+      ticket.name,
+      ticket.created_at,
+      {
+        sender: "admin",
+        author: "Zen PCs Lab Engineer",
+        text: ticketReplyText.trim(),
+      }
+    );
+
+    const nextStatus = ticket.status === "open" ? "in_progress" : ticket.status;
+
+    const { error } = await supabase
+      .from("support_tickets")
+      .update({ message: updatedRaw, status: nextStatus })
+      .eq("id", ticket.id);
+
+    setSendingTicketReply(false);
+
+    if (error) {
+      alert("Could not send reply: " + error.message);
+      return;
+    }
+
+    setTickets((prev) =>
+      prev.map((t) =>
+        t.id === ticket.id ? { ...t, message: updatedRaw, status: nextStatus } : t
+      )
+    );
+    setTicketReplyText("");
   }
 
   // ----- Users -----
@@ -1819,7 +1898,18 @@ export default function AdminPage() {
                 ) : submissions.length === 0 ? (
                   <p className="text-gray-500">No submissions yet.</p>
                 ) : (
-                  submissions.map((submission) => (
+                  submissions.map((submission) => {
+                    const realParts = submission.parts.filter(
+                      (p) => p.category !== "__admin_note__"
+                    );
+                    const existingNote =
+                      submission.parts.find((p) => p.category === "__admin_note__")?.raw_text || "";
+                    const draftNote =
+                      byopMessageInputs[submission.id] !== undefined
+                        ? byopMessageInputs[submission.id]
+                        : existingNote;
+
+                    return (
                     <div
                       key={submission.id}
                       className="overflow-hidden rounded-2xl border border-zinc-800 bg-zinc-900"
@@ -1832,21 +1922,45 @@ export default function AdminPage() {
                           </p>
                         </div>
 
-                        <select
-                          value={submission.status}
-                          onChange={(e) =>
-                            updateSubmissionStatus(submission.id, e.target.value)
-                          }
-                          className={`rounded-full border px-4 py-1.5 text-xs font-medium capitalize ${submissionStatusColor(
-                            submission.status
-                          )}`}
-                        >
-                          {SUBMISSION_STATUSES.map((s) => (
-                            <option key={s} value={s} className="bg-black text-white capitalize">
-                              {s}
-                            </option>
-                          ))}
-                        </select>
+                        <div className="flex flex-wrap items-center gap-2">
+                          <button
+                            type="button"
+                            onClick={() =>
+                              updateSubmissionStatus(submission.id, "approved - waiting for parts")
+                            }
+                            className="rounded-lg border border-emerald-600/40 bg-emerald-950/40 px-3 py-1.5 text-[11px] font-bold text-emerald-300 hover:bg-emerald-900/50"
+                          >
+                            ✓ Confirm Eligible (Wait for Parts)
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => updateSubmissionStatus(submission.id, "rejected")}
+                            className="rounded-lg border border-red-600/40 bg-red-950/40 px-3 py-1.5 text-[11px] font-bold text-red-300 hover:bg-red-900/50"
+                          >
+                            ✕ Reject Build
+                          </button>
+
+                          <select
+                            value={submission.status}
+                            onChange={(e) =>
+                              updateSubmissionStatus(submission.id, e.target.value)
+                            }
+                            className={`rounded-full border px-4 py-1.5 text-xs font-medium capitalize ${submissionStatusColor(
+                              submission.status
+                            )}`}
+                          >
+                            {!SUBMISSION_STATUSES.includes(submission.status) && (
+                              <option value={submission.status} disabled className="bg-zinc-900 text-zinc-400">
+                                {submission.status}
+                              </option>
+                            )}
+                            {SUBMISSION_STATUSES.map((s) => (
+                              <option key={s} value={s} className="bg-black text-white capitalize">
+                                {s}
+                              </option>
+                            ))}
+                          </select>
+                        </div>
                       </div>
 
                       <div className="px-6 py-4">
@@ -1854,12 +1968,42 @@ export default function AdminPage() {
                           Parts Listed
                         </p>
                         <div className="mb-4 space-y-1">
-                          {submission.parts.map((part) => (
+                          {realParts.map((part) => (
                             <p key={part.id} className="text-sm text-gray-300">
                               <span className="text-gray-500">{part.category}:</span>{" "}
                               {part.raw_text}
                             </p>
                           ))}
+                        </div>
+
+                        {/* BYOP Message Bar */}
+                        <div className="mb-4 rounded-xl border border-zinc-800 bg-black/50 p-3.5">
+                          <span className="mb-2 flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-amber-400">
+                            <MessageSquare className="h-3.5 w-3.5" />
+                            Message to Customer (Eligibility / Drop-off / Rejection Reason)
+                          </span>
+                          <div className="flex flex-col gap-2 sm:flex-row">
+                            <input
+                              type="text"
+                              value={draftNote}
+                              onChange={(e) =>
+                                setByopMessageInputs((prev) => ({
+                                  ...prev,
+                                  [submission.id]: e.target.value,
+                                }))
+                              }
+                              placeholder="e.g. Build eligible! Ship or drop off parts at Zen PCs Lab Sector 62 Noida"
+                              className="flex-1 rounded-lg border border-zinc-800 bg-zinc-950 px-3 py-2 text-xs text-white placeholder-zinc-600 outline-none focus:border-amber-500"
+                            />
+                            <button
+                              type="button"
+                              disabled={savingByopMsgId === submission.id}
+                              onClick={() => saveByopMessage(submission.id, draftNote)}
+                              className="shrink-0 rounded-lg bg-amber-600 px-3.5 py-2 text-xs font-bold text-white hover:bg-amber-500 disabled:opacity-50"
+                            >
+                              {savingByopMsgId === submission.id ? "Saving..." : "Send Message"}
+                            </button>
+                          </div>
                         </div>
 
                         <div className="space-y-1 border-t border-zinc-800 pt-3 text-sm text-gray-400">
@@ -1898,12 +2042,17 @@ export default function AdminPage() {
                             Includes 1-Year Comprehensive Assembly Warranty
                           </span>
                           <span className="text-amber-400 font-semibold">
-                            1 Service Free (Shipping on customer)
+                            {submission.status === "approved - waiting for parts"
+                              ? "Customer Unlocked to Ship / Drop Off Parts"
+                              : submission.status === "rejected"
+                              ? "Build Rejected — Do Not Ship"
+                              : "Awaiting Compatibility Confirmation"}
                           </span>
                         </div>
                       </div>
                     </div>
-                  ))
+                    );
+                  })
                 )}
               </div>
             )}
@@ -3032,7 +3181,7 @@ export default function AdminPage() {
               </div>
             )}
             {activeTab === "tickets" && (
-              <div className="space-y-5">
+              <div>
                 {ticketsLoading ? (
                   <p className="text-gray-400">Loading tickets…</p>
                 ) : ticketsError ? (
@@ -3041,70 +3190,179 @@ export default function AdminPage() {
                   </p>
                 ) : tickets.length === 0 ? (
                   <p className="text-gray-500">No tickets yet.</p>
-                ) : (
-                  tickets.map((ticket) => (
-                    <div
-                      key={ticket.id}
-                      className="overflow-hidden rounded-2xl border border-zinc-800 bg-zinc-900"
-                    >
-                      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-zinc-800 px-6 py-4">
-                        <div>
-                          <p className="font-semibold">Ticket #{ticket.id}</p>
-                          <p className="text-xs text-gray-500">
-                            {formatDate(ticket.created_at)} · {ticket.name} · {ticket.email}
-                          </p>
-                        </div>
+                ) : (() => {
+                  const activeTicket =
+                    tickets.find((t) => t.id === selectedTicketId) ?? tickets[0];
+                  const thread = parseTicketThread(
+                    activeTicket.message,
+                    activeTicket.name,
+                    activeTicket.created_at
+                  );
 
-                        <select
-                          value={ticket.status}
-                          onChange={(e) => updateTicketStatus(ticket.id, e.target.value)}
-                          className={`rounded-full border px-4 py-1.5 text-xs font-medium capitalize ${ticketStatusColor(
-                            ticket.status
-                          )}`}
-                        >
-                          {TICKET_STATUSES.map((s) => (
-                            <option key={s} value={s} className="bg-black text-white capitalize">
-                              {s.replace("_", " ")}
-                            </option>
-                          ))}
-                        </select>
+                  return (
+                    <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
+                      {/* Left Sidebar: All Raised Tickets */}
+                      <div className="space-y-2 lg:col-span-4 max-h-[580px] overflow-y-auto pr-1">
+                        {tickets.map((t) => {
+                          const isSelected = activeTicket.id === t.id;
+                          const preview = getLatestMessagePreview(
+                            t.message,
+                            t.name,
+                            t.created_at
+                          );
+                          return (
+                            <button
+                              key={t.id}
+                              type="button"
+                              onClick={() => setSelectedTicketId(t.id)}
+                              className={`w-full rounded-2xl border p-4 text-left transition ${
+                                isSelected
+                                  ? "border-red-600 bg-red-600/10"
+                                  : "border-zinc-800 bg-zinc-950 hover:border-zinc-700"
+                              }`}
+                            >
+                              <div className="flex items-center justify-between gap-2">
+                                <span className="text-xs font-bold text-white">
+                                  Ticket #{t.id} · {t.name}
+                                </span>
+                                <span
+                                  className={`rounded-full border px-2 py-0.5 text-[10px] font-bold uppercase ${ticketStatusColor(
+                                    t.status
+                                  )}`}
+                                >
+                                  {t.status.replace("_", " ")}
+                                </span>
+                              </div>
+                              <p className="mt-0.5 text-[11px] text-zinc-500 truncate">
+                                {t.email}
+                              </p>
+                              <p className="mt-1.5 text-xs text-zinc-300 truncate">
+                                {preview}
+                              </p>
+                            </button>
+                          );
+                        })}
                       </div>
 
-                      <div className="px-6 py-4">
-                        <div className="mb-3 flex flex-wrap items-center gap-3 text-xs text-gray-500">
-                          <span className="rounded-full border border-zinc-700 px-3 py-1">
-                            {TICKET_CATEGORY_LABELS[ticket.category] ?? ticket.category}
-                          </span>
-                          {ticket.order_id && (
-                            <span className="rounded-full border border-zinc-700 px-3 py-1">
-                              Order ID: {ticket.order_id}
-                            </span>
-                          )}
+                      {/* Right Pane: Full Support Chat & Admin Reply Box */}
+                      <div className="flex flex-col rounded-2xl border border-zinc-800 bg-zinc-950 lg:col-span-8 h-[580px] overflow-hidden">
+                        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-zinc-800 bg-zinc-900/50 px-5 py-4">
+                          <div>
+                            <p className="text-sm font-bold text-white">
+                              Ticket #{activeTicket.id} — {activeTicket.name}
+                            </p>
+                            <p className="text-[11px] text-zinc-400">
+                              {activeTicket.email} • {TICKET_CATEGORY_LABELS[activeTicket.category] ?? activeTicket.category}
+                              {activeTicket.order_id ? ` • Order #${activeTicket.order_id}` : ""}
+                            </p>
+                          </div>
+
+                          <div className="flex items-center gap-2">
+                            {activeTicket.attachment_url && (
+                              <a
+                                href={activeTicket.attachment_url}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="rounded-lg border border-zinc-700 bg-zinc-900 px-3 py-1.5 text-[11px] font-semibold text-zinc-300 hover:border-red-500 hover:text-white"
+                              >
+                                Attachment
+                              </a>
+                            )}
+                            <select
+                              value={activeTicket.status}
+                              onChange={(e) =>
+                                updateTicketStatus(activeTicket.id, e.target.value)
+                              }
+                              className={`rounded-full border px-3.5 py-1 text-xs font-medium capitalize ${ticketStatusColor(
+                                activeTicket.status
+                              )}`}
+                            >
+                              {TICKET_STATUSES.map((s) => (
+                                <option
+                                  key={s}
+                                  value={s}
+                                  className="bg-black text-white capitalize"
+                                >
+                                  {s.replace("_", " ")}
+                                </option>
+                              ))}
+                            </select>
+                          </div>
                         </div>
 
-                        <p className="whitespace-pre-wrap text-sm text-gray-300">
-                          {ticket.message}
-                        </p>
+                        {/* Chat History */}
+                        <div className="flex-1 overflow-y-auto p-5 space-y-4">
+                          {thread.map((msg, idx) => {
+                            const isAdminMsg = msg.sender === "admin";
+                            return (
+                              <div
+                                key={idx}
+                                className={`flex flex-col ${
+                                  isAdminMsg ? "items-end" : "items-start"
+                                }`}
+                              >
+                                <div className="mb-1 flex items-center gap-1.5 text-[10px] text-zinc-500">
+                                  <span
+                                    className={
+                                      isAdminMsg
+                                        ? "font-bold text-red-400"
+                                        : "font-semibold text-zinc-300"
+                                    }
+                                  >
+                                    {isAdminMsg ? msg.author || "Admin" : activeTicket.name}
+                                  </span>
+                                  <span>•</span>
+                                  <span>
+                                    {new Date(msg.timestamp).toLocaleTimeString("en-IN", {
+                                      hour: "2-digit",
+                                      minute: "2-digit",
+                                    })}
+                                  </span>
+                                </div>
+                                <div
+                                  className={`max-w-[82%] rounded-2xl px-4 py-2.5 text-xs leading-relaxed whitespace-pre-wrap ${
+                                    isAdminMsg
+                                      ? "bg-red-600 text-white rounded-tr-sm"
+                                      : "border border-zinc-800 bg-zinc-900 text-zinc-200 rounded-tl-sm"
+                                  }`}
+                                >
+                                  {msg.text}
+                                </div>
+                              </div>
+                            );
+                          })}
+                        </div>
 
-                        {ticket.attachment_url && (
-                          <a
-                            href={ticket.attachment_url}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="mt-4 inline-block"
-                          >
-                            {/* eslint-disable-next-line @next/next/no-img-element */}
-                            <img
-                              src={ticket.attachment_url}
-                              alt="Ticket attachment"
-                              className="h-32 w-32 rounded-lg border border-zinc-700 object-cover hover:opacity-80"
+                        {/* Admin Reply Message Bar */}
+                        <div className="border-t border-zinc-800 bg-zinc-900/40 p-4">
+                          <div className="flex gap-2.5">
+                            <input
+                              type="text"
+                              value={ticketReplyText}
+                              onChange={(e) => setTicketReplyText(e.target.value)}
+                              onKeyDown={(e) => {
+                                if (e.key === "Enter" && !e.shiftKey) {
+                                  e.preventDefault();
+                                  sendAdminTicketReply(activeTicket);
+                                }
+                              }}
+                              placeholder={`Reply to ${activeTicket.name}...`}
+                              className="flex-1 rounded-xl border border-zinc-800 bg-black px-4 py-2.5 text-xs text-white placeholder-zinc-500 outline-none focus:border-red-500"
                             />
-                          </a>
-                        )}
+                            <button
+                              type="button"
+                              disabled={sendingTicketReply || !ticketReplyText.trim()}
+                              onClick={() => sendAdminTicketReply(activeTicket)}
+                              className="rounded-xl bg-red-600 px-5 py-2.5 text-xs font-bold text-white transition hover:bg-red-700 disabled:opacity-50"
+                            >
+                              {sendingTicketReply ? "Sending..." : "Send Reply"}
+                            </button>
+                          </div>
+                        </div>
                       </div>
                     </div>
-                  ))
-                )}
+                  );
+                })()}
               </div>
             )}
           </section>

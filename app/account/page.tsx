@@ -31,7 +31,9 @@ import {
   AlertCircle,
   CheckCircle2,
   Phone,
+  MessageSquare,
 } from "lucide-react";
+import { getLatestAdminReply, getLatestMessagePreview } from "@/lib/support-chat";
 import {
   AddressData,
   INDIAN_STATES,
@@ -55,6 +57,15 @@ interface CartItem {
   name: string;
   price: number;
   quantity: number;
+}
+
+interface AccountTicket {
+  id: number;
+  name: string;
+  category: string;
+  message: string;
+  status: string;
+  created_at: string;
 }
 
 function formatPrice(value: number): string {
@@ -82,6 +93,7 @@ export default function AccountPage() {
   const [addressSaveSuccess, setAddressSaveSuccess] = useState(false);
 
   const [cartItems, setCartItems] = useState<CartItem[]>([]);
+  const [myTickets, setMyTickets] = useState<AccountTicket[]>([]);
   const [loading, setLoading] = useState(true);
 
   // ----- Email/password sign-in state -----
@@ -121,6 +133,18 @@ export default function AccountPage() {
         .order("added_at", { ascending: true });
 
       setCartItems((cartData ?? []) as CartItem[]);
+
+      // 2b. Fetch Support Tickets for this user
+      if (user!.email) {
+        const { data: ticketData } = await supabase
+          .from("support_tickets")
+          .select("id, name, category, message, status, created_at")
+          .eq("email", user!.email)
+          .order("created_at", { ascending: false })
+          .limit(5);
+
+        setMyTickets((ticketData ?? []) as AccountTicket[]);
+      }
 
       // 3. Load Saved Address (LocalStorage priority + fallback to most recent order)
       const cached = getSavedAddress(user!.id);
@@ -1035,6 +1059,75 @@ export default function AccountPage() {
                     className="rounded-xl border border-zinc-800 bg-zinc-900/80 px-3 py-2.5 text-center text-xs font-bold text-zinc-300 transition hover:border-zinc-700 hover:text-white"
                   >
                     <Sliders className="h-4 w-4" />
+                  </Link>
+                </div>
+              </div>
+
+              {/* Support Tickets & Admin Replies Card */}
+              <div className="rounded-3xl border border-zinc-800/90 bg-zinc-950 p-6 shadow-xl">
+                <div className="flex items-center justify-between border-b border-zinc-800/80 pb-4 mb-4">
+                  <h3 className="flex items-center gap-2 text-sm font-bold text-white">
+                    <MessageSquare className="h-4 w-4 text-red-500" />
+                    My Support Tickets
+                  </h3>
+                  <Link
+                    href="/support/tickets"
+                    className="text-xs font-bold text-red-400 hover:text-red-300 flex items-center gap-1"
+                  >
+                    Open Chat <ArrowRight className="h-3 w-3" />
+                  </Link>
+                </div>
+
+                {myTickets.length === 0 ? (
+                  <p className="text-xs text-zinc-500 py-2">
+                    No support tickets raised yet. Need help? Open a ticket anytime.
+                  </p>
+                ) : (
+                  <div className="space-y-3">
+                    {myTickets.slice(0, 3).map((t) => {
+                      const adminReply = getLatestAdminReply(t.message, t.name, t.created_at);
+                      const preview = getLatestMessagePreview(t.message, t.name, t.created_at);
+                      return (
+                        <Link
+                          key={t.id}
+                          href="/support/tickets"
+                          className="block rounded-xl border border-zinc-800/80 bg-black/50 p-3 transition hover:border-red-500/40"
+                        >
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="text-xs font-bold text-white">
+                              Ticket #{t.id}
+                            </span>
+                            <span className="rounded-full border border-zinc-700 bg-zinc-900 px-2 py-0.5 text-[10px] font-bold uppercase text-zinc-300">
+                              {t.status.replace("_", " ")}
+                            </span>
+                          </div>
+                          {adminReply ? (
+                            <p className="mt-1.5 text-[11px] text-emerald-300 line-clamp-2">
+                              <strong>Admin Reply:</strong> {adminReply.text}
+                            </p>
+                          ) : (
+                            <p className="mt-1.5 text-[11px] text-zinc-400 line-clamp-1">
+                              {preview} <span className="text-amber-400">(Awaiting reply)</span>
+                            </p>
+                          )}
+                        </Link>
+                      );
+                    })}
+                  </div>
+                )}
+
+                <div className="mt-4 flex gap-2">
+                  <Link
+                    href="/support/tickets"
+                    className="flex-1 rounded-xl border border-zinc-800 bg-zinc-900/80 py-2.5 text-center text-xs font-bold text-white transition hover:border-red-500"
+                  >
+                    Open Support Chat Box
+                  </Link>
+                  <Link
+                    href="/support"
+                    className="rounded-xl bg-red-600 px-4 py-2.5 text-center text-xs font-bold text-white transition hover:bg-red-700"
+                  >
+                    + New
                   </Link>
                 </div>
               </div>

@@ -1,11 +1,16 @@
 // app/support/page.tsx
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Navbar from "@/components/layout/Navbar";
 import Footer from "@/components/layout/Footer";
-import { supabase } from "../../lib/supabase";
-import { Headphones, ShieldCheck, HelpCircle, Mail, Send, CheckCircle2 } from "lucide-react";
+import Link from "next/link";
+import { createClient } from "@/lib/supabase/client";
+import { useAuth } from "@/context/AuthContext";
+import { serializeTicketThread } from "@/lib/support-chat";
+import { Headphones, ShieldCheck, HelpCircle, Mail, Send, CheckCircle2, MessageSquare, ArrowRight } from "lucide-react";
+
+const supabase = createClient();
 
 const SUPPORT_EMAIL = "krishnamittal0409@gmail.com";
 
@@ -48,10 +53,20 @@ const CATEGORIES = [
 ];
 
 export default function SupportPage() {
+  const { user } = useAuth();
   const [openFaq, setOpenFaq] = useState<number | null>(null);
 
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
+
+  useEffect(() => {
+    if (user?.email && !email) {
+      setEmail(user.email);
+    }
+    if (user?.user_metadata?.full_name && !name) {
+      setName(user.user_metadata.full_name);
+    }
+  }, [user]);
   const [orderId, setOrderId] = useState("");
   const [category, setCategory] = useState(CATEGORIES[0].key);
   const [message, setMessage] = useState("");
@@ -121,12 +136,21 @@ export default function SupportPage() {
       attachmentUrl = publicUrlData.publicUrl;
     }
 
+    const serializedMessage = serializeTicketThread([
+      {
+        sender: "customer",
+        author: name.trim(),
+        text: message.trim(),
+        timestamp: new Date().toISOString(),
+      },
+    ]);
+
     const { error: insertError } = await supabase.from("support_tickets").insert({
       name: name.trim(),
       email: email.trim(),
       order_id: orderId.trim() || null,
       category,
-      message: message.trim(),
+      message: serializedMessage,
       status: "open",
       attachment_url: attachmentUrl,
     });
@@ -155,20 +179,31 @@ export default function SupportPage() {
       <section className="relative overflow-hidden border-b border-zinc-800/80 bg-gradient-to-b from-zinc-950 via-black to-black py-7">
         <div className="pointer-events-none absolute top-0 right-1/4 h-80 w-80 rounded-full bg-[radial-gradient(circle,rgba(220,38,38,0.14)_0%,transparent_70%)]" />
 
-        <div className="mx-auto max-w-5xl px-6 lg:px-8">
-          <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-widest text-red-500">
-            <Headphones className="h-4 w-4" />
-            <span>Hardware Concierge & Client Support</span>
+        <div className="mx-auto max-w-5xl px-6 lg:px-8 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+          <div>
+            <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-widest text-red-500">
+              <Headphones className="h-4 w-4" />
+              <span>Hardware Concierge & Client Support</span>
+            </div>
+
+            <h1 className="mt-1.5 text-3xl font-black text-white sm:text-4xl">
+              We&apos;re Here to <span className="text-red-500">Help</span>
+            </h1>
+
+            <p className="mt-1 text-xs sm:text-sm text-zinc-400 max-w-2xl">
+              Explore frequent questions on warranties and assembly, or submit a direct inquiry
+              to our senior lab technicians.
+            </p>
           </div>
 
-          <h1 className="mt-1.5 text-3xl font-black text-white sm:text-4xl">
-            We&apos;re Here to <span className="text-red-500">Help</span>
-          </h1>
-
-          <p className="mt-1 text-xs sm:text-sm text-zinc-400 max-w-2xl">
-            Explore frequent questions on warranties and assembly, or submit a direct inquiry
-            to our senior lab technicians.
-          </p>
+          <Link
+            href="/support/tickets"
+            className="inline-flex shrink-0 items-center gap-2 rounded-xl border border-red-500/40 bg-red-600/15 px-4 py-2.5 text-xs font-bold text-red-300 transition hover:bg-red-600 hover:text-white"
+          >
+            <MessageSquare className="h-4 w-4" />
+            <span>My Support Tickets &amp; Chat</span>
+            <ArrowRight className="h-3.5 w-3.5" />
+          </Link>
         </div>
       </section>
 
@@ -261,8 +296,25 @@ export default function SupportPage() {
               <strong className="block text-sm font-bold mb-1 flex items-center gap-1.5">
                 <CheckCircle2 className="h-4 w-4" /> Ticket Submitted Successfully!
               </strong>
-              Your service ticket has been routed to our lab queue. A confirmation email and status update
-              will be dispatched to your inbox shortly.
+              <p className="text-emerald-200/80">
+                Your service ticket has been routed to our lab queue. You can track replies and chat directly with our engineers in your Support Chat Box.
+              </p>
+              <div className="mt-4 flex flex-wrap gap-3">
+                <Link
+                  href="/support/tickets"
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-4 py-2 text-xs font-bold text-white hover:bg-emerald-500"
+                >
+                  <MessageSquare className="h-3.5 w-3.5" />
+                  <span>Open Ticket Chat Box →</span>
+                </Link>
+                <button
+                  type="button"
+                  onClick={() => setSuccess(false)}
+                  className="rounded-xl border border-emerald-500/30 px-4 py-2 text-xs font-semibold text-emerald-300 hover:bg-emerald-900/40"
+                >
+                  Submit Another Ticket
+                </button>
+              </div>
             </div>
           ) : (
             <div className="flex flex-col gap-5">
