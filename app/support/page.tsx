@@ -152,7 +152,7 @@ export default function SupportPage() {
       <Navbar />
 
       {/* Header Banner */}
-      <section className="relative overflow-hidden border-b border-zinc-800/80 bg-gradient-to-b from-zinc-950 via-black to-black py-16">
+      <section className="relative overflow-hidden border-b border-zinc-800/80 bg-gradient-to-b from-zinc-950 via-black to-black py-7">
         <div className="pointer-events-none absolute top-0 right-1/4 h-80 w-80 rounded-full bg-[radial-gradient(circle,rgba(220,38,38,0.14)_0%,transparent_70%)]" />
 
         <div className="mx-auto max-w-5xl px-6 lg:px-8">
@@ -161,20 +161,20 @@ export default function SupportPage() {
             <span>Hardware Concierge & Client Support</span>
           </div>
 
-          <h1 className="mt-3 text-4xl font-black text-white sm:text-5xl">
+          <h1 className="mt-1.5 text-3xl font-black text-white sm:text-4xl">
             We&apos;re Here to <span className="text-red-500">Help</span>
           </h1>
 
-          <p className="mt-2 text-sm text-zinc-400 max-w-2xl">
+          <p className="mt-1 text-xs sm:text-sm text-zinc-400 max-w-2xl">
             Explore frequent questions on warranties and assembly, or submit a direct inquiry
             to our senior lab technicians.
           </p>
         </div>
       </section>
 
-      <main className="mx-auto max-w-5xl px-6 py-12 lg:px-8 space-y-8">
+      <main className="mx-auto max-w-5xl px-6 py-6 lg:px-8 space-y-5">
         {/* Contact direct card */}
-        <section className="rounded-3xl border border-zinc-800/90 bg-zinc-950 p-6 sm:p-8 shadow-xl">
+        <section className="rounded-2xl border border-zinc-800/90 bg-zinc-950 p-5 shadow-xl">
           <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
             <div>
               <span className="text-[10px] font-bold uppercase tracking-widest text-red-500">
@@ -198,8 +198,8 @@ export default function SupportPage() {
         </section>
 
         {/* FAQ Section */}
-        <section className="rounded-3xl border border-zinc-800/90 bg-zinc-950 p-6 sm:p-8 shadow-xl">
-          <div className="border-b border-zinc-800/80 pb-4 mb-6">
+        <section className="rounded-2xl border border-zinc-800/90 bg-zinc-950 p-5 shadow-xl">
+          <div className="border-b border-zinc-800/80 pb-3 mb-4">
             <span className="text-[10px] font-bold uppercase tracking-widest text-red-500">
               Knowledge Base
             </span>

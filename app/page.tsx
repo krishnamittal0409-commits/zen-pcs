@@ -14,12 +14,12 @@ export default function Home() {
       <Navbar />
       <Hero />
 
-      {/* Triple Feature Spotlight - Zero overlapping, clean natural flow */}
-      <section className="bg-black px-6 py-10 lg:px-8">
+      {/* Triple Feature Spotlight - Compact, clean natural flow */}
+      <section className="bg-black px-6 py-6 lg:px-8">
         <div className="mx-auto max-w-7xl">
-          <div className="grid grid-cols-1 gap-6 md:grid-cols-3">
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
             {/* Card 1: Individual Hardware Components */}
-            <div className="flex flex-col justify-between rounded-2xl border border-zinc-800 bg-zinc-900/40 p-7 transition hover:border-zinc-700">
+            <div className="flex flex-col justify-between rounded-2xl border border-zinc-800 bg-zinc-900/40 p-5 transition hover:border-zinc-700">
               <div>
                 <div className="flex items-center justify-between">
                   <div className="rounded-xl bg-red-600/10 p-2.5 text-red-500">
@@ -51,7 +51,7 @@ export default function Home() {
             </div>
 
             {/* Card 2: Bring Your Own Parts */}
-            <div className="flex flex-col justify-between rounded-2xl border border-zinc-800 bg-zinc-900/40 p-7 transition hover:border-zinc-700">
+            <div className="flex flex-col justify-between rounded-2xl border border-zinc-800 bg-zinc-900/40 p-5 transition hover:border-zinc-700">
               <div>
                 <div className="flex items-center justify-between">
                   <div className="rounded-xl bg-red-600/10 p-2.5 text-red-500">
@@ -84,7 +84,7 @@ export default function Home() {
             </div>
 
             {/* Card 3: FPS Calculator */}
-            <div className="flex flex-col justify-between rounded-2xl border border-zinc-800 bg-zinc-900/40 p-7 transition hover:border-zinc-700">
+            <div className="flex flex-col justify-between rounded-2xl border border-zinc-800 bg-zinc-900/40 p-5 transition hover:border-zinc-700">
               <div>
                 <div className="flex items-center justify-between">
                   <div className="rounded-xl bg-red-600/10 p-2.5 text-red-500">

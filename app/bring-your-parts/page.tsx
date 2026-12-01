@@ -136,7 +136,7 @@ export default function BringYourOwnPartsPage() {
       <Navbar />
 
       {/* Header Banner */}
-      <section className="relative overflow-hidden border-b border-zinc-800/80 bg-gradient-to-b from-zinc-950 via-black to-black py-16">
+      <section className="relative overflow-hidden border-b border-zinc-800/80 bg-gradient-to-b from-zinc-950 via-black to-black py-7">
         <div className="pointer-events-none absolute top-0 right-1/4 h-80 w-80 rounded-full bg-[radial-gradient(circle,rgba(220,38,38,0.14)_0%,transparent_70%)]" />
 
         <div className="mx-auto max-w-5xl px-6 lg:px-8">
@@ -145,34 +145,34 @@ export default function BringYourOwnPartsPage() {
             <span>BYOP White-Glove Atelier Service</span>
           </div>
 
-          <h1 className="mt-3 text-4xl font-black text-white sm:text-5xl">
+          <h1 className="mt-1.5 text-3xl font-black text-white sm:text-4xl">
             Bring Your <span className="text-red-500">Own Parts</span>
           </h1>
 
-          <p className="mt-2 text-sm text-zinc-400 max-w-2xl leading-relaxed">
+          <p className="mt-1 text-xs sm:text-sm text-zinc-400 max-w-2xl leading-relaxed">
             Already own a GPU, CPU, or rare cabinet? Ship your hardware to our cleanroom lab.
             We verify compatibility, assemble with custom comb wiring, conduct 48h thermal stress
             validation, and safely deliver it back to your doorstep.
           </p>
 
-          <div className="mt-5 flex flex-wrap items-center gap-2.5 text-xs">
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/30 bg-emerald-950/40 px-3 py-1 font-semibold text-emerald-300">
+          <div className="mt-3 flex flex-wrap items-center gap-2 text-[11px]">
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/30 bg-emerald-950/40 px-2.5 py-0.5 font-semibold text-emerald-300">
               <ShieldCheck className="h-3.5 w-3.5" />
               Includes 1-Year Comprehensive Assembly Warranty
             </span>
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-500/30 bg-amber-950/40 px-3 py-1 font-semibold text-amber-300">
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-500/30 bg-amber-950/40 px-2.5 py-0.5 font-semibold text-amber-300">
               <Sparkles className="h-3.5 w-3.5" />
               1 Free Service Included (Shipping on customer)
             </span>
           </div>
 
           {/* Progress Bar */}
-          <div className="mt-8 max-w-md">
+          <div className="mt-4 max-w-md">
             <div className="flex items-center justify-between text-xs font-bold uppercase tracking-wider text-zinc-400">
               <span>Categories Listed</span>
               <span className="text-red-500">{progressPercent}% ({categoriesCovered}/8)</span>
             </div>
-            <div className="mt-2 h-2 w-full overflow-hidden rounded-full bg-zinc-900 border border-zinc-800">
+            <div className="mt-1.5 h-2 w-full overflow-hidden rounded-full bg-zinc-900 border border-zinc-800">
               <div
                 className="h-full rounded-full bg-gradient-to-r from-red-600 to-red-500 transition-all duration-300"
                 style={{ width: `${progressPercent}%` }}
@@ -182,7 +182,7 @@ export default function BringYourOwnPartsPage() {
         </div>
       </section>
 
-      <main className="mx-auto max-w-5xl px-6 py-12 lg:px-8">
+      <main className="mx-auto max-w-5xl px-6 py-6 lg:px-8">
         {submittedSuccess ? (
           <div className="rounded-3xl border border-emerald-500/30 bg-zinc-950 p-12 text-center shadow-xl">
             <CheckCircle2 className="mx-auto h-12 w-12 text-emerald-400 mb-3" />
@@ -204,8 +204,8 @@ export default function BringYourOwnPartsPage() {
             {/* Left Column: Add Parts Form & Parts List */}
             <div className="space-y-6">
               {/* Add Part Section */}
-              <section className="rounded-3xl border border-zinc-800/90 bg-zinc-950 p-6 sm:p-8 shadow-xl">
-                <div className="border-b border-zinc-800/80 pb-4 mb-6">
+              <section className="rounded-2xl border border-zinc-800/90 bg-zinc-950 p-5 shadow-xl">
+                <div className="border-b border-zinc-800/80 pb-3 mb-4">
                   <span className="text-[10px] font-bold uppercase tracking-widest text-red-500">
                     Step 1
                   </span>

@@ -482,22 +482,22 @@ export default function PCBuilderPage() {
       <Navbar />
 
       {/* Cyberpunk Header */}
-      <section className="relative overflow-hidden border-b border-zinc-800/80 bg-gradient-to-b from-zinc-950 via-black to-black py-16">
+      <section className="relative overflow-hidden border-b border-zinc-800/80 bg-gradient-to-b from-zinc-950 via-black to-black py-7">
         <div className="pointer-events-none absolute top-0 right-1/3 h-96 w-96 rounded-full bg-[radial-gradient(circle,rgba(220,38,38,0.14)_0%,transparent_70%)]" />
 
         <div className="mx-auto max-w-7xl px-6 lg:px-8">
-          <div className="flex flex-col gap-6 md:flex-row md:items-end md:justify-between">
+          <div className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
             <div>
-              <div className="inline-flex items-center gap-2 rounded-full border border-red-500/30 bg-red-500/10 px-3.5 py-1 text-xs font-bold uppercase tracking-widest text-red-400">
-                <Sparkles className="h-3.5 w-3.5 text-red-500" />
+              <div className="inline-flex items-center gap-2 rounded-full border border-red-500/30 bg-red-500/10 px-3 py-0.5 text-[11px] font-bold uppercase tracking-widest text-red-400">
+                <Sparkles className="h-3 w-3 text-red-500" />
                 Live Architecture & Compatibility Engine
               </div>
 
-              <h1 className="mt-4 text-4xl font-black text-white sm:text-6xl">
+              <h1 className="mt-2 text-3xl font-black text-white sm:text-4xl">
                 Custom <span className="text-red-500">PC Builder</span>
               </h1>
 
-              <p className="mt-3 max-w-2xl text-sm sm:text-base text-zinc-400">
+              <p className="mt-1.5 max-w-2xl text-xs sm:text-sm text-zinc-400">
                 Configure your dream gaming rig with real-time socket verification,
                 thermal dissipation calculations, and power supply headroom analysis.
               </p>
@@ -519,7 +519,7 @@ export default function PCBuilderPage() {
           </div>
 
           {/* Build Completion Bar */}
-          <div className="mt-10 rounded-2xl border border-zinc-800/80 bg-zinc-950/80 p-5 backdrop-blur-md">
+          <div className="mt-5 rounded-xl border border-zinc-800/80 bg-zinc-950/80 p-3.5 backdrop-blur-md">
             <div className="flex items-center justify-between text-xs font-bold uppercase tracking-wider text-zinc-400">
               <span className="flex items-center gap-2">
                 <span className="h-2 w-2 rounded-full bg-red-500 animate-pulse" />
@@ -538,17 +538,17 @@ export default function PCBuilderPage() {
       </section>
 
       {/* Main Builder Grid */}
-      <section className="mx-auto max-w-7xl px-6 py-12 lg:px-8">
-        <div className="grid grid-cols-1 gap-8 lg:grid-cols-12">
+      <section className="mx-auto max-w-7xl px-6 py-6 lg:px-8">
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
           {/* Left Column: Component Pickers (7 Cols) */}
-          <div className="space-y-4 lg:col-span-8">
-            <div className="rounded-3xl border border-zinc-800/90 bg-gradient-to-b from-zinc-950 via-zinc-900/60 to-zinc-950 p-6 shadow-xl backdrop-blur-xl">
-              <div className="flex items-center justify-between border-b border-zinc-800/80 pb-4">
-                <h2 className="text-xl font-bold text-white">Select Your Hardware Components</h2>
+          <div className="space-y-3 lg:col-span-8">
+            <div className="rounded-2xl border border-zinc-800/90 bg-gradient-to-b from-zinc-950 via-zinc-900/60 to-zinc-950 p-4 sm:p-5 shadow-xl backdrop-blur-xl">
+              <div className="flex items-center justify-between border-b border-zinc-800/80 pb-3">
+                <h2 className="text-lg font-bold text-white">Select Your Hardware Components</h2>
                 <span className="text-xs text-zinc-400">All prices include assembly & testing</span>
               </div>
 
-              <div className="mt-6 space-y-4">
+              <div className="mt-4 space-y-3">
                 {CATEGORIES.map((cat, idx) => {
                   const options = optionsFor(cat.key);
                   const selected = build[cat.key];

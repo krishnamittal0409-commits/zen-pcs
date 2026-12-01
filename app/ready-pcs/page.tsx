@@ -102,15 +102,15 @@ export default function ReadyPCsPage() {
       <Navbar />
 
       {/* Header */}
-      <section className="border-b border-zinc-900 bg-black px-6 py-8 lg:px-8">
+      <section className="border-b border-zinc-900 bg-black px-6 py-5 lg:px-8">
         <div className="mx-auto max-w-7xl">
-          <p className="mb-1 text-xs font-bold uppercase tracking-[4px] text-red-500">
+          <p className="mb-1 text-[11px] font-bold uppercase tracking-[4px] text-red-500">
             Ready PCs
           </p>
-          <h1 className="text-3xl font-black text-white sm:text-4xl">
+          <h1 className="text-2xl font-black text-white sm:text-3xl">
             Pre-Built Gaming Systems
           </h1>
-          <p className="mt-2 max-w-2xl text-xs sm:text-sm text-zinc-400">
+          <p className="mt-1 max-w-2xl text-xs text-zinc-400">
             Browse our professionally assembled gaming PCs designed for performance,
             reliability, and upgradeability. All systems are backed by our 3-year warranty.
           </p>
@@ -118,7 +118,7 @@ export default function ReadyPCsPage() {
       </section>
 
       {/* PC Grid - Compact, fits cleanly in viewport */}
-      <section className="mx-auto max-w-7xl px-6 py-8 lg:px-8">
+      <section className="mx-auto max-w-7xl px-6 py-6 lg:px-8">
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-5">
           {pcs.map((pc) => (
             <div
