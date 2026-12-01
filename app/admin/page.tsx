@@ -199,16 +199,27 @@ const EMPTY_READY_PC_FORM = {
   active: true,
 };
 
-const ORDER_STATUSES = [
-  "Paid (Online - Razorpay)",
-  "Pending (Cash on Delivery)",
-  "Pending",
+const CUSTOM_BUILD_STATUSES = [
   "Confirmed",
   "Assembly (Cleanroom Wiring)",
   "Stress Test (48h Thermal Run)",
   "Shipped",
   "Completed",
   "Cancelled",
+];
+
+const DIRECT_SHIP_STATUSES = [
+  "Confirmed",
+  "Shipped",
+  "Completed",
+  "Cancelled",
+];
+
+const ORDER_STATUSES = [
+  "Paid (Online - Razorpay)",
+  "Pending (Cash on Delivery)",
+  "Pending",
+  ...CUSTOM_BUILD_STATUSES,
 ];
 const SUBMISSION_STATUSES = [
   "pending review",
@@ -1247,13 +1258,10 @@ export default function AdminPage() {
                     );
                     const allowedStatuses =
                       fulfillmentType === "custom_build"
-                        ? ORDER_STATUSES
-                        : ORDER_STATUSES.filter(
-                            (s) => !s.includes("Assembly") && !s.includes("Stress Test")
-                          );
-                    const currentDropdownStatus = allowedStatuses.includes(order.status)
-                      ? order.status
-                      : "Confirmed";
+                        ? CUSTOM_BUILD_STATUSES
+                        : DIRECT_SHIP_STATUSES;
+                    const isInitialPaymentStatus = !allowedStatuses.includes(order.status);
+                    const currentDropdownStatus = order.status;
                     const existingCustomMsg = extractCustomOrderMessage(order.customer_address || "");
                     const draftCustomMsg =
                       customMessageInputs[order.id] !== undefined
@@ -1303,6 +1311,11 @@ export default function AdminPage() {
                                 currentDropdownStatus
                               )}`}
                             >
+                              {isInitialPaymentStatus && (
+                                <option value={order.status} disabled className="bg-zinc-900 text-zinc-400">
+                                  {order.status}
+                                </option>
+                              )}
                               {allowedStatuses.map((s) => (
                                 <option key={s} value={s} className="bg-black text-white">
                                   {s}
