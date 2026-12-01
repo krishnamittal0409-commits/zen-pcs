@@ -60,12 +60,14 @@ export default function SupportPage() {
   const [email, setEmail] = useState("");
 
   useEffect(() => {
-    if (user?.email && !email) {
-      setEmail(user.email);
-    }
-    if (user?.user_metadata?.full_name && !name) {
-      setName(user.user_metadata.full_name);
-    }
+    Promise.resolve().then(() => {
+      if (user?.email && !email) {
+        setEmail(user.email);
+      }
+      if (user?.user_metadata?.full_name && !name) {
+        setName(user.user_metadata.full_name);
+      }
+    });
   }, [user]);
   const [orderId, setOrderId] = useState("");
   const [category, setCategory] = useState(CATEGORIES[0].key);

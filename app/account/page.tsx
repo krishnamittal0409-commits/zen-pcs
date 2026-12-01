@@ -107,7 +107,7 @@ export default function AccountPage() {
   useEffect(() => {
     if (authLoading) return;
     if (!user) {
-      setLoading(false);
+      Promise.resolve().then(() => setLoading(false));
       return;
     }
 

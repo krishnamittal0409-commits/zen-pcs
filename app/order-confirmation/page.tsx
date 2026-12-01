@@ -51,7 +51,7 @@ function OrderConfirmationContent() {
   useEffect(() => {
     if (authLoading) return;
     if (!user || !orderId) {
-      setLoading(false);
+      Promise.resolve().then(() => setLoading(false));
       return;
     }
 

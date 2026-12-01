@@ -41,6 +41,7 @@ function formatPrice(value: number): string {
 export default function CartPage() {
   const { user, loading: authLoading, signInWithGoogle } = useAuth();
   const [items, setItems] = useState<CartItem[]>([]);
+  const [stockMap, setStockMap] = useState<Record<string, number>>({});
   const [loading, setLoading] = useState(true);
   const [promoCode, setPromoCode] = useState("");
   const [promoDiscount, setPromoDiscount] = useState(0);
@@ -50,7 +51,7 @@ export default function CartPage() {
     if (authLoading) return;
 
     if (!user) {
-      setLoading(false);
+      Promise.resolve().then(() => setLoading(false));
       return;
     }
 
@@ -61,7 +62,22 @@ export default function CartPage() {
         .eq("user_id", user!.id)
         .order("added_at", { ascending: true });
 
-      setItems((data ?? []) as CartItem[]);
+      const loaded = (data ?? []) as CartItem[];
+      setItems(loaded);
+
+      if (loaded.length > 0) {
+        const names = loaded.map((i) => i.name);
+        const { data: compRows } = await supabase
+          .from("components")
+          .select("name, stock")
+          .in("name", names);
+        const map: Record<string, number> = {};
+        (compRows ?? []).forEach((c: { name: string; stock: number | null }) => {
+          if (typeof c.stock === "number") map[c.name] = c.stock;
+        });
+        setStockMap(map);
+      }
+
       setLoading(false);
     }
 
@@ -69,15 +85,22 @@ export default function CartPage() {
     if (typeof window !== "undefined") {
       const savedPromo = sessionStorage.getItem("zen_promo_code");
       if (savedPromo === "ZEN5000" || savedPromo === "ZENPRO") {
-        setPromoCode(savedPromo);
-        setPromoDiscount(2500);
-        setPromoMessage("✓ Promo code applied! ₹2,500 off your assembly.");
+        Promise.resolve().then(() => {
+          setPromoCode(savedPromo);
+          setPromoDiscount(2500);
+          setPromoMessage("✓ Promo code applied! ₹2,500 off your assembly.");
+        });
       }
     }
   }, [user, authLoading]);
 
   async function updateQuantity(id: number, newQty: number) {
     if (newQty < 1) return;
+    const item = items.find((i) => i.id === id);
+    if (item && stockMap[item.name] !== undefined && newQty > stockMap[item.name]) {
+      setPromoMessage(`Only ${stockMap[item.name]} unit(s) of ${item.name} in stock.`);
+      return;
+    }
     await supabase.from("cart_items").update({ quantity: newQty }).eq("id", id);
     setItems((prev) =>
       prev.map((item) => (item.id === id ? { ...item, quantity: newQty } : item))

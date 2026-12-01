@@ -69,7 +69,7 @@ export default function CustomerSupportChatPage() {
   useEffect(() => {
     if (authLoading) return;
     if (!user?.email) {
-      setLoading(false);
+      Promise.resolve().then(() => setLoading(false));
       return;
     }
 

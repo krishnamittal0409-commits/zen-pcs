@@ -5,16 +5,10 @@ import React, { useRef } from "react";
 import Link from "next/link";
 import {
   Printer,
-  Download,
   ExternalLink,
   X,
-  ShieldCheck,
   CheckCircle2,
-  Cpu,
-  ArrowLeft,
-  Building2,
   FileText,
-  AlertCircle,
 } from "lucide-react";
 import {
   generateInvoiceNumber,
@@ -410,6 +404,19 @@ export default function InvoiceView({
 
             {/* Right: Subtotals and Grand Total */}
             <div className="rounded-xl border border-zinc-200 bg-zinc-50 p-4 space-y-2 text-xs">
+              {(() => {
+                const itemsSum = items.reduce((s, i) => s + i.price * i.quantity, 0);
+                const discountAmt = itemsSum - grandTotal;
+                if (discountAmt > 1) {
+                  return (
+                    <div className="flex justify-between text-emerald-700 font-semibold">
+                      <span>Promo / Special Discount:</span>
+                      <span className="font-mono">-{formatINR(discountAmt)}</span>
+                    </div>
+                  );
+                }
+                return null;
+              })()}
               <div className="flex justify-between text-zinc-600">
                 <span>Taxable Amount (Excl. Taxes):</span>
                 <span className="font-mono font-semibold text-zinc-900">

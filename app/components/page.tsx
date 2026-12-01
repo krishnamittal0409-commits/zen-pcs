@@ -69,7 +69,7 @@ function formatPrice(value: number): string {
 const CATEGORY_TABS: {
   key: string;
   label: string;
-  icon: any;
+  icon: React.ComponentType<{ className?: string }>;
   description: string;
 }[] = [
   { key: "all", label: "All Hardware", icon: LayoutGrid, description: "Browse our entire catalog of 281+ authentic retail components." },
@@ -167,7 +167,7 @@ export default function ComponentsStorePage() {
 
         if (error) throw error;
 
-        const list: ComponentItem[] = (dbData ?? []).map((row: any) => ({
+        const list: ComponentItem[] = (dbData ?? []).map((row) => ({
           id: row.id,
           name: row.name,
           category: row.category,
@@ -201,7 +201,7 @@ export default function ComponentsStorePage() {
   // Fetch current user's cart item count
   useEffect(() => {
     if (!user) {
-      setCartCount(0);
+      Promise.resolve().then(() => setCartCount(0));
       return;
     }
 
@@ -523,7 +523,7 @@ export default function ComponentsStorePage() {
             <span className="text-xs font-semibold text-zinc-400 shrink-0">Sort:</span>
             <select
               value={sortBy}
-              onChange={(e) => setSortBy(e.target.value as any)}
+              onChange={(e) => setSortBy(e.target.value as "featured" | "price-asc" | "price-desc" | "name-asc")}
               className="w-full rounded-xl border border-zinc-800 bg-zinc-900/80 px-3 py-2.5 text-xs text-zinc-200 focus:border-red-500 focus:outline-none"
             >
               <option value="featured">Featured / Performance</option>

@@ -318,7 +318,16 @@ function ticketStatusColor(status: string): string {
 
 export default function AdminPage() {
   const { user, loading: authLoading, isAdmin } = useAuth();
-  const [activeTab, setActiveTab] = useState<Tab>("orders");
+  const [activeTab, setActiveTab] = useState<Tab>(() => {
+    if (typeof window !== "undefined") {
+      const params = new URLSearchParams(window.location.search);
+      const tab = params.get("tab") as Tab | null;
+      if (tab && ["orders", "warranties", "inventory", "byop", "components", "readypcs", "users", "tickets"].includes(tab)) {
+        return tab;
+      }
+    }
+    return "orders";
+  });
 
   // Orders
   const [orders, setOrders] = useState<Order[]>([]);
@@ -361,16 +370,6 @@ export default function AdminPage() {
   const [stockSuccessMsg, setStockSuccessMsg] = useState<string | null>(null);
   const [customStockInputs, setCustomStockInputs] = useState<Record<number, string>>({});
 
-  useEffect(() => {
-    if (typeof window !== "undefined") {
-      const params = new URLSearchParams(window.location.search);
-      const tab = params.get("tab") as Tab | null;
-      if (tab && ["orders", "warranties", "inventory", "byop", "components", "readypcs", "users", "tickets"].includes(tab)) {
-        setActiveTab(tab);
-      }
-    }
-  }, []);
-
   async function handleQuickStockUpdate(componentId: number, newStock: number) {
     try {
       setStockUpdatingId(componentId);
@@ -387,8 +386,9 @@ export default function AdminPage() {
       );
       setStockSuccessMsg(`Stock updated successfully (ID #${componentId} → ${safeStock} units)`);
       setTimeout(() => setStockSuccessMsg(null), 3000);
-    } catch (err: any) {
-      alert("Failed to update stock: " + (err.message || "Unknown error"));
+    } catch (err: unknown) {
+      const message = err instanceof Error ? err.message : "Unknown error";
+      alert("Failed to update stock: " + message);
     } finally {
       setStockUpdatingId(null);
     }
@@ -466,7 +466,11 @@ export default function AdminPage() {
   }
 
   async function updateOrderStatus(orderId: number, newStatus: string) {
-    await supabase.from("orders").update({ status: newStatus }).eq("id", orderId);
+    const { error } = await supabase.from("orders").update({ status: newStatus }).eq("id", orderId);
+    if (error) {
+      alert("Could not update order status: " + error.message);
+      return;
+    }
     setOrders((prev) =>
       prev.map((o) => (o.id === orderId ? { ...o, status: newStatus } : o))
     );
@@ -663,9 +667,9 @@ export default function AdminPage() {
       return;
     }
 
-    const mapped = ((data ?? []) as any[]).map((c) => ({
+    const mapped = (data ?? []).map((c) => ({
       ...c,
-      warranty: c.warranty || resolveComponentWarranty(c),
+      warranty: (c as { warranty?: string | null }).warranty || resolveComponentWarranty(c),
     })) as Component[];
     setComponents(mapped);
     setComponentsLoading(false);
@@ -948,7 +952,14 @@ export default function AdminPage() {
   const [sendingTicketReply, setSendingTicketReply] = useState(false);
 
   async function updateTicketStatus(ticketId: number, newStatus: string) {
-    await supabase.from("support_tickets").update({ status: newStatus }).eq("id", ticketId);
+    const { error } = await supabase
+      .from("support_tickets")
+      .update({ status: newStatus })
+      .eq("id", ticketId);
+    if (error) {
+      alert("Could not update ticket status: " + error.message);
+      return;
+    }
     setTickets((prev) =>
       prev.map((t) => (t.id === ticketId ? { ...t, status: newStatus } : t))
     );
@@ -1609,7 +1620,7 @@ export default function AdminPage() {
                           <button
                             key={opt.key}
                             type="button"
-                            onClick={() => setWarrantyFilter(opt.key as any)}
+                            onClick={() => setWarrantyFilter(opt.key as typeof warrantyFilter)}
                             className={`flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
                               warrantyFilter === opt.key
                                 ? "bg-red-600 text-white shadow-md shadow-red-950/40"

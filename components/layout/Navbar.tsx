@@ -41,9 +41,11 @@ export default function Navbar() {
 
   useEffect(() => {
     if (!user) {
-      setAvatarUrl(null);
-      setFullName(null);
-      setCartCount(0);
+      Promise.resolve().then(() => {
+        setAvatarUrl(null);
+        setFullName(null);
+        setCartCount(0);
+      });
       return;
     }
 

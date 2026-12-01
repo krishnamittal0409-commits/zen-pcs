@@ -30,11 +30,12 @@ export async function GET() {
       active: true,
       timestamp: new Date().toISOString(),
     });
-  } catch (err: any) {
+  } catch (err: unknown) {
+    const message = err instanceof Error ? err.message : "Unknown error";
     return NextResponse.json(
       {
         status: "error",
-        error: err.message || "Unknown error",
+        error: message,
         timestamp: new Date().toISOString(),
       },
       { status: 500 }

@@ -69,7 +69,7 @@ interface RazorpayOptions {
   modal?: {
     ondismiss?: () => void;
   };
-  config?: any;
+  config?: Record<string, unknown>;
 }
 
 declare global {
@@ -131,7 +131,7 @@ export default function CheckoutPage() {
   useEffect(() => {
     if (authLoading) return;
     if (!user) {
-      setLoading(false);
+      Promise.resolve().then(() => setLoading(false));
       return;
     }
 
@@ -213,6 +213,29 @@ export default function CheckoutPage() {
         .from("custom_build_submissions")
         .update({ status: nextStatus })
         .in("id", byopIds);
+    }
+
+    // Best-effort stock decrement for standalone components
+    try {
+      const itemNames = items.map((i) => i.name);
+      const { data: compRows } = await supabase
+        .from("components")
+        .select("id, name, stock")
+        .in("name", itemNames);
+
+      for (const comp of compRows ?? []) {
+        const orderedQty = items
+          .filter((i) => i.name === comp.name)
+          .reduce((s, i) => s + i.quantity, 0);
+        if (orderedQty > 0 && typeof comp.stock === "number") {
+          await supabase
+            .from("components")
+            .update({ stock: Math.max(0, comp.stock - orderedQty) })
+            .eq("id", comp.id);
+        }
+      }
+    } catch {
+      // Non-blocking if RLS restricts direct stock decrement
     }
 
     if (typeof window !== "undefined") {

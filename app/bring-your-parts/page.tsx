@@ -116,9 +116,9 @@ export default function BringYourOwnPartsPage() {
 
   useEffect(() => {
     if (user?.id) {
-      loadMySubmissions(user.id);
+      Promise.resolve().then(() => loadMySubmissions(user.id));
     } else {
-      setMySubmissions([]);
+      Promise.resolve().then(() => setMySubmissions([]));
     }
   }, [user]);
 

@@ -131,7 +131,7 @@ export default function OrdersPage() {
     if (authLoading) return;
 
     if (!user) {
-      setLoading(false);
+      Promise.resolve().then(() => setLoading(false));
       return;
     }
 

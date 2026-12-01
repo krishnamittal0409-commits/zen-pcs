@@ -14,7 +14,7 @@ import { ArrowLeft, Loader2, AlertCircle } from "lucide-react";
 const supabase = createClient();
 
 function InvoiceContent() {
-  const { user, loading: authLoading } = useAuth();
+  const { user, loading: authLoading, isAdmin } = useAuth();
   const searchParams = useSearchParams();
   const orderIdParam = searchParams.get("orderId") || searchParams.get("order") || searchParams.get("id");
   const autoPrint = searchParams.get("print") === "true" || searchParams.get("print") === "1";
@@ -28,8 +28,18 @@ function InvoiceContent() {
     if (authLoading) return;
 
     if (!orderIdParam) {
-      setError("No Order ID specified. Please select an order from your order list.");
-      setLoading(false);
+      Promise.resolve().then(() => {
+        setError("No Order ID specified. Please select an order from your order list.");
+        setLoading(false);
+      });
+      return;
+    }
+
+    if (!user) {
+      Promise.resolve().then(() => {
+        setError("Please sign in to view this tax invoice.");
+        setLoading(false);
+      });
       return;
     }
 
@@ -38,11 +48,10 @@ function InvoiceContent() {
         setLoading(true);
         setError(null);
 
-        // Fetch Order
+        // Fetch Order (scoped to user unless admin)
         let query = supabase.from("orders").select("*").eq("id", orderIdParam);
-        if (user) {
-          // If logged in, fetch order
-          query = query.eq("id", orderIdParam);
+        if (!isAdmin) {
+          query = query.eq("user_id", user!.id);
         }
 
         const { data: orderData, error: orderErr } = await query.maybeSingle();
@@ -73,7 +82,7 @@ function InvoiceContent() {
             window.print();
           }, 600);
         }
-      } catch (err: any) {
+      } catch (err: unknown) {
         console.error("Failed to load invoice:", err);
         setError("Failed to generate invoice. Please try again or contact Zen PCs support.");
         setLoading(false);

@@ -67,7 +67,7 @@ type Build = Partial<Record<CategoryKey, ComponentRow>>;
 interface CategoryConfig {
   key: CategoryKey;
   label: string;
-  icon: any;
+  icon: React.ComponentType<{ className?: string }>;
 }
 
 interface CompatibilityIssue {
@@ -396,7 +396,7 @@ export default function PCBuilderPage() {
         setError("Could not load components from database.");
       }
 
-      const merged = ((data ?? []) as any[]).map((row) => ({
+      const merged = (data ?? []).map((row) => ({
         ...row,
         warranty: row.warranty || resolveComponentWarranty(row),
       })) as ComponentRow[];
@@ -463,7 +463,7 @@ export default function PCBuilderPage() {
 
     const { error: insertError } = await supabase.from("cart_items").insert({
       user_id: user.id,
-      name: `Custom PC Build (${build.cpu?.name} + ${build.gpu?.name})`,
+      name: `Custom PC Build (${build.cpu?.name} + ${build.gpu?.name} | ${buildSummary})`,
       price: total,
       quantity: 1,
     });

@@ -107,7 +107,7 @@ export default function SearchPage() {
               price: c.price,
               stock: c.stock ?? 10,
               type: "component",
-              warranty: (c as any).warranty || resolveComponentWarranty(c),
+              warranty: (c as { warranty?: string | null }).warranty || resolveComponentWarranty(c),
             });
           });
         }
@@ -272,7 +272,7 @@ export default function SearchPage() {
               <span className="text-xs font-semibold text-zinc-400">Sort:</span>
               <select
                 value={sortBy}
-                onChange={(e) => setSortBy(e.target.value as any)}
+                onChange={(e) => setSortBy(e.target.value as "relevance" | "price-asc" | "price-desc")}
                 className="rounded-xl border border-zinc-800 bg-zinc-900 px-3 py-1.5 text-xs font-semibold text-white focus:border-red-500 focus:outline-none"
               >
                 <option value="relevance">Default Catalog</option>

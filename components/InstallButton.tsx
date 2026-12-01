@@ -67,25 +67,28 @@ export default function InstallButton() {
 
   useEffect(() => {
     const onIOS = isIOS();
-    setIos(onIOS);
+    Promise.resolve().then(() => setIos(onIOS));
 
     // Already running installed (either platform) — nothing to offer.
     if (isInStandaloneMode()) {
-      setInstalled(true);
-      setCheckedInstalled(true);
+      Promise.resolve().then(() => {
+        setInstalled(true);
+        setCheckedInstalled(true);
+      });
       return;
     }
 
     if (onIOS) {
       // No install event exists on iOS — we're done checking, the
       // "Install" affordance here is just the instructions button.
-      setCheckedInstalled(true);
+      Promise.resolve().then(() => setCheckedInstalled(true));
       return;
     }
 
     // ----- Android / Chrome path (unchanged from before) -----
     if (window.__deferredInstallPrompt) {
-      setInstallEvent(window.__deferredInstallPrompt);
+      const deferred = window.__deferredInstallPrompt;
+      Promise.resolve().then(() => setInstallEvent(deferred));
     }
 
     function handleBeforeInstallPrompt(e: Event) {
