@@ -92,15 +92,15 @@ export default function Navbar() {
 
   return (
     <header className="sticky top-0 z-50 w-full border-b border-zinc-800 bg-black/90 backdrop-blur-md">
-      <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-6 lg:px-8">
-        <div className="flex items-center gap-8 xl:gap-10">
+      <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-4 sm:px-6 lg:px-8">
+        <div className="flex items-center gap-6 xl:gap-10 min-w-0">
           {/* Brand Logo - Official 3D Graphic Mark from User Artwork */}
           <Link
             href="/"
             aria-label="Zen PCs - Home"
-            className="group flex items-center shrink-0 transition mr-2 lg:mr-4"
+            className="group flex items-center shrink-0 transition mr-1 sm:mr-2 lg:mr-4"
           >
-            <div className="relative h-10 w-[175px] sm:h-11 sm:w-[195px] transition-transform duration-300 group-hover:scale-105">
+            <div className="relative h-9 w-[132px] sm:h-11 sm:w-[190px] transition-transform duration-300 group-hover:scale-105">
               <Image
                 src="/images/logo/zen-logo-horizontal-v2.png"
                 alt="Zen PCs Logo"
@@ -134,7 +134,7 @@ export default function Navbar() {
         </div>
 
         {/* Right Side Tools - Balanced & Centered */}
-        <div className="flex items-center gap-5 text-white">
+        <div className="flex items-center gap-3.5 sm:gap-5 text-white shrink-0">
           <div className="hidden sm:block">
             <InstallButton />
           </div>
@@ -196,7 +196,7 @@ export default function Navbar() {
 
       {/* Mobile Drawer */}
       {mobileOpen && (
-        <div className="border-t border-zinc-800 bg-black/95 px-6 py-4 lg:hidden">
+        <div className="border-t border-zinc-800 bg-black/95 px-4 py-4 sm:px-6 lg:hidden">
           <div className="flex flex-col gap-3">
             <InstallButton />
 

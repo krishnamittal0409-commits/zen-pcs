@@ -253,7 +253,7 @@ export default function BringYourOwnPartsPage() {
       <section className="relative overflow-hidden border-b border-zinc-800/80 bg-gradient-to-b from-zinc-950 via-black to-black py-7">
         <div className="pointer-events-none absolute top-0 right-1/4 h-80 w-80 rounded-full bg-[radial-gradient(circle,rgba(220,38,38,0.14)_0%,transparent_70%)]" />
 
-        <div className="mx-auto max-w-5xl px-6 lg:px-8">
+        <div className="mx-auto max-w-5xl px-4 sm:px-6 lg:px-8">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-widest text-red-500">
               <Wrench className="h-4 w-4" />
@@ -268,7 +268,7 @@ export default function BringYourOwnPartsPage() {
             </Link>
           </div>
 
-          <h1 className="mt-1.5 text-3xl font-black text-white sm:text-4xl">
+          <h1 className="mt-1.5 text-2xl font-black text-white sm:text-4xl">
             Bring Your <span className="text-red-500">Own Parts</span>
           </h1>
 
@@ -305,7 +305,7 @@ export default function BringYourOwnPartsPage() {
         </div>
       </section>
 
-      <main className="mx-auto max-w-5xl px-6 py-6 lg:px-8">
+      <main className="mx-auto max-w-5xl px-4 py-6 sm:px-6 lg:px-8">
         {submittedSuccess ? (
           <div className="rounded-3xl border border-amber-500/30 bg-zinc-950 p-10 text-center shadow-xl">
             <Clock className="mx-auto h-12 w-12 text-amber-400 mb-3" />

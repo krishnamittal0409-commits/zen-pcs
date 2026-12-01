@@ -7,7 +7,7 @@ import { ArrowRight, Layers } from "lucide-react";
 
 export default function Hero() {
   return (
-    <section className="relative overflow-hidden bg-black px-6 py-8 sm:py-10 lg:py-12 lg:px-8">
+    <section className="relative overflow-hidden bg-black px-4 py-6 sm:px-6 sm:py-10 lg:py-12 lg:px-8">
       {/* Subtle Ambient Radial Glow */}
       <div className="pointer-events-none absolute top-1/3 left-1/2 -translate-x-1/2 -translate-y-1/2 h-96 w-96 rounded-full bg-[radial-gradient(circle,rgba(220,38,38,0.15)_0%,transparent_70%)]" />
 
@@ -27,20 +27,20 @@ export default function Hero() {
             </span>
           </div>
 
-          <h1 className="text-4xl font-black tracking-tight text-white sm:text-5xl lg:text-6xl leading-[1.06]">
+          <h1 className="text-3xl font-black tracking-tight text-white sm:text-5xl lg:text-6xl leading-[1.06]">
             BUILD YOUR <br />
             <span className="text-red-500">DREAM PC</span>
           </h1>
 
-          <p className="mt-4 text-sm text-zinc-400 sm:text-base leading-relaxed max-w-xl mx-auto lg:mx-0">
+          <p className="mt-3 sm:mt-4 text-xs sm:text-base text-zinc-400 leading-relaxed max-w-xl mx-auto lg:mx-0">
             Premium custom gaming systems engineered for uncompromising performance,
             surgical cable management, and white-glove doorstep delivery across India.
           </p>
 
-          <div className="mt-6 flex flex-wrap items-center justify-center gap-3 lg:justify-start">
+          <div className="mt-5 sm:mt-6 flex flex-col sm:flex-row items-stretch sm:items-center justify-center gap-2.5 sm:gap-3 lg:justify-start">
             <Link
               href="/ready-pcs"
-              className="flex items-center gap-2 rounded-xl bg-red-600 px-6 py-3 text-xs sm:text-sm font-semibold text-white transition hover:bg-red-700 shadow-lg shadow-red-950/40"
+              className="flex w-full sm:w-auto items-center justify-center gap-2 rounded-xl bg-red-600 px-4 py-2.5 sm:px-6 sm:py-3 text-xs sm:text-sm font-semibold text-white transition hover:bg-red-700 shadow-lg shadow-red-950/40"
             >
               <span>Shop Ready PCs</span>
               <ArrowRight className="h-4 w-4" />
@@ -48,7 +48,7 @@ export default function Hero() {
 
             <Link
               href="/pc-builder"
-              className="flex items-center gap-2 rounded-xl border border-zinc-800 bg-zinc-900 px-6 py-3 text-xs sm:text-sm font-semibold text-zinc-200 transition hover:border-zinc-700 hover:text-white"
+              className="flex w-full sm:w-auto items-center justify-center gap-2 rounded-xl border border-zinc-800 bg-zinc-900 px-4 py-2.5 sm:px-6 sm:py-3 text-xs sm:text-sm font-semibold text-zinc-200 transition hover:border-zinc-700 hover:text-white"
             >
               <Layers className="h-4 w-4 text-zinc-400" />
               <span>Custom Builder</span>
@@ -58,7 +58,7 @@ export default function Hero() {
 
         {/* Right Side: Apex PC Flagship Showcase (5 cols on lg) */}
         <div className="relative flex items-center justify-center lg:col-span-5 lg:justify-end">
-          <div className="relative w-full max-w-sm sm:max-w-md lg:max-w-none h-[280px] sm:h-[340px] lg:h-[400px] flex items-center justify-center">
+          <div className="relative w-full max-w-xs sm:max-w-md lg:max-w-none h-[230px] sm:h-[340px] lg:h-[400px] flex items-center justify-center">
             {/* Atmospheric Ambient Glow behind chassis */}
             <div className="absolute inset-0 bg-radial from-red-600/20 via-red-950/5 to-transparent blur-3xl rounded-full scale-95 pointer-events-none" />
 
@@ -67,7 +67,7 @@ export default function Hero() {
               alt="Zen Apex Flagship Gaming PC"
               fill
               sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 620px"
-              className="object-contain drop-shadow-[0_20px_50px_rgba(0,0,0,0.9)] scale-110 sm:scale-115 transition-transform duration-500 hover:scale-120"
+              className="object-contain drop-shadow-[0_20px_50px_rgba(0,0,0,0.9)] scale-100 sm:scale-110 transition-transform duration-500 hover:scale-115"
               priority
             />
 

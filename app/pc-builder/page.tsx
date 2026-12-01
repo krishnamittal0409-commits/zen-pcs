@@ -483,7 +483,7 @@ export default function PCBuilderPage() {
       <section className="relative overflow-hidden border-b border-zinc-800/80 bg-gradient-to-b from-zinc-950 via-black to-black py-7">
         <div className="pointer-events-none absolute top-0 right-1/3 h-96 w-96 rounded-full bg-[radial-gradient(circle,rgba(220,38,38,0.14)_0%,transparent_70%)]" />
 
-        <div className="mx-auto max-w-7xl px-6 lg:px-8">
+        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
           <div className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
             <div>
               <div className="inline-flex items-center gap-2 rounded-full border border-red-500/30 bg-red-500/10 px-3 py-0.5 text-[11px] font-bold uppercase tracking-widest text-red-400">
@@ -536,7 +536,7 @@ export default function PCBuilderPage() {
       </section>
 
       {/* Main Builder Grid */}
-      <section className="mx-auto max-w-7xl px-6 py-6 lg:px-8">
+      <section className="mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:px-8">
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
           {/* Left Column: Component Pickers (7 Cols) */}
           <div className="space-y-3 lg:col-span-8">

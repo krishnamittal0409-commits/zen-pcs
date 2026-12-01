@@ -2,7 +2,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import Image from "next/image";
+import SafeImage from "@/components/ui/SafeImage";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
 import { useAuth } from "@/context/AuthContext";
@@ -204,7 +204,7 @@ export default function RecommendedPCs() {
   }
 
   return (
-    <section className="border-t border-zinc-900 bg-zinc-950/60 px-6 py-8 lg:px-8">
+    <section className="border-t border-zinc-900 bg-zinc-950/60 px-4 py-7 sm:px-6 sm:py-8 lg:px-8">
       <div className="mx-auto max-w-7xl">
         {/* Section Header */}
         <div className="mb-4 flex flex-col gap-2 md:flex-row md:items-end md:justify-between">
@@ -288,7 +288,7 @@ export default function RecommendedPCs() {
                     {activePc.badge}
                   </span>
                 )}
-                <Image
+                <SafeImage
                   src={normalizeImagePath(activePc.image)}
                   alt={activePc.name}
                   width={180}
@@ -331,15 +331,15 @@ export default function RecommendedPCs() {
 
                 {/* Actions & Good For Pills */}
                 <div className="flex flex-wrap items-center justify-between gap-3">
-                  <div className="flex flex-wrap items-center gap-2">
+                  <div className="flex w-full sm:w-auto flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center gap-2">
                     <button
                       type="button"
                       onClick={handleQuickAdd}
                       disabled={adding}
-                      className="inline-flex items-center gap-2 rounded-xl bg-red-600 px-5 py-2.5 text-xs font-bold text-white shadow-lg shadow-red-950/40 transition hover:bg-red-700 disabled:opacity-60"
+                      className="inline-flex w-full sm:w-auto items-center justify-center gap-2 rounded-xl bg-red-600 px-4 py-2 sm:px-5 sm:py-2.5 text-xs font-bold text-white shadow-lg shadow-red-950/40 transition hover:bg-red-700 disabled:opacity-60"
                     >
-                      <ShoppingCart className="h-3.5 w-3.5" />
-                      <span>
+                      <ShoppingCart className="h-3.5 w-3.5 shrink-0" />
+                      <span className="truncate">
                         {adding
                           ? "Adding to Cart..."
                           : user
@@ -350,7 +350,7 @@ export default function RecommendedPCs() {
 
                     <Link
                       href="/ready-pcs"
-                      className="inline-flex items-center gap-1.5 rounded-xl border border-zinc-800 bg-zinc-900 px-4 py-2.5 text-xs font-bold text-zinc-300 transition hover:border-zinc-700 hover:text-white"
+                      className="inline-flex w-full sm:w-auto items-center justify-center gap-1.5 rounded-xl border border-zinc-800 bg-zinc-900 px-4 py-2 sm:py-2.5 text-xs font-bold text-zinc-300 transition hover:border-zinc-700 hover:text-white"
                     >
                       <span>View Specs</span>
                       <ArrowRight className="h-3.5 w-3.5" />

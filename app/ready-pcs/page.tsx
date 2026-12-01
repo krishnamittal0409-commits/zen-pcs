@@ -4,7 +4,8 @@
 import { useEffect, useState } from "react";
 import Navbar from "@/components/layout/Navbar";
 import Footer from "@/components/layout/Footer";
-import Image from "next/image";
+import SafeImage from "@/components/ui/SafeImage";
+import ErrorFallbackBanner from "@/components/ui/ErrorFallbackBanner";
 import { createClient } from "@/lib/supabase/client";
 import { useAuth } from "@/context/AuthContext";
 import { useFeedback } from "@/context/FeedbackContext";
@@ -43,32 +44,37 @@ export default function ReadyPCsPage() {
   const { showToast } = useFeedback();
   const [pcs, setPcs] = useState<ReadyPC[]>([]);
   const [loading, setLoading] = useState(true);
+  const [fetchError, setFetchError] = useState<string | null>(null);
   const [showSignInPrompt, setShowSignInPrompt] = useState(false);
   const [addingId, setAddingId] = useState<number | null>(null);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
 
-  useEffect(() => {
-    async function fetchPCs() {
-      try {
-        const { data, error } = await supabase
-          .from("ready_pcs")
-          .select("id, name, price, badge, image, specs")
-          .eq("active", true)
-          .order("price", { ascending: true });
+  async function fetchPCs() {
+    setLoading(true);
+    setFetchError(null);
+    try {
+      const { data, error } = await supabase
+        .from("ready_pcs")
+        .select("id, name, price, badge, image, specs")
+        .eq("active", true)
+        .order("price", { ascending: true });
 
-        if (error) {
-          console.error("Failed to fetch ready PCs from Supabase:", error);
-        } else {
-          setPcs((data ?? []) as ReadyPC[]);
-        }
-      } catch (err) {
-        console.error("Failed to fetch ready PCs:", err);
-      } finally {
-        setLoading(false);
+      if (error) {
+        setFetchError(error.message);
+      } else {
+        setPcs((data ?? []) as ReadyPC[]);
       }
+    } catch (err) {
+      setFetchError(err instanceof Error ? err.message : "Failed to load ready PCs.");
+    } finally {
+      setLoading(false);
     }
+  }
 
-    fetchPCs();
+  useEffect(() => {
+    Promise.resolve().then(() => {
+      void fetchPCs();
+    });
   }, []);
 
   async function handleAddToCart(pc: ReadyPC) {
@@ -124,7 +130,14 @@ export default function ReadyPCsPage() {
       </section>
 
       {/* PC Grid - Compact, fits cleanly in viewport */}
-      <section className="mx-auto max-w-7xl px-6 py-6 lg:px-8">
+      <section className="mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:px-8">
+        {fetchError ? (
+          <ErrorFallbackBanner
+            title="Could not load Ready PCs"
+            message={fetchError}
+            onRetry={fetchPCs}
+          />
+        ) : (
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-5">
           {loading ? (
             Array.from({ length: 5 }).map((_, i) => (
@@ -147,7 +160,7 @@ export default function ReadyPCsPage() {
                     </span>
                   )}
                   <div className="relative h-32 w-32">
-                    <Image
+                    <SafeImage
                       src={normalizeImagePath(pc.image)}
                       alt={pc.name}
                       fill
@@ -191,6 +204,7 @@ export default function ReadyPCsPage() {
             </div>
           ))}
         </div>
+        )}
       </section>
 
       {/* Simple Toast */}

@@ -358,7 +358,7 @@ export default function CartPage() {
                 {/* Checkout CTA */}
                 <Link
                   href="/checkout"
-                  className="mt-6 flex w-full items-center justify-center gap-2 rounded-xl bg-red-600 py-4 text-center text-sm font-bold text-white shadow-lg shadow-red-600/30 transition hover:bg-red-700"
+                  className="mt-5 flex w-full items-center justify-center gap-2 rounded-xl bg-red-600 py-2.5 sm:py-3 text-center text-xs sm:text-sm font-bold text-white shadow-lg shadow-red-600/30 transition hover:bg-red-700"
                 >
                   <span>Proceed to Payment</span>
                   <ArrowRight className="h-4 w-4" />

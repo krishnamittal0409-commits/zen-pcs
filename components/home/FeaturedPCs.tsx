@@ -3,7 +3,7 @@
 
 import { useEffect, useState, useRef, useCallback } from "react";
 import Link from "next/link";
-import Image from "next/image";
+import SafeImage from "@/components/ui/SafeImage";
 import { ChevronLeft, ChevronRight, ArrowRight } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 
@@ -206,7 +206,7 @@ export default function FeaturedPCs() {
                     </span>
                   )}
                   <div className="relative h-32 w-32 transition-transform duration-500 group-hover:scale-105">
-                    <Image
+                    <SafeImage
                       src={normalizeImagePath(pc.image)}
                       alt={pc.name}
                       fill
