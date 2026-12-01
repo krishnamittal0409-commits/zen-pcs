@@ -47,6 +47,7 @@ import {
   extractWarrantyMetadata,
 } from "@/lib/warranty";
 import { AUTHENTIC_COMPONENTS, resolveComponentWarranty } from "@/lib/components-data";
+import { MASTER_READY_PCS } from "@/lib/ready-pcs-data";
 import { detectOrderFulfillmentType } from "@/lib/order-pipeline";
 
 const supabase = createClient();
@@ -742,7 +743,43 @@ export default function AdminPage() {
       return;
     }
 
-    setReadyPcs((data ?? []) as ReadyPC[]);
+    const existingRows = (data ?? []) as ReadyPC[];
+    const existingNames = new Set(
+      existingRows.map((p) => p.name.toLowerCase().trim())
+    );
+
+    const missingMasterPcs = MASTER_READY_PCS.filter(
+      (pc) => !existingNames.has(pc.name.toLowerCase().trim())
+    );
+
+    if (missingMasterPcs.length > 0) {
+      const payload = missingMasterPcs.map((pc) => ({
+        name: pc.name,
+        price: pc.price,
+        badge: pc.badge,
+        image: pc.image,
+        specs: pc.specs,
+        active: pc.active,
+      }));
+
+      const { data: insertedData, error: insertError } = await supabase
+        .from("ready_pcs")
+        .insert(payload)
+        .select("*");
+
+      if (!insertError && insertedData) {
+        const merged = [...existingRows, ...(insertedData as ReadyPC[])].sort(
+          (a, b) => a.price - b.price
+        );
+        setReadyPcs(merged);
+        setReadyPcsLoading(false);
+        return;
+      } else if (insertError) {
+        console.warn("Could not auto-sync missing Ready PCs:", insertError.message);
+      }
+    }
+
+    setReadyPcs(existingRows);
     setReadyPcsLoading(false);
   }
 
@@ -2596,17 +2633,30 @@ export default function AdminPage() {
             {/* Ready PCs tab */}
             {activeTab === "readypcs" && (
               <div>
-                <div className="mb-5 flex items-center justify-end">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setShowAddPcForm((prev) => !prev);
-                      setReadyPcsError(null);
-                    }}
-                    className="rounded-lg bg-red-600 px-5 py-2 text-sm font-semibold text-white hover:bg-red-700"
-                  >
-                    {showAddPcForm ? "Cancel" : "+ Add Ready PC"}
-                  </button>
+                <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
+                  <p className="text-xs text-zinc-400">
+                    Showing <strong className="text-white">{readyPcs.length}</strong> Ready PCs synced with Supabase.
+                  </p>
+                  <div className="flex items-center gap-3">
+                    <button
+                      type="button"
+                      onClick={() => fetchReadyPcs()}
+                      className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-700 bg-zinc-900 px-4 py-2 text-xs font-semibold text-zinc-300 transition hover:border-zinc-500 hover:text-white"
+                    >
+                      <RefreshCw className="h-3.5 w-3.5" />
+                      Sync Catalog
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setShowAddPcForm((prev) => !prev);
+                        setReadyPcsError(null);
+                      }}
+                      className="rounded-lg bg-red-600 px-5 py-2 text-sm font-semibold text-white hover:bg-red-700"
+                    >
+                      {showAddPcForm ? "Cancel" : "+ Add Ready PC"}
+                    </button>
+                  </div>
                 </div>
 
                 {readyPcsError && (

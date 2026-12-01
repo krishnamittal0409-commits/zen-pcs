@@ -6,6 +6,7 @@ import Link from "next/link";
 import Image from "next/image";
 import { ChevronLeft, ChevronRight, ArrowRight, Sparkles } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
+import { MASTER_READY_PCS } from "@/lib/ready-pcs-data";
 
 const supabase = createClient();
 
@@ -18,49 +19,8 @@ interface ReadyPC {
   specs: string[];
 }
 
-// Exactly matches your real Supabase `ready_pcs` table rows
-const DATABASE_FALLBACK_PCS: ReadyPC[] = [
-  {
-    id: 1,
-    name: "Zen Starter",
-    price: 74999,
-    badge: "Best Value",
-    image: "/images/pcs/zen-starter.png",
-    specs: ["Ryzen 5 7600", "RTX 4060 8GB", "16GB DDR5 5600MHz", "1TB Gen 4 NVMe SSD"],
-  },
-  {
-    id: 2,
-    name: "Zen Pro",
-    price: 124999,
-    badge: "Best Seller",
-    image: "/images/pcs/zen-pro.png",
-    specs: ["Ryzen 7 7800X3D", "RTX 4070 Super", "32GB DDR5 6000MHz", "2TB Gen 4 NVMe SSD"],
-  },
-  {
-    id: 5,
-    name: "Zen Horizon",
-    price: 349999,
-    badge: "4K Sweet Spot",
-    image: "/images/pcs/zen-horizon.png",
-    specs: ["Ryzen 7 7800X3D", "GeForce RTX 5080 16GB GDDR7", "32GB DDR5 6000MHz EXPO", "2TB Gen 4 NVMe SSD"],
-  },
-  {
-    id: 3,
-    name: "Zen Ultra",
-    price: 949999,
-    badge: "Flagship 4K",
-    image: "/images/pcs/zen-ultra.png",
-    specs: ["Ryzen 9 9900X", "RTX 4090 24GB", "64GB DDR5 RAM", "4TB Gen 5 NVMe SSD"],
-  },
-  {
-    id: 4,
-    name: "Zen Apex",
-    price: 1499999,
-    badge: "Apex Sovereign",
-    image: "/images/pcs/zen-apex.png",
-    specs: ["Ryzen 9 9950X", "Asus Astral RTX 5090", "128GB DDR5 RAM", "4TB PCIe 5.0 NVMe"],
-  },
-];
+// Single source of truth fallback from lib/ready-pcs-data.ts
+const DATABASE_FALLBACK_PCS: ReadyPC[] = MASTER_READY_PCS;
 
 function formatPrice(value: number): string {
   return new Intl.NumberFormat("en-IN", {
