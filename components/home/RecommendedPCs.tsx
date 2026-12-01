@@ -199,21 +199,21 @@ export default function RecommendedPCs() {
   }
 
   return (
-    <section className="border-t border-zinc-900 bg-zinc-950/60 px-6 py-12 lg:px-8">
+    <section className="border-t border-zinc-900 bg-zinc-950/60 px-6 py-8 lg:px-8">
       <div className="mx-auto max-w-7xl">
         {/* Section Header */}
-        <div className="mb-6 flex flex-col gap-3 md:flex-row md:items-end md:justify-between">
+        <div className="mb-4 flex flex-col gap-2 md:flex-row md:items-end md:justify-between">
           <div>
-            <div className="inline-flex items-center gap-2 rounded-full border border-red-500/30 bg-red-600/10 px-3 py-1 text-[11px] font-bold uppercase tracking-widest text-red-400">
-              <Sparkles className="h-3.5 w-3.5" />
+            <div className="inline-flex items-center gap-1.5 rounded-full border border-red-500/30 bg-red-600/10 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-widest text-red-400">
+              <Sparkles className="h-3 w-3" />
               <span>Beginner-Friendly Guide</span>
             </div>
-            <h2 className="mt-3 text-3xl font-black tracking-tight text-white sm:text-4xl">
+            <h2 className="mt-1.5 text-2xl font-black tracking-tight text-white sm:text-3xl">
               Not Sure What to Buy?{" "}
               <span className="text-red-500">Pick by Use Case</span>
             </h2>
-            <p className="mt-2 max-w-2xl text-sm text-zinc-400">
-              Zero hardware knowledge needed. Tell us what you want to use your PC for, and we&apos;ll match you with a live, ready-to-ship system from our catalog.
+            <p className="mt-1 max-w-2xl text-xs text-zinc-400">
+              Zero hardware knowledge needed. Pick what you want to use your PC for, and we&apos;ll match you with a ready-to-ship system.
             </p>
           </div>
 
@@ -227,7 +227,7 @@ export default function RecommendedPCs() {
         </div>
 
         {/* Use-Case Selector Tabs */}
-        <div className="mb-5 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="mb-4 grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
           {USE_CASE_GUIDES.map((guide) => {
             const Icon = getTabIcon(guide.id);
             const matchedPc = resolvePcForGuide(guide);
@@ -238,20 +238,20 @@ export default function RecommendedPCs() {
                 key={guide.id}
                 type="button"
                 onClick={() => setSelectedId(guide.id)}
-                className={`flex items-center gap-3 rounded-2xl border p-4 text-left transition ${
+                className={`flex items-center gap-2.5 rounded-xl border p-3 text-left transition ${
                   isSelected
                     ? "border-red-600 bg-red-600/10 shadow-lg shadow-red-950/20"
                     : "border-zinc-800 bg-zinc-900/40 hover:border-zinc-700 hover:bg-zinc-900/80"
                 }`}
               >
                 <div
-                  className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border ${
+                  className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border ${
                     isSelected
                       ? "border-red-500/40 bg-red-600 text-white"
                       : "border-zinc-800 bg-zinc-950 text-zinc-400"
                   }`}
                 >
-                  <Icon className="h-5 w-5" />
+                  <Icon className="h-4 w-4" />
                 </div>
                 <div className="min-w-0">
                   <span className="block truncate text-xs font-bold text-white">
@@ -272,108 +272,106 @@ export default function RecommendedPCs() {
 
         {/* Active Recommendation Spotlight Card */}
         {loading ? (
-          <div className="h-72 animate-pulse rounded-3xl border border-zinc-800 bg-zinc-950" />
+          <div className="h-60 animate-pulse rounded-2xl border border-zinc-800 bg-zinc-950" />
         ) : activePc ? (
-          <div className="overflow-hidden rounded-3xl border border-zinc-800 bg-zinc-950 shadow-2xl">
-            <div className="grid grid-cols-1 items-center gap-6 p-5 sm:p-7 lg:grid-cols-12">
+          <div className="overflow-hidden rounded-2xl border border-zinc-800 bg-zinc-950 shadow-2xl">
+            <div className="grid grid-cols-1 items-center gap-5 p-4 sm:p-5 lg:grid-cols-12">
               {/* Left: PC Image */}
-              <div className="relative flex h-48 items-center justify-center rounded-2xl border border-zinc-800/80 bg-zinc-900/40 p-4 sm:h-56 lg:col-span-5">
+              <div className="relative flex h-40 items-center justify-center rounded-xl border border-zinc-800/80 bg-zinc-900/40 p-3 sm:h-44 lg:col-span-4">
                 {activePc.badge && (
-                  <span className="absolute top-4 left-4 rounded-full border border-red-500/30 bg-red-600/20 px-3 py-1 text-[10px] font-bold uppercase tracking-wider text-red-400">
+                  <span className="absolute top-3 left-3 rounded-full border border-red-500/30 bg-red-600/20 px-2.5 py-0.5 text-[9px] font-bold uppercase tracking-wider text-red-400">
                     {activePc.badge}
                   </span>
                 )}
                 <Image
                   src={normalizeImagePath(activePc.image)}
                   alt={activePc.name}
-                  width={260}
-                  height={260}
+                  width={180}
+                  height={180}
                   className="h-full w-auto object-contain"
                 />
               </div>
 
               {/* Right: Plain-English Breakdown */}
-              <div className="space-y-5 lg:col-span-7">
+              <div className="space-y-3 lg:col-span-8">
                 <div>
-                  <span className="text-xs font-bold uppercase tracking-wider text-zinc-500">
+                  <span className="text-[10px] font-bold uppercase tracking-wider text-zinc-500">
                     Recommended For: {activeGuide.audience}
                   </span>
-                  <div className="mt-1 flex flex-wrap items-baseline justify-between gap-2">
-                    <h3 className="text-2xl font-black text-white sm:text-3xl">
+                  <div className="mt-0.5 flex flex-wrap items-baseline justify-between gap-2">
+                    <h3 className="text-xl font-black text-white sm:text-2xl">
                       {activePc.name}
                     </h3>
-                    <span className="text-2xl font-black text-red-500">
+                    <span className="text-xl font-black text-red-500">
                       {formatPrice(activePc.price)}
                     </span>
                   </div>
-                  <p className="mt-2 text-sm font-semibold text-zinc-200">
+                  <p className="mt-1 text-xs font-semibold text-zinc-200">
                     {activeGuide.headline}
                   </p>
-                  <p className="mt-2 text-xs leading-relaxed text-zinc-400">
+                  <p className="mt-1 text-[11px] leading-relaxed text-zinc-400">
                     {activeGuide.plainEnglishSummary}
                   </p>
                 </div>
 
                 {/* Plain-English Highlights */}
-                <div className="space-y-2 border-y border-zinc-800/80 py-4">
+                <div className="grid grid-cols-1 gap-1.5 border-y border-zinc-800/80 py-2.5 sm:grid-cols-3">
                   {activeGuide.highlights.map((item) => (
-                    <div key={item} className="flex items-center gap-2.5 text-xs text-zinc-300">
-                      <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-400" />
+                    <div key={item} className="flex items-start gap-1.5 text-[11px] text-zinc-300">
+                      <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-400" />
                       <span>{item}</span>
                     </div>
                   ))}
                 </div>
 
-                {/* Good For Pills */}
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className="text-[11px] font-bold uppercase tracking-wider text-zinc-500">
-                    Great for:
-                  </span>
-                  {activeGuide.goodFor.map((tag) => (
-                    <span
-                      key={tag}
-                      className="rounded-lg border border-zinc-800 bg-zinc-900 px-2.5 py-1 text-[11px] font-medium text-zinc-300"
+                {/* Actions & Good For Pills */}
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={handleQuickAdd}
+                      disabled={adding}
+                      className="inline-flex items-center gap-2 rounded-xl bg-red-600 px-5 py-2.5 text-xs font-bold text-white shadow-lg shadow-red-950/40 transition hover:bg-red-700 disabled:opacity-60"
                     >
-                      {tag}
-                    </span>
-                  ))}
-                </div>
+                      <ShoppingCart className="h-3.5 w-3.5" />
+                      <span>
+                        {adding
+                          ? "Adding to Cart..."
+                          : user
+                          ? `Buy ${activePc.name} (${formatPrice(activePc.price)})`
+                          : `Sign In & Buy ${activePc.name}`}
+                      </span>
+                    </button>
 
-                {/* Actions */}
-                <div className="flex flex-wrap items-center gap-3 pt-1">
-                  <button
-                    type="button"
-                    onClick={handleQuickAdd}
-                    disabled={adding}
-                    className="inline-flex items-center gap-2 rounded-xl bg-red-600 px-6 py-3 text-xs font-bold text-white shadow-lg shadow-red-950/40 transition hover:bg-red-700 disabled:opacity-60"
-                  >
-                    <ShoppingCart className="h-4 w-4" />
-                    <span>
-                      {adding
-                        ? "Adding to Cart..."
-                        : user
-                        ? `Buy ${activePc.name} (${formatPrice(activePc.price)})`
-                        : `Sign In & Buy ${activePc.name}`}
-                    </span>
-                  </button>
-
-                  <Link
-                    href="/ready-pcs"
-                    className="inline-flex items-center gap-1.5 rounded-xl border border-zinc-800 bg-zinc-900 px-5 py-3 text-xs font-bold text-zinc-300 transition hover:border-zinc-700 hover:text-white"
-                  >
-                    <span>View Specs</span>
-                    <ArrowRight className="h-3.5 w-3.5" />
-                  </Link>
-
-                  {addedMsg && (
                     <Link
-                      href="/cart"
-                      className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-500/40 bg-emerald-950/40 px-4 py-2.5 text-xs font-bold text-emerald-300 hover:bg-emerald-900/40"
+                      href="/ready-pcs"
+                      className="inline-flex items-center gap-1.5 rounded-xl border border-zinc-800 bg-zinc-900 px-4 py-2.5 text-xs font-bold text-zinc-300 transition hover:border-zinc-700 hover:text-white"
                     >
-                      <CheckCircle2 className="h-3.5 w-3.5" />
-                      <span>{addedMsg} View Cart →</span>
+                      <span>View Specs</span>
+                      <ArrowRight className="h-3.5 w-3.5" />
                     </Link>
-                  )}
+
+                    {addedMsg && (
+                      <Link
+                        href="/cart"
+                        className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-500/40 bg-emerald-950/40 px-3 py-2 text-xs font-bold text-emerald-300 hover:bg-emerald-900/40"
+                      >
+                        <CheckCircle2 className="h-3.5 w-3.5" />
+                        <span>{addedMsg} View Cart →</span>
+                      </Link>
+                    )}
+                  </div>
+
+                  <div className="hidden xl:flex items-center gap-1.5">
+                    {activeGuide.goodFor.map((tag) => (
+                      <span
+                        key={tag}
+                        className="rounded-md border border-zinc-800 bg-zinc-900 px-2 py-0.5 text-[10px] font-medium text-zinc-400"
+                      >
+                        {tag}
+                      </span>
+                    ))}
+                  </div>
                 </div>
               </div>
             </div>

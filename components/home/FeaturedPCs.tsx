@@ -110,13 +110,13 @@ export default function FeaturedPCs() {
   };
 
   return (
-    <section className="relative overflow-hidden bg-gradient-to-b from-black via-zinc-950 to-black px-6 py-12 lg:px-8">
+    <section className="relative overflow-hidden bg-gradient-to-b from-black via-zinc-950 to-black px-6 py-8 lg:px-8">
       {/* Background Ambient Glow */}
       <div className="pointer-events-none absolute top-1/2 left-1/4 h-96 w-96 -translate-y-1/2 rounded-full bg-[radial-gradient(circle,rgba(220,38,38,0.08)_0%,transparent_70%)]" />
 
       <div className="mx-auto max-w-7xl">
         {/* Header with Title and Scroll Arrows */}
-        <div className="mb-6 flex flex-col items-start justify-between gap-4 sm:flex-row sm:items-end">
+        <div className="mb-4 flex flex-col items-start justify-between gap-4 sm:flex-row sm:items-end">
           <div>
             <div className="flex items-center gap-2 mb-2">
               <span className="h-1.5 w-1.5 rounded-full bg-red-500 animate-pulse" />
