@@ -22,9 +22,10 @@ import {
   ExternalLink,
   AlertTriangle,
   FileText,
+  MessageSquare,
 } from "lucide-react";
 import { calculateWarrantyRecord, WarrantyRecord } from "@/lib/warranty";
-import { getOrderStageProgress } from "@/lib/order-pipeline";
+import { getOrderStageProgress, extractCustomOrderMessage } from "@/lib/order-pipeline";
 import dynamic from "next/dynamic";
 
 const InvoiceView = dynamic(() => import("@/components/invoice/InvoiceView"), { ssr: false });
@@ -390,6 +391,7 @@ export default function OrdersPage() {
                 pipelineTitle,
                 pipelineNote,
               } = getOrderStageProgress(order.status, order.items, order.customer_address || "");
+              const customMessage = extractCustomOrderMessage(order.customer_address || "");
               const warranty = calculateWarrantyRecord(order);
 
               return (
@@ -534,6 +536,18 @@ export default function OrdersPage() {
                         );
                       })}
                     </div>
+
+                    {customMessage && (
+                      <div className="mt-4 flex items-start gap-2.5 rounded-xl border border-amber-500/30 bg-amber-950/20 p-3.5 text-xs">
+                        <MessageSquare className="mt-0.5 h-4 w-4 shrink-0 text-amber-400" />
+                        <div>
+                          <span className="block text-[10px] font-bold uppercase tracking-wider text-amber-400">
+                            Custom Order Message / Lab Update
+                          </span>
+                          <p className="mt-0.5 text-zinc-200 leading-relaxed">{customMessage}</p>
+                        </div>
+                      </div>
+                    )}
                   </div>
 
                   {/* Warranty & Protection Card */}

@@ -32,6 +32,7 @@ import {
   getSavedAddress,
   saveAddressToStorage,
 } from "@/lib/address";
+import { detectOrderFulfillmentType, injectCustomOrderMessage } from "@/lib/order-pipeline";
 
 const supabase = createClient();
 
@@ -123,6 +124,7 @@ export default function CheckoutPage() {
   const [saveToProfile, setSaveToProfile] = useState<boolean>(true);
   const [savedAddress, setSavedAddress] = useState<AddressData | null>(null);
   const [isUsingSaved, setIsUsingSaved] = useState<boolean>(false);
+  const [customOrderNote, setCustomOrderNote] = useState<string>("");
   const [formError, setFormError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -202,6 +204,10 @@ export default function CheckoutPage() {
     setPlacingOrder(true);
 
     const formattedAddress = formatDeliveryAddress(address);
+    const fullAddressPayload = injectCustomOrderMessage(
+      `${formattedAddress}\n\n[Payment: Cash on Delivery / Pay on Setup]`,
+      customOrderNote
+    );
 
     const { data: order, error: orderError } = await supabase
       .from("orders")
@@ -211,7 +217,7 @@ export default function CheckoutPage() {
         status: "Pending (Cash on Delivery)",
         customer_name: address.fullName.trim(),
         customer_phone: address.phone.trim(),
-        customer_address: `${formattedAddress}\n\n[Payment: Cash on Delivery / Pay on Setup]`,
+        customer_address: fullAddressPayload,
       })
       .select()
       .single();
@@ -359,7 +365,10 @@ export default function CheckoutPage() {
                 status: "Paid (Online - Razorpay)",
                 customer_name: address.fullName.trim(),
                 customer_phone: address.phone.trim(),
-                customer_address: `${formattedAddress}\n\n[Payment: Paid Online via Razorpay (Test API) | Payment ID: ${response.razorpay_payment_id} | Order ID: ${response.razorpay_order_id}]`,
+                customer_address: injectCustomOrderMessage(
+                  `${formattedAddress}\n\n[Payment: Paid Online via Razorpay (Test API) | Payment ID: ${response.razorpay_payment_id} | Order ID: ${response.razorpay_order_id}]`,
+                  customOrderNote
+                ),
               })
               .select()
               .single();
@@ -795,6 +804,21 @@ export default function CheckoutPage() {
                     <p className="mt-1 font-mono text-[11px] text-zinc-300 leading-relaxed">
                       {formatDeliveryAddress(address)}
                     </p>
+                  </div>
+                )}
+
+                {detectOrderFulfillmentType(items) === "custom_build" && (
+                  <div className="mt-4 rounded-xl border border-amber-500/30 bg-amber-950/15 p-4">
+                    <label className="mb-1.5 block text-xs font-bold uppercase tracking-wider text-amber-400">
+                      Custom Build Message / Assembly Instructions (Optional)
+                    </label>
+                    <input
+                      type="text"
+                      value={customOrderNote}
+                      onChange={(e) => setCustomOrderNote(e.target.value)}
+                      placeholder="e.g. Enable EXPO/XMP profile, all-black cable routing, custom fan curve"
+                      className="w-full rounded-xl border border-zinc-800 bg-black/90 px-4 py-2.5 text-xs text-white placeholder-zinc-600 outline-none focus:border-amber-500"
+                    />
                   </div>
                 )}
               </div>

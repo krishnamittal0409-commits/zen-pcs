@@ -47,7 +47,12 @@ import {
   extractWarrantyMetadata,
 } from "@/lib/warranty";
 import { resolveComponentWarranty } from "@/lib/component-warranty";
-import { detectOrderFulfillmentType } from "@/lib/order-pipeline";
+import {
+  detectOrderFulfillmentType,
+  extractCustomOrderMessage,
+  injectCustomOrderMessage,
+  stripOrderMetadata,
+} from "@/lib/order-pipeline";
 
 const supabase = createClient();
 
@@ -205,7 +210,15 @@ const ORDER_STATUSES = [
   "Completed",
   "Cancelled",
 ];
-const SUBMISSION_STATUSES = ["pending review", "approved", "rejected", "completed"];
+const SUBMISSION_STATUSES = [
+  "pending review",
+  "approved",
+  "assembling",
+  "stress testing",
+  "shipped",
+  "completed",
+  "rejected",
+];
 
 function formatPrice(value: number): string {
   return new Intl.NumberFormat("en-IN", {
@@ -284,6 +297,9 @@ export default function AdminPage() {
   const [ordersLoading, setOrdersLoading] = useState(true);
   const [ordersSearch, setOrdersSearch] = useState("");
   const [ordersStatusFilter, setOrdersStatusFilter] = useState("all");
+  const [customMessageInputs, setCustomMessageInputs] = useState<Record<number, string>>({});
+  const [savingCustomMsgId, setSavingCustomMsgId] = useState<number | null>(null);
+  const [savedCustomMsgId, setSavedCustomMsgId] = useState<number | null>(null);
 
   // Warranties & filtering state
   const [warrantyFilter, setWarrantyFilter] = useState<
@@ -424,6 +440,29 @@ export default function AdminPage() {
     setOrders((prev) =>
       prev.map((o) => (o.id === orderId ? { ...o, status: newStatus } : o))
     );
+  }
+
+  async function saveCustomOrderMessage(orderId: number, currentAddress: string, message: string) {
+    setSavingCustomMsgId(orderId);
+    const updatedAddress = injectCustomOrderMessage(currentAddress, message);
+
+    const { error } = await supabase
+      .from("orders")
+      .update({ customer_address: updatedAddress })
+      .eq("id", orderId);
+
+    setSavingCustomMsgId(null);
+
+    if (error) {
+      alert("Couldn't save custom order message: " + error.message);
+      return;
+    }
+
+    setOrders((prev) =>
+      prev.map((o) => (o.id === orderId ? { ...o, customer_address: updatedAddress } : o))
+    );
+    setSavedCustomMsgId(orderId);
+    setTimeout(() => setSavedCustomMsgId((prev) => (prev === orderId ? null : prev)), 2500);
   }
 
   async function recordServiceCompleted(orderId: number) {
@@ -1210,10 +1249,16 @@ export default function AdminPage() {
                       fulfillmentType === "custom_build"
                         ? ORDER_STATUSES
                         : ORDER_STATUSES.filter(
-                            (s) =>
-                              s === order.status ||
-                              (!s.includes("Assembly") && !s.includes("Stress Test"))
+                            (s) => !s.includes("Assembly") && !s.includes("Stress Test")
                           );
+                    const currentDropdownStatus = allowedStatuses.includes(order.status)
+                      ? order.status
+                      : "Confirmed";
+                    const existingCustomMsg = extractCustomOrderMessage(order.customer_address || "");
+                    const draftCustomMsg =
+                      customMessageInputs[order.id] !== undefined
+                        ? customMessageInputs[order.id]
+                        : existingCustomMsg;
 
                     return (
                       <div
@@ -1252,10 +1297,10 @@ export default function AdminPage() {
 
                           <div className="flex items-center gap-3">
                             <select
-                              value={order.status}
+                              value={currentDropdownStatus}
                               onChange={(e) => updateOrderStatus(order.id, e.target.value)}
                               className={`rounded-full border px-4 py-1.5 text-xs font-medium ${orderStatusColor(
-                                order.status
+                                currentDropdownStatus
                               )}`}
                             >
                               {allowedStatuses.map((s) => (
@@ -1284,8 +1329,73 @@ export default function AdminPage() {
                             Delivery Address
                           </p>
                           <p className="mb-4 text-xs text-zinc-400 whitespace-pre-line">
-                            {order.customer_address}
+                            {stripOrderMetadata(order.customer_address || "")}
                           </p>
+
+                          {fulfillmentType === "custom_build" && (
+                            <div className="mb-4 rounded-xl border border-amber-500/25 bg-amber-950/15 p-3.5">
+                              <div className="mb-2 flex items-center justify-between gap-2">
+                                <span className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-amber-400">
+                                  <MessageSquare className="h-3.5 w-3.5" />
+                                  Custom Order Message (Visible to Customer)
+                                </span>
+                                {savedCustomMsgId === order.id && (
+                                  <span className="text-[11px] font-semibold text-emerald-400">
+                                    ✓ Saved
+                                  </span>
+                                )}
+                              </div>
+                              <div className="flex flex-col gap-2 sm:flex-row">
+                                <input
+                                  type="text"
+                                  value={draftCustomMsg}
+                                  onChange={(e) =>
+                                    setCustomMessageInputs((prev) => ({
+                                      ...prev,
+                                      [order.id]: e.target.value,
+                                    }))
+                                  }
+                                  placeholder="e.g. Cleanroom wiring complete — starting 48h FurMark stress test"
+                                  className="flex-1 rounded-lg border border-zinc-800 bg-black px-3 py-2 text-xs text-white placeholder-zinc-600 outline-none focus:border-amber-500"
+                                />
+                                <button
+                                  type="button"
+                                  disabled={savingCustomMsgId === order.id}
+                                  onClick={() =>
+                                    saveCustomOrderMessage(
+                                      order.id,
+                                      order.customer_address || "",
+                                      draftCustomMsg
+                                    )
+                                  }
+                                  className="shrink-0 rounded-lg bg-amber-600 px-3.5 py-2 text-xs font-bold text-white transition hover:bg-amber-500 disabled:opacity-50"
+                                >
+                                  {savingCustomMsgId === order.id ? "Saving..." : "Save Message"}
+                                </button>
+                              </div>
+                              <div className="mt-2 flex flex-wrap gap-1.5">
+                                {[
+                                  "Parts allocated — cleanroom wiring in progress",
+                                  "48h thermal stress test & MemTest86 running",
+                                  "Benchmarked & ready for white-glove delivery",
+                                ].map((preset) => (
+                                  <button
+                                    key={preset}
+                                    type="button"
+                                    onClick={() =>
+                                      setCustomMessageInputs((prev) => ({
+                                        ...prev,
+                                        [order.id]: preset,
+                                      }))
+                                    }
+                                    className="rounded-md border border-zinc-800 bg-zinc-900/80 px-2 py-0.5 text-[10px] text-zinc-400 hover:border-amber-500/40 hover:text-zinc-200"
+                                  >
+                                    + {preset}
+                                  </button>
+                                ))}
+                              </div>
+                            </div>
+                          )}
 
                           <div className="space-y-2">
                             {order.items.map((item) => (

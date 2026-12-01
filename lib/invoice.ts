@@ -68,7 +68,10 @@ export function parsePaymentMetadata(addressString: string = ""): {
   paymentMode: string;
 } {
   const parts = addressString.split(/\[Payment:\s*/i);
-  const cleanAddress = (parts[0] || "").trim();
+  const cleanAddress = (parts[0] || "")
+    .replace(/\s*\[Warranty:\s*\{[\s\S]*?\}\s*\]/gi, "")
+    .replace(/\s*\[CustomMsg:\s*"(?:\\.|[^"\\])*"\s*\]/g, "")
+    .trim();
 
   let paymentId: string | undefined;
   let orderRef: string | undefined;

@@ -202,3 +202,39 @@ export function getOrderStageProgress(
     pipelineNote,
   };
 }
+
+/**
+ * Extracts optional [CustomMsg: "..."] stored inside customer_address.
+ */
+export function extractCustomOrderMessage(addressText: string = ""): string {
+  try {
+    const match = addressText.match(/\[CustomMsg:\s*("(?:\\.|[^"\\])*")\s*\]/);
+    if (match && match[1]) {
+      return JSON.parse(match[1]);
+    }
+  } catch {
+    // ignore malformed metadata
+  }
+  return "";
+}
+
+/**
+ * Injects, updates, or removes [CustomMsg: "..."] inside customer_address.
+ */
+export function injectCustomOrderMessage(addressText: string = "", message: string): string {
+  const cleaned = addressText.replace(/\s*\[CustomMsg:\s*"(?:\\.|[^"\\])*"\s*\]/g, "").trim();
+  const trimmed = message.trim();
+  if (!trimmed) return cleaned;
+  return `${cleaned}\n\n[CustomMsg: ${JSON.stringify(trimmed)}]`;
+}
+
+/**
+ * Strips [Payment: ...], [Warranty: ...], and [CustomMsg: ...] blocks for clean display.
+ */
+export function stripOrderMetadata(addressText: string = ""): string {
+  return addressText
+    .replace(/\s*\[Payment:[\s\S]*?\]/gi, "")
+    .replace(/\s*\[Warranty:\s*\{[\s\S]*?\}\s*\]/gi, "")
+    .replace(/\s*\[CustomMsg:\s*"(?:\\.|[^"\\])*"\s*\]/g, "")
+    .trim();
+}
