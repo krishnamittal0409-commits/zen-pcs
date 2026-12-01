@@ -7,6 +7,9 @@ import Footer from "@/components/layout/Footer";
 import Image from "next/image";
 import { createClient } from "@/lib/supabase/client";
 import { useAuth } from "@/context/AuthContext";
+import { useFeedback } from "@/context/FeedbackContext";
+import { addOrIncrementCartItem } from "@/lib/cart";
+import SignInPromptModal from "@/components/ui/SignInPromptModal";
 import { ShoppingCart } from "lucide-react";
 
 const supabase = createClient();
@@ -37,7 +40,9 @@ function normalizeImagePath(path: string | null): string {
 
 export default function ReadyPCsPage() {
   const { user, signInWithGoogle } = useAuth();
+  const { showToast } = useFeedback();
   const [pcs, setPcs] = useState<ReadyPC[]>([]);
+  const [loading, setLoading] = useState(true);
   const [showSignInPrompt, setShowSignInPrompt] = useState(false);
   const [addingId, setAddingId] = useState<number | null>(null);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
@@ -58,6 +63,8 @@ export default function ReadyPCsPage() {
         }
       } catch (err) {
         console.error("Failed to fetch ready PCs:", err);
+      } finally {
+        setLoading(false);
       }
     }
 
@@ -73,34 +80,17 @@ export default function ReadyPCsPage() {
     setAddingId(pc.id);
 
     try {
-      const { data: existing } = await supabase
-        .from("cart_items")
-        .select("id, quantity")
-        .eq("user_id", user.id)
-        .eq("name", pc.name)
-        .maybeSingle();
+      const { ok, error } = await addOrIncrementCartItem(supabase, {
+        userId: user.id,
+        name: pc.name,
+        price: pc.price,
+        image: pc.image,
+        quantity: 1,
+      });
 
-      if (existing) {
-        const { error: updateErr } = await supabase
-          .from("cart_items")
-          .update({ quantity: existing.quantity + 1 })
-          .eq("id", existing.id);
-        if (updateErr) {
-          alert("Couldn't update cart: " + updateErr.message);
-          return;
-        }
-      } else {
-        const { error: insertError } = await supabase.from("cart_items").insert({
-          user_id: user.id,
-          name: pc.name,
-          price: pc.price,
-          quantity: 1,
-        });
-
-        if (insertError) {
-          alert("Couldn't add to cart: " + insertError.message);
-          return;
-        }
+      if (!ok) {
+        showToast("Couldn't add to cart: " + (error || "Unknown error"), "error");
+        return;
       }
 
       if (typeof window !== "undefined") window.dispatchEvent(new Event("zen-cart-updated"));
@@ -136,7 +126,14 @@ export default function ReadyPCsPage() {
       {/* PC Grid - Compact, fits cleanly in viewport */}
       <section className="mx-auto max-w-7xl px-6 py-6 lg:px-8">
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-5">
-          {pcs.map((pc) => (
+          {loading ? (
+            Array.from({ length: 5 }).map((_, i) => (
+              <div
+                key={i}
+                className="h-80 animate-pulse rounded-2xl border border-zinc-800 bg-zinc-900/50 p-4"
+              />
+            ))
+          ) : pcs.map((pc) => (
             <div
               key={`${pc.id}-${pc.name}`}
               className="flex flex-col justify-between overflow-hidden rounded-2xl border border-zinc-800 bg-zinc-900/60 p-4 transition hover:border-zinc-700"
@@ -203,38 +200,13 @@ export default function ReadyPCsPage() {
         </div>
       )}
 
-      {/* Sign-In Prompt Modal */}
-      {showSignInPrompt && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 px-4">
-          <div className="w-full max-w-sm rounded-2xl border border-zinc-800 bg-zinc-900 p-6">
-            <h3 className="text-base font-bold text-white">
-              Sign in to continue
-            </h3>
-            <p className="mt-2 text-xs text-zinc-400">
-              Sign in with your Google account to add this system to your cart.
-            </p>
-            <div className="mt-5 flex justify-end gap-3">
-              <button
-                type="button"
-                onClick={() => setShowSignInPrompt(false)}
-                className="rounded-lg border border-zinc-800 px-3 py-1.5 text-xs text-zinc-400 hover:text-white"
-              >
-                Cancel
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  signInWithGoogle();
-                  setShowSignInPrompt(false);
-                }}
-                className="rounded-lg bg-red-600 px-4 py-1.5 text-xs font-bold text-white hover:bg-red-700"
-              >
-                Sign In
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+      <SignInPromptModal
+        open={showSignInPrompt}
+        onClose={() => setShowSignInPrompt(false)}
+        onSignIn={signInWithGoogle}
+        title="Sign in to continue"
+        description="Sign in with your Google account to add this system to your cart."
+      />
 
       <Footer />
     </main>

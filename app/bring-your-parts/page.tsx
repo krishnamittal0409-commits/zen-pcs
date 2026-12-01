@@ -8,6 +8,7 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
 import { useAuth } from "@/context/AuthContext";
+import { useFeedback } from "@/context/FeedbackContext";
 import {
   Wrench,
   Plus,
@@ -64,6 +65,7 @@ const ASSEMBLY_FEE = 5000;
 
 export default function BringYourOwnPartsPage() {
   const { user, signInWithGoogle } = useAuth();
+  const { showToast } = useFeedback();
   const router = useRouter();
   const [payingSubId, setPayingSubId] = useState<number | null>(null);
 
@@ -176,7 +178,7 @@ export default function BringYourOwnPartsPage() {
 
       if (cartErr) {
         setPayingSubId(null);
-        alert("Could not add BYOP service to checkout: " + cartErr.message);
+        showToast("Could not add BYOP service to checkout: " + cartErr.message, "error");
         return;
       }
     }

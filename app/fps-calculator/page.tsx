@@ -87,6 +87,7 @@ const GAMES = [
 export default function FpsCalculatorPage() {
   const [cpus, setCpus] = useState<Component[]>([]);
   const [gpus, setGpus] = useState<Component[]>([]);
+  const [loading, setLoading] = useState(true);
 
   const [selectedCpuId, setSelectedCpuId] = useState<number | null>(null);
   const [selectedGpuId, setSelectedGpuId] = useState<number | null>(null);
@@ -121,6 +122,7 @@ export default function FpsCalculatorPage() {
 
       setSelectedGpuId((prev) => prev ?? gpuList[0]?.id ?? null);
       setSelectedCpuId((prev) => prev ?? cpuList[0]?.id ?? null);
+      setLoading(false);
     }
 
     fetchInventory();
@@ -222,6 +224,12 @@ export default function FpsCalculatorPage() {
               </h2>
 
               <div className="mt-5 space-y-5">
+                {loading && (
+                  <div className="space-y-3 animate-pulse">
+                    <div className="h-10 rounded-xl bg-zinc-800/80" />
+                    <div className="h-10 rounded-xl bg-zinc-800/80" />
+                  </div>
+                )}
                 {/* Graphics Card */}
                 <div>
                   <label className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-zinc-400">

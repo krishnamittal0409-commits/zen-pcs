@@ -7,6 +7,7 @@ import Navbar from "@/components/layout/Navbar";
 import Footer from "@/components/layout/Footer";
 import { createClient } from "@/lib/supabase/client";
 import { useAuth } from "@/context/AuthContext";
+import { useFeedback } from "@/context/FeedbackContext";
 import Link from "next/link";
 import Script from "next/script";
 import {
@@ -112,6 +113,7 @@ function loadRazorpayScript(): Promise<boolean> {
 
 export default function CheckoutPage() {
   const { user, loading: authLoading } = useAuth();
+  const { showToast } = useFeedback();
   const router = useRouter();
 
   const [items, setItems] = useState<CartItem[]>([]);
@@ -282,7 +284,7 @@ export default function CheckoutPage() {
 
     if (orderError || !order) {
       setPlacingOrder(false);
-      alert("Couldn't place order: " + (orderError?.message ?? "unknown error"));
+      showToast("Couldn't place order: " + (orderError?.message ?? "unknown error"), "error");
       return;
     }
 
@@ -299,7 +301,7 @@ export default function CheckoutPage() {
 
     if (itemsError) {
       setPlacingOrder(false);
-      alert("Order created, but couldn't save items: " + itemsError.message);
+      showToast("Order created, but couldn't save items: " + itemsError.message, "error");
       return;
     }
 
@@ -410,7 +412,7 @@ export default function CheckoutPage() {
             const verifyData = await verifyRes.json();
 
             if (!verifyData.verified) {
-              alert("Payment verification failed: " + (verifyData.error || "Invalid signature"));
+              showToast("Payment verification failed: " + (verifyData.error || "Invalid signature"), "error");
               setPlacingOrder(false);
               return;
             }
@@ -435,7 +437,7 @@ export default function CheckoutPage() {
               .single();
 
             if (orderError || !order) {
-              alert("Payment was successful, but could not save order: " + (orderError?.message ?? "unknown error"));
+              showToast("Payment was successful, but could not save order: " + (orderError?.message ?? "unknown error"), "error");
               setPlacingOrder(false);
               return;
             }
@@ -464,7 +466,7 @@ export default function CheckoutPage() {
             router.push(`/order-confirmation?order=${order.id}&payment=online&payment_id=${response.razorpay_payment_id}`);
           } catch (err: unknown) {
             const msg = err instanceof Error ? err.message : "Error finalizing order";
-            alert("Error finalizing order: " + msg);
+            showToast("Error finalizing order: " + msg, "error");
             setPlacingOrder(false);
           }
         },
@@ -472,7 +474,7 @@ export default function CheckoutPage() {
 
       const rzp = new window.Razorpay(options);
       rzp.on("payment.failed", (failResponse) => {
-        alert("Payment Failed: " + (failResponse.error?.description || "Transaction cancelled"));
+        showToast("Payment Failed: " + (failResponse.error?.description || "Transaction cancelled"), "error");
         setPlacingOrder(false);
       });
       rzp.open();

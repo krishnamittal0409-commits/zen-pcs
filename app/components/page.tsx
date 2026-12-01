@@ -6,6 +6,9 @@ import Navbar from "@/components/layout/Navbar";
 import Footer from "@/components/layout/Footer";
 import { createClient } from "@/lib/supabase/client";
 import { useAuth } from "@/context/AuthContext";
+import { useFeedback } from "@/context/FeedbackContext";
+import { addOrIncrementCartItem } from "@/lib/cart";
+import SignInPromptModal from "@/components/ui/SignInPromptModal";
 import { resolveComponentWarranty } from "@/lib/component-warranty";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -84,6 +87,7 @@ const CATEGORY_TABS: {
 export default function ComponentsStorePage() {
   const router = useRouter();
   const { user, signInWithGoogle } = useAuth();
+  const { showToast } = useFeedback();
 
   const [items, setItems] = useState<ComponentItem[]>([]);
   const [loading, setLoading] = useState(true);
@@ -251,38 +255,23 @@ export default function ComponentsStorePage() {
     const qty = quantities[item.id] || 1;
 
     try {
-      // Check if item already exists in cart for this user
-      const { data: existing } = await supabase
-        .from("cart_items")
-        .select("id, quantity")
-        .eq("user_id", user.id)
-        .eq("name", item.name)
-        .maybeSingle();
+      const { ok, capped, error } = await addOrIncrementCartItem(supabase, {
+        userId: user.id,
+        name: item.name,
+        price: item.price,
+        image: item.image_url,
+        quantity: qty,
+        maxStock: item.stock,
+      });
 
-      if (existing) {
-        const newQty = Math.min(item.stock, existing.quantity + qty);
-        if (existing.quantity >= item.stock) {
-          setToastMessage(`Maximum available stock (${item.stock}) already in cart.`);
+      if (!ok) {
+        if (capped && error) {
+          setToastMessage(error);
           setTimeout(() => setToastMessage(null), 3500);
-          return;
+        } else {
+          showToast("Couldn't add to cart: " + (error || "Unknown error"), "error");
         }
-        await supabase
-          .from("cart_items")
-          .update({ quantity: newQty })
-          .eq("id", existing.id);
-      } else {
-        const safeQty = Math.min(item.stock, qty);
-        const { error: insertError } = await supabase.from("cart_items").insert({
-          user_id: user.id,
-          name: item.name,
-          price: item.price,
-          quantity: safeQty,
-        });
-
-        if (insertError) {
-          alert("Couldn't add to cart: " + insertError.message);
-          return;
-        }
+        return;
       }
 
       if (typeof window !== "undefined") window.dispatchEvent(new Event("zen-cart-updated"));
@@ -813,38 +802,13 @@ export default function ComponentsStorePage() {
         </aside>
       )}
 
-      {/* Sign-In Prompt Modal */}
-      {showSignInPrompt && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 px-4 backdrop-blur-sm">
-          <div className="w-full max-w-sm rounded-2xl border border-zinc-800 bg-zinc-900 p-6 shadow-2xl">
-            <h3 className="text-base font-bold text-white">
-              Sign in to add to cart
-            </h3>
-            <p className="mt-2 text-xs text-zinc-400 leading-relaxed">
-              Sign in with your Google account to save components to your cart and proceed to checkout.
-            </p>
-            <div className="mt-6 flex justify-end gap-3">
-              <button
-                type="button"
-                onClick={() => setShowSignInPrompt(false)}
-                className="rounded-lg border border-zinc-800 px-3 py-1.5 text-xs text-zinc-400 hover:text-white"
-              >
-                Cancel
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  signInWithGoogle();
-                  setShowSignInPrompt(false);
-                }}
-                className="rounded-lg bg-red-600 px-4 py-1.5 text-xs font-bold text-white hover:bg-red-700"
-              >
-                Sign In with Google
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+      <SignInPromptModal
+        open={showSignInPrompt}
+        onClose={() => setShowSignInPrompt(false)}
+        onSignIn={signInWithGoogle}
+        title="Sign in to add to cart"
+        description="Sign in with your Google account to save components to your cart and proceed to checkout."
+      />
 
       <Footer />
     </main>

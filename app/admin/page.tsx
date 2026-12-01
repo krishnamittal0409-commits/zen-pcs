@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import Navbar from "@/components/layout/Navbar";
 import { createClient } from "@/lib/supabase/client";
 import { useAuth } from "@/context/AuthContext";
+import { useFeedback } from "@/context/FeedbackContext";
 import Link from "next/link";
 import {
   Package,
@@ -307,6 +308,7 @@ function ticketStatusColor(status: string): string {
 
 export default function AdminPage() {
   const { user, loading: authLoading, isAdmin } = useAuth();
+  const { showToast, confirmAction } = useFeedback();
   const [activeTab, setActiveTab] = useState<Tab>(() => {
     if (typeof window !== "undefined") {
       const params = new URLSearchParams(window.location.search);
@@ -377,7 +379,7 @@ export default function AdminPage() {
       setTimeout(() => setStockSuccessMsg(null), 3000);
     } catch (err: unknown) {
       const message = err instanceof Error ? err.message : "Unknown error";
-      alert("Failed to update stock: " + message);
+      showToast("Failed to update stock: " + message, "error");
     } finally {
       setStockUpdatingId(null);
     }
@@ -457,7 +459,7 @@ export default function AdminPage() {
   async function updateOrderStatus(orderId: number, newStatus: string) {
     const { error } = await supabase.from("orders").update({ status: newStatus }).eq("id", orderId);
     if (error) {
-      alert("Could not update order status: " + error.message);
+      showToast("Could not update order status: " + error.message, "error");
       return;
     }
     setOrders((prev) =>
@@ -477,7 +479,7 @@ export default function AdminPage() {
     setSavingCustomMsgId(null);
 
     if (error) {
-      alert("Couldn't save custom order message: " + error.message);
+      showToast("Couldn't save custom order message: " + error.message, "error");
       return;
     }
 
@@ -549,7 +551,7 @@ export default function AdminPage() {
       prev.map((o) => (o.id === orderId ? { ...o, customer_address: newAddress } : o))
     );
 
-    alert(`✓ Annual Service #${newCount} successfully logged and synchronized with Supabase!`);
+    showToast(`Annual Service #${newCount} logged and synchronized with Supabase.`, "success");
   }
 
   async function fetchSubmissions() {
@@ -755,7 +757,12 @@ export default function AdminPage() {
   }
 
   async function handleDeleteComponent(id: number, name: string) {
-    const confirmed = window.confirm(`Delete "${name}"? This can't be undone.`);
+    const confirmed = await confirmAction({
+      title: "Delete Component",
+      message: `Delete "${name}"? This can't be undone.`,
+      confirmLabel: "Delete",
+      dangerous: true,
+    });
     if (!confirmed) return;
 
     const { error } = await supabase.from("components").delete().eq("id", id);
@@ -884,7 +891,12 @@ export default function AdminPage() {
   }
 
   async function handleDeleteReadyPc(id: number, name: string) {
-    const confirmed = window.confirm(`Delete "${name}"? This can't be undone.`);
+    const confirmed = await confirmAction({
+      title: "Delete Ready PC",
+      message: `Delete "${name}"? This can't be undone.`,
+      confirmLabel: "Delete",
+      dangerous: true,
+    });
     if (!confirmed) return;
 
     const { error } = await supabase.from("ready_pcs").delete().eq("id", id);
@@ -946,7 +958,7 @@ export default function AdminPage() {
       .update({ status: newStatus })
       .eq("id", ticketId);
     if (error) {
-      alert("Could not update ticket status: " + error.message);
+      showToast("Could not update ticket status: " + error.message, "error");
       return;
     }
     setTickets((prev) =>
@@ -979,7 +991,7 @@ export default function AdminPage() {
     setSendingTicketReply(false);
 
     if (error) {
-      alert("Could not send reply: " + error.message);
+      showToast("Could not send reply: " + error.message, "error");
       return;
     }
 

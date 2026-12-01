@@ -6,6 +6,9 @@ import { createClient } from "@/lib/supabase/client";
 import Navbar from "@/components/layout/Navbar";
 import Footer from "@/components/layout/Footer";
 import { useAuth } from "@/context/AuthContext";
+import { useFeedback } from "@/context/FeedbackContext";
+import { addOrIncrementCartItem } from "@/lib/cart";
+import SignInPromptModal from "@/components/ui/SignInPromptModal";
 import { resolveComponentWarranty } from "@/lib/component-warranty";
 import {
   Cpu,
@@ -366,10 +369,12 @@ function categoryHasIssue(issues: CompatibilityIssue[], key: CategoryKey): boole
 
 export default function PCBuilderPage() {
   const [components, setComponents] = useState<ComponentRow[]>([]);
+  const [loading, setLoading] = useState(true);
   const [build, setBuild] = useState<Build>({});
   const [toastMessage, setToastMessage] = useState<string | null>(null);
 
   const { user, signInWithGoogle } = useAuth();
+  const { showToast } = useFeedback();
   const [showSignInPrompt, setShowSignInPrompt] = useState(false);
 
   useEffect(() => {
@@ -395,6 +400,7 @@ export default function PCBuilderPage() {
 
       merged.sort((a, b) => a.price - b.price);
       setComponents(merged);
+      setLoading(false);
     }
 
     fetchComponents();
@@ -452,15 +458,15 @@ export default function PCBuilderPage() {
 
     const buildSummary = CATEGORIES.map((c) => `${c.label}: ${build[c.key]?.name}`).join(", ");
 
-    const { error: insertError } = await supabase.from("cart_items").insert({
-      user_id: user.id,
+    const { ok, error: insertError } = await addOrIncrementCartItem(supabase, {
+      userId: user.id,
       name: `Custom PC Build (${build.cpu?.name} + ${build.gpu?.name} | ${buildSummary})`,
       price: total,
       quantity: 1,
     });
 
-    if (insertError) {
-      alert("Couldn't add to cart: " + insertError.message);
+    if (!ok) {
+      showToast("Couldn't add to cart: " + (insertError || "Unknown error"), "error");
       return;
     }
 
@@ -541,7 +547,14 @@ export default function PCBuilderPage() {
               </div>
 
               <div className="mt-4 space-y-3">
-                {CATEGORIES.map((cat) => {
+                {loading ? (
+                  Array.from({ length: 6 }).map((_, i) => (
+                    <div
+                      key={i}
+                      className="h-24 animate-pulse rounded-2xl border border-zinc-800 bg-zinc-900/50"
+                    />
+                  ))
+                ) : CATEGORIES.map((cat) => {
                   const options = optionsFor(cat.key);
                   const selected = build[cat.key];
                   const conflict = categoryHasIssue(issues, cat.key);
@@ -833,39 +846,13 @@ export default function PCBuilderPage() {
         </div>
       )}
 
-      {/* Sign-In Prompt Modal */}
-      {showSignInPrompt && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 px-4 backdrop-blur-sm">
-          <div className="w-full max-w-sm rounded-3xl border border-zinc-800 bg-zinc-950 p-8 shadow-2xl">
-            <h3 className="flex items-center gap-3 text-lg font-bold text-white">
-              <span className="h-5 w-1 rounded-full bg-red-600" />
-              Sign In to Continue
-            </h3>
-            <p className="mt-2 text-xs leading-relaxed text-zinc-400">
-              Sign in with your Google account to save this custom configuration and place your order.
-            </p>
-            <div className="mt-6 flex justify-end gap-3">
-              <button
-                type="button"
-                onClick={() => setShowSignInPrompt(false)}
-                className="rounded-xl border border-zinc-800 px-4 py-2 text-xs font-semibold text-zinc-400 hover:text-white"
-              >
-                Cancel
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  signInWithGoogle();
-                  setShowSignInPrompt(false);
-                }}
-                className="rounded-xl bg-red-600 px-5 py-2 text-xs font-bold text-white hover:bg-red-700"
-              >
-                Sign In with Google
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+      <SignInPromptModal
+        open={showSignInPrompt}
+        onClose={() => setShowSignInPrompt(false)}
+        onSignIn={signInWithGoogle}
+        title="Sign In to Continue"
+        description="Sign in with your Google account to save this custom configuration and place your order."
+      />
 
       <Footer />
     </main>

@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
 import { AuthProvider } from "@/context/AuthContext";
+import { FeedbackProvider } from "@/context/FeedbackContext";
 import RegisterSW from "@/components/RegisterSW";
 
 const geistSans = Geist({
@@ -66,8 +67,10 @@ export default function RootLayout({
       </head>
       <body className="min-h-full flex flex-col">
         <AuthProvider>
-          {children}
-          <RegisterSW />
+          <FeedbackProvider>
+            {children}
+            <RegisterSW />
+          </FeedbackProvider>
         </AuthProvider>
       </body>
     </html>

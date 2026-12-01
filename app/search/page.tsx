@@ -6,6 +6,9 @@ import Navbar from "@/components/layout/Navbar";
 import Footer from "@/components/layout/Footer";
 import { createClient } from "@/lib/supabase/client";
 import { useAuth } from "@/context/AuthContext";
+import { useFeedback } from "@/context/FeedbackContext";
+import { addOrIncrementCartItem } from "@/lib/cart";
+import SignInPromptModal from "@/components/ui/SignInPromptModal";
 import { resolveComponentWarranty } from "@/lib/component-warranty";
 import Link from "next/link";
 import {
@@ -53,11 +56,14 @@ const CATEGORY_TABS = [
 ];
 
 export default function SearchPage() {
-  const { user } = useAuth();
+  const { user, signInWithGoogle } = useAuth();
+  const { showToast } = useFeedback();
+  const [showSignInPrompt, setShowSignInPrompt] = useState(false);
   const [query, setQuery] = useState("");
   const [selectedCategory, setSelectedCategory] = useState("all");
   const [sortBy, setSortBy] = useState<"relevance" | "price-asc" | "price-desc">("relevance");
   const [allItems, setAllItems] = useState<SearchResultItem[]>([]);
+  const [loading, setLoading] = useState(true);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
 
   useEffect(() => {
@@ -107,6 +113,8 @@ export default function SearchPage() {
         setAllItems(combined);
       } catch (err) {
         console.error("Failed loading search catalog:", err);
+      } finally {
+        setLoading(false);
       }
     }
 
@@ -141,7 +149,7 @@ export default function SearchPage() {
 
   async function handleAddToCart(item: SearchResultItem) {
     if (!user) {
-      alert("Please sign in from the Account menu to add items to your cart.");
+      setShowSignInPrompt(true);
       return;
     }
 
@@ -152,39 +160,22 @@ export default function SearchPage() {
       return;
     }
 
-    const { data: existing } = await supabase
-      .from("cart_items")
-      .select("id, quantity")
-      .eq("user_id", user.id)
-      .eq("name", item.name)
-      .maybeSingle();
+    const { ok, capped, error } = await addOrIncrementCartItem(supabase, {
+      userId: user.id,
+      name: item.name,
+      price: item.price,
+      quantity: 1,
+      maxStock: availableStock,
+    });
 
-    if (existing) {
-      if (existing.quantity >= availableStock) {
-        setToastMessage(`Maximum available stock (${availableStock}) already in cart.`);
+    if (!ok) {
+      if (capped && error) {
+        setToastMessage(error);
         setTimeout(() => setToastMessage(null), 3500);
-        return;
+      } else {
+        showToast("Could not add to cart: " + (error || "Unknown error"), "error");
       }
-      const { error: updateErr } = await supabase
-        .from("cart_items")
-        .update({ quantity: existing.quantity + 1 })
-        .eq("id", existing.id);
-      if (updateErr) {
-        alert("Could not update cart: " + updateErr.message);
-        return;
-      }
-    } else {
-      const { error: insertError } = await supabase.from("cart_items").insert({
-        user_id: user.id,
-        name: item.name,
-        price: item.price,
-        quantity: 1,
-      });
-
-      if (insertError) {
-        alert("Could not add to cart: " + insertError.message);
-        return;
-      }
+      return;
     }
 
     if (typeof window !== "undefined") window.dispatchEvent(new Event("zen-cart-updated"));
@@ -284,7 +275,16 @@ export default function SearchPage() {
           <span>Verified In-Stock at Delhi NCR Assembly Hub</span>
         </div>
 
-        {filteredItems.length === 0 ? (
+        {loading ? (
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+            {Array.from({ length: 8 }).map((_, i) => (
+              <div
+                key={i}
+                className="h-44 animate-pulse rounded-2xl border border-zinc-800 bg-zinc-900/50"
+              />
+            ))}
+          </div>
+        ) : filteredItems.length === 0 ? (
           <div className="rounded-3xl border border-zinc-800 bg-zinc-950 p-12 text-center">
             <h3 className="text-lg font-bold text-white">No components matched your search</h3>
             <p className="mt-2 text-xs text-zinc-400">
@@ -412,6 +412,14 @@ export default function SearchPage() {
           </Link>
         </div>
       )}
+
+      <SignInPromptModal
+        open={showSignInPrompt}
+        onClose={() => setShowSignInPrompt(false)}
+        onSignIn={signInWithGoogle}
+        title="Sign in to add to cart"
+        description="Sign in with your Google account to save items to your cart."
+      />
 
       <Footer />
     </main>

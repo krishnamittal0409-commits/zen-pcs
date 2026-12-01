@@ -35,6 +35,7 @@ function normalizeImagePath(path: string | null): string {
 
 export default function FeaturedPCs() {
   const [pcs, setPcs] = useState<ReadyPC[]>([]);
+  const [loading, setLoading] = useState(true);
   const [canScrollLeft, setCanScrollLeft] = useState(false);
   const [canScrollRight, setCanScrollRight] = useState(true);
   const [activeIndex, setActiveIndex] = useState(0);
@@ -57,6 +58,8 @@ export default function FeaturedPCs() {
         }
       } catch (err) {
         console.error("Failed to fetch ready PCs:", err);
+      } finally {
+        setLoading(false);
       }
     }
 
@@ -182,7 +185,14 @@ export default function FeaturedPCs() {
             msOverflowStyle: "none",
           }}
         >
-          {pcs.map((pc, idx) => (
+          {loading ? (
+            Array.from({ length: 4 }).map((_, i) => (
+              <div
+                key={i}
+                className="h-96 w-[320px] shrink-0 animate-pulse rounded-2xl border border-zinc-800 bg-zinc-900/50 sm:w-[340px]"
+              />
+            ))
+          ) : pcs.map((pc, idx) => (
             <div
               key={`${pc.id}-${pc.name}`}
               className="group relative flex w-[250px] sm:w-[275px] shrink-0 snap-start flex-col justify-between overflow-hidden rounded-2xl border border-zinc-800 bg-zinc-900/50 p-4 transition-all duration-300 hover:border-red-500/50 hover:bg-zinc-900/80 hover:shadow-xl hover:shadow-red-950/20"

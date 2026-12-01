@@ -6,6 +6,8 @@ import Image from "next/image";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
 import { useAuth } from "@/context/AuthContext";
+import { useFeedback } from "@/context/FeedbackContext";
+import { addOrIncrementCartItem } from "@/lib/cart";
 import {
   Sparkles,
   CheckCircle2,
@@ -132,6 +134,7 @@ function getTabIcon(id: string) {
 
 export default function RecommendedPCs() {
   const { user, signInWithGoogle } = useAuth();
+  const { showToast } = useFeedback();
   const [pcs, setPcs] = useState<ReadyPCRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [selectedId, setSelectedId] = useState<string>("starter");
@@ -180,17 +183,18 @@ export default function RecommendedPCs() {
     setAdding(true);
     setAddedMsg(null);
 
-    const { error } = await supabase.from("cart_items").insert({
-      user_id: user.id,
+    const { ok, error } = await addOrIncrementCartItem(supabase, {
+      userId: user.id,
       name: activePc.name,
       price: activePc.price,
+      image: activePc.image,
       quantity: 1,
     });
 
     setAdding(false);
 
-    if (error) {
-      alert("Could not add to cart: " + error.message);
+    if (!ok) {
+      showToast("Could not add to cart: " + (error || "Unknown error"), "error");
       return;
     }
 

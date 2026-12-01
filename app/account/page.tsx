@@ -6,6 +6,7 @@ import Navbar from "@/components/layout/Navbar";
 import Footer from "@/components/layout/Footer";
 import { createClient } from "@/lib/supabase/client";
 import { useAuth } from "@/context/AuthContext";
+import { useFeedback } from "@/context/FeedbackContext";
 import Link from "next/link";
 import {
   User,
@@ -78,6 +79,7 @@ function formatPrice(value: number): string {
 
 export default function AccountPage() {
   const { user, loading: authLoading, signOut, signInWithGoogle, isAdmin } = useAuth();
+  const { showToast, confirmAction } = useFeedback();
 
   const [profile, setProfile] = useState<Profile | null>(null);
   const [nameInput, setNameInput] = useState("");
@@ -199,7 +201,7 @@ export default function AccountPage() {
     setSavingName(false);
 
     if (error) {
-      alert("Couldn't save name: " + error.message);
+      showToast("Couldn't save name: " + error.message, "error");
       return;
     }
 
@@ -223,7 +225,7 @@ export default function AccountPage() {
 
     if (uploadError) {
       setUploadingAvatar(false);
-      alert("Couldn't upload picture: " + uploadError.message);
+      showToast("Couldn't upload picture: " + uploadError.message, "error");
       return;
     }
 
@@ -240,7 +242,7 @@ export default function AccountPage() {
     setUploadingAvatar(false);
 
     if (updateError) {
-      alert("Couldn't save picture: " + updateError.message);
+      showToast("Couldn't save picture: " + updateError.message, "error");
       return;
     }
 
@@ -263,13 +265,20 @@ export default function AccountPage() {
     setTimeout(() => setAddressSaveSuccess(false), 3500);
   }
 
-  function handleClearAddress() {
+  async function handleClearAddress() {
     if (!user) return;
-    if (confirm("Are you sure you want to remove your saved delivery address?")) {
+    const ok = await confirmAction({
+      title: "Remove Saved Address",
+      message: "Are you sure you want to remove your saved delivery address?",
+      confirmLabel: "Remove",
+      dangerous: true,
+    });
+    if (ok) {
       clearSavedAddress(user.id);
       setSavedAddress(null);
       setAddressForm({ ...INITIAL_ADDRESS, fullName: profile?.full_name || "" });
       setIsEditingAddress(false);
+      showToast("Saved delivery address removed.", "info");
     }
   }
 
