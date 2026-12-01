@@ -47,6 +47,7 @@ import {
   extractWarrantyMetadata,
 } from "@/lib/warranty";
 import { AUTHENTIC_COMPONENTS, resolveComponentWarranty } from "@/lib/components-data";
+import { detectOrderFulfillmentType } from "@/lib/order-pipeline";
 
 const supabase = createClient();
 
@@ -1267,6 +1268,18 @@ export default function AdminPage() {
 
                   return filteredOrders.map((order) => {
                     const warranty = calculateWarrantyRecord(order);
+                    const fulfillmentType = detectOrderFulfillmentType(
+                      order.items,
+                      order.customer_address || ""
+                    );
+                    const allowedStatuses =
+                      fulfillmentType === "custom_build"
+                        ? ORDER_STATUSES
+                        : ORDER_STATUSES.filter(
+                            (s) =>
+                              s === order.status ||
+                              (!s.includes("Assembly") && !s.includes("Stress Test"))
+                          );
 
                     return (
                       <div
@@ -1277,6 +1290,13 @@ export default function AdminPage() {
                           <div>
                             <div className="flex items-center gap-2">
                               <p className="font-bold text-white">Order #{order.id}</p>
+                              <span className="rounded-full border border-zinc-700 bg-zinc-900 px-2 py-0.5 text-[9px] font-bold uppercase tracking-wider text-zinc-300">
+                                {fulfillmentType === "custom_build"
+                                  ? "Custom Build"
+                                  : fulfillmentType === "ready_pc"
+                                  ? "Ready PC · Direct Ship"
+                                  : "Component · Direct Ship"}
+                              </span>
                               {warranty.isActive && (
                                 <span className="inline-flex items-center gap-1 rounded-full border border-emerald-500/40 bg-emerald-500/20 px-2 py-0.5 text-[9px] font-bold text-emerald-300">
                                   <ShieldCheck className="h-2.5 w-2.5" />
@@ -1304,7 +1324,7 @@ export default function AdminPage() {
                                 order.status
                               )}`}
                             >
-                              {ORDER_STATUSES.map((s) => (
+                              {allowedStatuses.map((s) => (
                                 <option key={s} value={s} className="bg-black text-white">
                                   {s}
                                 </option>

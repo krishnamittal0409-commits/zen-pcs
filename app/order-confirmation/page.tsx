@@ -8,6 +8,7 @@ import { createClient } from "@/lib/supabase/client";
 import { useAuth } from "@/context/AuthContext";
 import Link from "next/link";
 import { FileText, Printer, ArrowRight } from "lucide-react";
+import { detectOrderFulfillmentType } from "@/lib/order-pipeline";
 
 const supabase = createClient();
 
@@ -79,6 +80,8 @@ function OrderConfirmationContent() {
     order?.status?.toLowerCase().includes("paid") ||
     order?.status?.toLowerCase().includes("razorpay");
 
+  const fulfillmentType = detectOrderFulfillmentType(items, order?.customer_address || "");
+
   return (
     <section className="mx-auto max-w-3xl px-8 py-24">
       {authLoading || loading ? (
@@ -131,7 +134,34 @@ function OrderConfirmationContent() {
             </div>
 
             <p className="mx-auto mt-4 max-w-lg text-sm text-gray-300 leading-relaxed">
-              {isOnlinePaid ? (
+              {fulfillmentType === "component" ? (
+                isOnlinePaid ? (
+                  <>
+                    Your payment of <span className="font-bold text-emerald-400">{formatPrice(order.total)}</span> was
+                    verified successfully. Your standalone component(s) require no assembly and will be{" "}
+                    <strong className="text-white">shipped at the latest dispatch window possible</strong> after order confirmation.
+                  </>
+                ) : (
+                  <>
+                    Your order is confirmed! Standalone components require no assembly and will be{" "}
+                    <strong className="text-white">shipped at the latest dispatch window possible</strong>. You can pay
+                    upon delivery via Card POS terminal, bank transfer, or cash.
+                  </>
+                )
+              ) : fulfillmentType === "ready_pc" ? (
+                isOnlinePaid ? (
+                  <>
+                    Your payment of <span className="font-bold text-emerald-400">{formatPrice(order.total)}</span> was
+                    verified successfully. Your Ready-to-Ship PC is confirmed and will be{" "}
+                    <strong className="text-white">dispatched directly via insured courier</strong>.
+                  </>
+                ) : (
+                  <>
+                    Your Ready-to-Ship PC order is confirmed and queued for direct dispatch. You can pay upon delivery via
+                    Card POS terminal, direct bank transfer, or cash.
+                  </>
+                )
+              ) : isOnlinePaid ? (
                 <>
                   Your payment of <span className="font-bold text-emerald-400">{formatPrice(order.total)}</span> was
                   verified successfully. Our technician will contact you soon to schedule a visit, deliver, and set up your dream PC.

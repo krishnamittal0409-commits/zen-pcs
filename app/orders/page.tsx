@@ -24,6 +24,7 @@ import {
   FileText,
 } from "lucide-react";
 import { calculateWarrantyRecord, WarrantyRecord } from "@/lib/warranty";
+import { getOrderStageProgress } from "@/lib/order-pipeline";
 import InvoiceView from "@/components/invoice/InvoiceView";
 
 const supabase = createClient();
@@ -70,68 +71,21 @@ const BUILD_STAGES = [
   { key: "completed", label: "Completed", desc: "Setup & Benchmarked", icon: ShieldCheck },
 ];
 
-interface StageProgress {
-  currentStageIndex: number; // 0 to 4, or -1 for cancelled
-  isCancelled: boolean;
-  isFullyCompleted: boolean;
-  statusLabel: string;
-}
-
-function getOrderStageProgress(status: string = ""): StageProgress {
-  const s = status.toLowerCase();
-
-  if (s.includes("cancel")) {
-    return {
-      currentStageIndex: -1,
-      isCancelled: true,
-      isFullyCompleted: false,
-      statusLabel: "Order Cancelled",
-    };
+function getStageIcon(key: string) {
+  switch (key) {
+    case "confirmed":
+      return CheckCircle2;
+    case "assembly":
+      return Wrench;
+    case "burnin":
+      return Cpu;
+    case "shipped":
+    case "transit":
+      return Truck;
+    case "completed":
+    default:
+      return ShieldCheck;
   }
-
-  if (s.includes("complete") || s.includes("delivered")) {
-    return {
-      currentStageIndex: 4,
-      isCancelled: false,
-      isFullyCompleted: true,
-      statusLabel: "Completed & Verified",
-    };
-  }
-
-  if (s.includes("transit") || s.includes("shipped") || s.includes("dispatch")) {
-    return {
-      currentStageIndex: 3,
-      isCancelled: false,
-      isFullyCompleted: false,
-      statusLabel: "In Transit / White-Glove Van",
-    };
-  }
-
-  if (s.includes("stress") || s.includes("test") || s.includes("burn")) {
-    return {
-      currentStageIndex: 2,
-      isCancelled: false,
-      isFullyCompleted: false,
-      statusLabel: "48h Stress Testing",
-    };
-  }
-
-  if (s.includes("assembl") || s.includes("wiring") || s.includes("build")) {
-    return {
-      currentStageIndex: 1,
-      isCancelled: false,
-      isFullyCompleted: false,
-      statusLabel: "Cleanroom Assembly",
-    };
-  }
-
-  // Confirmed or Paid or default
-  return {
-    currentStageIndex: 0,
-    isCancelled: false,
-    isFullyCompleted: false,
-    statusLabel: "Parts Allocated & Confirmed",
-  };
 }
 
 function getStatusBadgeStyle(status: string = ""): string {
@@ -424,8 +378,16 @@ export default function OrdersPage() {
             })()}
 
             {orders.map((order) => {
-              const { currentStageIndex, isCancelled, isFullyCompleted, statusLabel } =
-                getOrderStageProgress(order.status);
+              const {
+                fulfillmentType,
+                stages,
+                currentStageIndex,
+                isCancelled,
+                isFullyCompleted,
+                statusLabel,
+                pipelineTitle,
+                pipelineNote,
+              } = getOrderStageProgress(order.status, order.items, order.customer_address || "");
               const warranty = calculateWarrantyRecord(order);
 
               return (
@@ -469,28 +431,37 @@ export default function OrdersPage() {
                     </div>
                   </div>
 
-                  {/* Visual 5-Stage Build Pipeline Stepper */}
+                  {/* Visual Dynamic Pipeline Stepper (5-Stage for Custom Builds, 3-Stage for Ready PCs & Components) */}
                   <div className="py-8 border-b border-zinc-800/80">
-                    <div className="flex items-center justify-between mb-6">
-                      <span className="block text-xs font-bold uppercase tracking-wider text-zinc-400">
-                        Boutique Assembly Pipeline
-                      </span>
+                    <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between mb-6">
+                      <div>
+                        <span className="block text-xs font-bold uppercase tracking-wider text-zinc-400">
+                          {pipelineTitle}
+                        </span>
+                        <span className="mt-0.5 block text-[11px] text-zinc-500">
+                          {pipelineNote}
+                        </span>
+                      </div>
                       {isCancelled ? (
-                        <span className="text-xs font-semibold text-red-400">Build Halted • Order Cancelled</span>
+                        <span className="text-xs font-semibold text-red-400">Order Halted • Cancelled</span>
                       ) : isFullyCompleted ? (
                         <span className="flex items-center gap-1.5 text-xs font-semibold text-emerald-400">
-                          <CheckCircle2 className="h-3.5 w-3.5 text-emerald-400" /> All 5 Stages Verified & Delivered
+                          <CheckCircle2 className="h-3.5 w-3.5 text-emerald-400" /> All {stages.length} Stages Verified & Delivered
                         </span>
                       ) : (
                         <span className="text-xs text-zinc-400">
-                          Current Stage: <strong className="text-white">{BUILD_STAGES[currentStageIndex]?.label}</strong>
+                          Current Stage: <strong className="text-white">{stages[currentStageIndex]?.label}</strong>
                         </span>
                       )}
                     </div>
 
-                    <div className="grid grid-cols-2 gap-4 sm:grid-cols-5">
-                      {BUILD_STAGES.map((stage, idx) => {
-                        const StageIcon = stage.icon;
+                    <div
+                      className={`grid grid-cols-1 gap-4 ${
+                        fulfillmentType === "custom_build" ? "sm:grid-cols-5" : "sm:grid-cols-3"
+                      }`}
+                    >
+                      {stages.map((stage, idx) => {
+                        const StageIcon = getStageIcon(stage.key);
 
                         let isComplete = false;
                         let isCurrent = false;
@@ -506,7 +477,7 @@ export default function OrdersPage() {
                           isCurrent = idx === currentStageIndex;
                         }
 
-                        const isFinalCompleted = isFullyCompleted && idx === 4;
+                        const isFinalCompleted = isFullyCompleted && idx === stages.length - 1;
 
                         return (
                           <div
