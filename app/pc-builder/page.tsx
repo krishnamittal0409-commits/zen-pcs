@@ -20,8 +20,6 @@ import {
   RotateCcw,
   ShoppingCart,
   Sliders,
-  Gauge,
-  ArrowRight,
 } from "lucide-react";
 
 const supabase = createClient();
@@ -368,8 +366,6 @@ function categoryHasIssue(issues: CompatibilityIssue[], key: CategoryKey): boole
 
 export default function PCBuilderPage() {
   const [components, setComponents] = useState<ComponentRow[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
   const [build, setBuild] = useState<Build>({});
   const [toastMessage, setToastMessage] = useState<string | null>(null);
 
@@ -380,9 +376,6 @@ export default function PCBuilderPage() {
     let cancelled = false;
 
     async function fetchComponents() {
-      setLoading(true);
-      setError(null);
-
       const { data, error: fetchError } = await supabase
         .from("components")
         .select("*")
@@ -393,7 +386,6 @@ export default function PCBuilderPage() {
 
       if (fetchError) {
         console.error("Supabase components fetch error:", fetchError);
-        setError("Could not load components from database.");
       }
 
       const merged = (data ?? []).map((row) => ({
@@ -403,7 +395,6 @@ export default function PCBuilderPage() {
 
       merged.sort((a, b) => a.price - b.price);
       setComponents(merged);
-      setLoading(false);
     }
 
     fetchComponents();
@@ -550,7 +541,7 @@ export default function PCBuilderPage() {
               </div>
 
               <div className="mt-4 space-y-3">
-                {CATEGORIES.map((cat, idx) => {
+                {CATEGORIES.map((cat) => {
                   const options = optionsFor(cat.key);
                   const selected = build[cat.key];
                   const conflict = categoryHasIssue(issues, cat.key);

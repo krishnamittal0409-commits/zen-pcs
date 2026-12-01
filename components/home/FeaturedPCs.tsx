@@ -1,10 +1,10 @@
 // components/home/FeaturedPCs.tsx
 "use client";
 
-import { useEffect, useState, useRef } from "react";
+import { useEffect, useState, useRef, useCallback } from "react";
 import Link from "next/link";
 import Image from "next/image";
-import { ChevronLeft, ChevronRight, ArrowRight, Sparkles } from "lucide-react";
+import { ChevronLeft, ChevronRight, ArrowRight } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 
 const supabase = createClient();
@@ -35,7 +35,6 @@ function normalizeImagePath(path: string | null): string {
 
 export default function FeaturedPCs() {
   const [pcs, setPcs] = useState<ReadyPC[]>([]);
-  const [loading, setLoading] = useState(true);
   const [canScrollLeft, setCanScrollLeft] = useState(false);
   const [canScrollRight, setCanScrollRight] = useState(true);
   const [activeIndex, setActiveIndex] = useState(0);
@@ -58,15 +57,13 @@ export default function FeaturedPCs() {
         }
       } catch (err) {
         console.error("Failed to fetch ready PCs:", err);
-      } finally {
-        setLoading(false);
       }
     }
 
     fetchPCs();
   }, []);
 
-  const checkScrollState = () => {
+  const checkScrollState = useCallback(() => {
     if (!scrollRef.current) return;
     const { scrollLeft, scrollWidth, clientWidth } = scrollRef.current;
     setCanScrollLeft(scrollLeft > 10);
@@ -76,7 +73,7 @@ export default function FeaturedPCs() {
     const cardWidth = 340 + 24; // card width + gap
     const index = Math.round(scrollLeft / cardWidth);
     setActiveIndex(Math.max(0, Math.min(index, pcs.length - 1)));
-  };
+  }, [pcs.length]);
 
   useEffect(() => {
     const el = scrollRef.current;
@@ -88,7 +85,7 @@ export default function FeaturedPCs() {
       el.removeEventListener("scroll", checkScrollState);
       window.removeEventListener("resize", checkScrollState);
     };
-  }, [pcs]);
+  }, [pcs, checkScrollState]);
 
   const scroll = (direction: "left" | "right") => {
     if (!scrollRef.current) return;

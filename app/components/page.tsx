@@ -21,7 +21,6 @@ import {
   Sparkles,
   Search,
   ShoppingCart,
-  CheckCircle2,
   ArrowRight,
   ShieldCheck,
   ShieldAlert,
@@ -30,10 +29,8 @@ import {
   Plus,
   Minus,
   LayoutGrid,
-  ExternalLink,
   PackageCheck,
   AlertCircle,
-  FileText,
 } from "lucide-react";
 
 const supabase = createClient();
@@ -83,57 +80,6 @@ const CATEGORY_TABS: {
   { key: "case", label: "Cases & Cabinets", icon: Box, description: "High-airflow mesh and dual-chamber panoramic glass chassis." },
   { key: "thermal_paste", label: "Thermal Paste", icon: Sparkles, description: "Enthusiast-grade thermal compounds for sub-ambient heat transfer." },
 ];
-
-function getCategoryWarranty(category: string, brand: string, name: string): string {
-  const brandLower = (brand || "").toLowerCase();
-  const nameLower = (name || "").toLowerCase();
-
-  if (category === "psu") {
-    if (brandLower.includes("seasonic") || brandLower.includes("corsair")) {
-      return "10-Yr Brand Warranty (Serviced by Brand)";
-    }
-    if (brandLower.includes("deepcool") || brandLower.includes("cooler master") || brandLower.includes("msi")) {
-      return "5 to 10-Yr Brand Warranty (Serviced by Brand)";
-    }
-    return "5-Yr Brand Warranty (Serviced by Brand)";
-  }
-
-  if (category === "gpu") {
-    if (brandLower.includes("zotac")) {
-      return "3+2 Yr Brand Warranty (Serviced by ZOTAC)";
-    }
-    return "3-Yr Brand Warranty (Serviced by Brand)";
-  }
-
-  if (category === "cpu") {
-    return "3-Yr Brand Warranty (Serviced by AMD/Intel)";
-  }
-
-  if (category === "ram") {
-    return "Lifetime Brand Warranty (Serviced by Brand)";
-  }
-
-  if (category === "storage") {
-    return "5-Yr Brand Warranty (Serviced by Brand)";
-  }
-
-  if (category === "cooling") {
-    if (nameLower.includes("360") || nameLower.includes("liquid") || nameLower.includes("aio")) {
-      return "3 to 6-Yr Brand Warranty (Serviced by Brand)";
-    }
-    return "2 to 3-Yr Brand Warranty (Serviced by Brand)";
-  }
-
-  if (category === "thermal_paste") {
-    return "Factory Sealed Authentic Syringe";
-  }
-
-  if (category === "case") {
-    return "1 to 2-Yr Brand Warranty (Serviced by Brand)";
-  }
-
-  return "Official Brand Warranty (Serviced by Brand)";
-}
 
 export default function ComponentsStorePage() {
   const router = useRouter();
@@ -572,7 +518,6 @@ export default function ComponentsStorePage() {
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
               {filteredItems.slice(0, visibleCount).map((item) => {
                 const qty = quantities[item.id] || 1;
-                const warranty = getCategoryWarranty(item.category, item.brand, item.name);
                 const isAdding = addingId === item.id;
 
                 return (

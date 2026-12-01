@@ -22,27 +22,16 @@ import {
   Filter,
   Phone,
   Calendar,
-  ExternalLink,
-  Plus,
-  Trash2,
-  Edit,
   ArrowRight,
   DollarSign,
   RefreshCw,
   Check,
-  AlertCircle,
-  Info,
-  Mail,
   Activity,
   MessageSquare,
   Boxes,
-  Layers,
-  TrendingDown,
-  ArrowUpRight,
 } from "lucide-react";
 import {
   calculateWarrantyRecord,
-  WarrantyRecord,
   injectWarrantyMetadata,
   extractWarrantyMetadata,
 } from "@/lib/warranty";
@@ -551,7 +540,7 @@ export default function AdminPage() {
         },
         { onConflict: "order_id" }
       );
-    } catch (err) {
+    } catch {
       // Graceful fallback if table does not exist
     }
 

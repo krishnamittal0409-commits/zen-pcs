@@ -4,16 +4,7 @@
 import Navbar from "@/components/layout/Navbar";
 import Footer from "@/components/layout/Footer";
 import Link from "next/link";
-import {
-  FileText,
-  ShieldAlert,
-  CreditCard,
-  Truck,
-  Ban,
-  Wrench,
-  CheckCircle2,
-  HelpCircle,
-} from "lucide-react";
+import { FileText } from "lucide-react";
 
 export default function TermsAndConditionsPage() {
   return (

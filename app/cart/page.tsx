@@ -12,13 +12,10 @@ import {
   Trash2,
   Plus,
   Minus,
-  ShieldCheck,
-  Truck,
   CreditCard,
   Lock,
   ArrowRight,
   ArrowLeft,
-  Sparkles,
 } from "lucide-react";
 
 const supabase = createClient();

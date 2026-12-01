@@ -6,7 +6,7 @@ export const dynamic = "force-dynamic";
 export async function GET() {
   try {
     // Ping Supabase to ensure active database activity and prevent the 7-day pause
-    const { data, error } = await supabase
+    const { error } = await supabase
       .from("components")
       .select("id")
       .limit(1);

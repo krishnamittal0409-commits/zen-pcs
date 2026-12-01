@@ -7,7 +7,7 @@ import Navbar from "@/components/layout/Navbar";
 import { createClient } from "@/lib/supabase/client";
 import { useAuth } from "@/context/AuthContext";
 import Link from "next/link";
-import { FileText, Printer, ArrowRight } from "lucide-react";
+import { FileText, ArrowRight } from "lucide-react";
 import { detectOrderFulfillmentType, stripOrderMetadata, extractCustomOrderMessage } from "@/lib/order-pipeline";
 
 const supabase = createClient();

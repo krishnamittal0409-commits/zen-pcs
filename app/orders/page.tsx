@@ -17,14 +17,13 @@ import {
   ShieldCheck,
   ShieldAlert,
   Calendar,
-  Sparkles,
   ArrowRight,
   ExternalLink,
   AlertTriangle,
   FileText,
   MessageSquare,
 } from "lucide-react";
-import { calculateWarrantyRecord, WarrantyRecord } from "@/lib/warranty";
+import { calculateWarrantyRecord } from "@/lib/warranty";
 import { getOrderStageProgress, extractCustomOrderMessage } from "@/lib/order-pipeline";
 import dynamic from "next/dynamic";
 

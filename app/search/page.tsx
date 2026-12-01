@@ -10,12 +10,6 @@ import { resolveComponentWarranty } from "@/lib/component-warranty";
 import Link from "next/link";
 import {
   Search,
-  SlidersHorizontal,
-  Cpu,
-  Tv,
-  Layers,
-  HardDrive,
-  Zap,
   ShoppingCart,
   CheckCircle2,
   Sparkles,
@@ -64,12 +58,10 @@ export default function SearchPage() {
   const [selectedCategory, setSelectedCategory] = useState("all");
   const [sortBy, setSortBy] = useState<"relevance" | "price-asc" | "price-desc">("relevance");
   const [allItems, setAllItems] = useState<SearchResultItem[]>([]);
-  const [loading, setLoading] = useState(true);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
 
   useEffect(() => {
     async function loadCatalog() {
-      setLoading(true);
       try {
         const [compRes, pcRes] = await Promise.all([
           supabase
@@ -115,8 +107,6 @@ export default function SearchPage() {
         setAllItems(combined);
       } catch (err) {
         console.error("Failed loading search catalog:", err);
-      } finally {
-        setLoading(false);
       }
     }
 

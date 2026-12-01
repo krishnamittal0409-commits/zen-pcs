@@ -9,11 +9,7 @@ import {
   Wrench,
   Truck,
   Ban,
-  RefreshCw,
-  FileCheck2,
   AlertCircle,
-  Clock,
-  PhoneCall,
   CheckCircle2,
   Sparkles,
 } from "lucide-react";

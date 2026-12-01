@@ -12,8 +12,6 @@ import {
   Send,
   ArrowLeft,
   Plus,
-  Clock,
-  CheckCircle2,
   ShieldCheck,
   User,
   Headphones,
@@ -84,8 +82,8 @@ export default function CustomerSupportChatPage() {
       if (!error && data) {
         const rows = data as SupportTicket[];
         setTickets(rows);
-        if (rows.length > 0 && selectedId === null) {
-          setSelectedId(rows[0].id);
+        if (rows.length > 0) {
+          setSelectedId((prev) => prev ?? rows[0].id);
         }
       }
       setLoading(false);

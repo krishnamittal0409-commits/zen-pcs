@@ -38,7 +38,6 @@ function normalizeImagePath(path: string | null): string {
 export default function ReadyPCsPage() {
   const { user, signInWithGoogle } = useAuth();
   const [pcs, setPcs] = useState<ReadyPC[]>([]);
-  const [loading, setLoading] = useState(true);
   const [showSignInPrompt, setShowSignInPrompt] = useState(false);
   const [addingId, setAddingId] = useState<number | null>(null);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
@@ -59,8 +58,6 @@ export default function ReadyPCsPage() {
         }
       } catch (err) {
         console.error("Failed to fetch ready PCs:", err);
-      } finally {
-        setLoading(false);
       }
     }
 

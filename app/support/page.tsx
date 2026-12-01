@@ -8,7 +8,7 @@ import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
 import { useAuth } from "@/context/AuthContext";
 import { serializeTicketThread } from "@/lib/support-chat";
-import { Headphones, ShieldCheck, HelpCircle, Mail, Send, CheckCircle2, MessageSquare, ArrowRight } from "lucide-react";
+import { Headphones, Mail, Send, CheckCircle2, MessageSquare, ArrowRight } from "lucide-react";
 
 const supabase = createClient();
 
@@ -61,11 +61,11 @@ export default function SupportPage() {
 
   useEffect(() => {
     Promise.resolve().then(() => {
-      if (user?.email && !email) {
-        setEmail(user.email);
+      if (user?.email) {
+        setEmail((prev) => prev || user.email!);
       }
-      if (user?.user_metadata?.full_name && !name) {
-        setName(user.user_metadata.full_name);
+      if (user?.user_metadata?.full_name) {
+        setName((prev) => prev || user.user_metadata.full_name);
       }
     });
   }, [user]);

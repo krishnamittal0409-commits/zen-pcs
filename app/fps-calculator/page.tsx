@@ -5,7 +5,7 @@ import { useEffect, useMemo, useState } from "react";
 import Navbar from "@/components/layout/Navbar";
 import Footer from "@/components/layout/Footer";
 import { supabase } from "@/lib/supabase";
-import { Tv, Cpu, Gauge, Zap } from "lucide-react";
+import { Tv, Cpu } from "lucide-react";
 
 type Component = {
   id: number;
@@ -87,7 +87,6 @@ const GAMES = [
 export default function FpsCalculatorPage() {
   const [cpus, setCpus] = useState<Component[]>([]);
   const [gpus, setGpus] = useState<Component[]>([]);
-  const [loading, setLoading] = useState(true);
 
   const [selectedCpuId, setSelectedCpuId] = useState<number | null>(null);
   const [selectedGpuId, setSelectedGpuId] = useState<number | null>(null);
@@ -98,7 +97,6 @@ export default function FpsCalculatorPage() {
     let cancelled = false;
 
     async function fetchInventory() {
-      setLoading(true);
       const { data, error } = await supabase
         .from("components")
         .select("id, name, category, price, benchmark_score")
@@ -123,7 +121,6 @@ export default function FpsCalculatorPage() {
 
       setSelectedGpuId((prev) => prev ?? gpuList[0]?.id ?? null);
       setSelectedCpuId((prev) => prev ?? cpuList[0]?.id ?? null);
-      setLoading(false);
     }
 
     fetchInventory();

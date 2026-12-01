@@ -90,7 +90,7 @@ function InvoiceContent() {
     }
 
     loadOrder();
-  }, [user, authLoading, orderIdParam, autoPrint]);
+  }, [user, authLoading, isAdmin, orderIdParam, autoPrint]);
 
   if (authLoading || loading) {
     return (
