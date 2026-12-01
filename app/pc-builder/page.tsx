@@ -425,7 +425,7 @@ export default function PCBuilderPage() {
   const psuLoadPercent = psuCapacity > 0 ? Math.round((wattageTelemetry.total / psuCapacity) * 100) : 0;
 
   function optionsFor(category: CategoryKey): ComponentRow[] {
-    return components.filter((c) => c.category === category);
+    return components.filter((c) => c.category === category && (c.stock ?? 1) > 0);
   }
 
   function handleChange(category: CategoryKey, componentId: string) {

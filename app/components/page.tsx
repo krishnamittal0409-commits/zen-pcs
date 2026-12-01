@@ -314,17 +314,23 @@ export default function ComponentsStorePage() {
         .maybeSingle();
 
       if (existing) {
-        const newQty = existing.quantity + qty;
+        const newQty = Math.min(item.stock, existing.quantity + qty);
+        if (existing.quantity >= item.stock) {
+          setToastMessage(`Maximum available stock (${item.stock}) already in cart.`);
+          setTimeout(() => setToastMessage(null), 3500);
+          return;
+        }
         await supabase
           .from("cart_items")
           .update({ quantity: newQty })
           .eq("id", existing.id);
       } else {
+        const safeQty = Math.min(item.stock, qty);
         const { error: insertError } = await supabase.from("cart_items").insert({
           user_id: user.id,
           name: item.name,
           price: item.price,
-          quantity: qty,
+          quantity: safeQty,
         });
 
         if (insertError) {
@@ -333,6 +339,7 @@ export default function ComponentsStorePage() {
         }
       }
 
+      if (typeof window !== "undefined") window.dispatchEvent(new Event("zen-cart-updated"));
       setToastMessage(`✓ Added ${qty}x ${item.name} to cart!`);
       setTimeout(() => setToastMessage(null), 4000);
 

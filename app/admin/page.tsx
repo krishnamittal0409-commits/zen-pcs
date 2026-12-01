@@ -1575,7 +1575,9 @@ export default function AdminPage() {
 
                   {/* Filter Pills */}
                   {(() => {
-                    const allWarrantyRecords = orders.map((o) => calculateWarrantyRecord(o));
+                    const allWarrantyRecords = orders
+                      .map((o) => calculateWarrantyRecord(o))
+                      .filter((w) => !w.isComponentOnly);
                     const counts = {
                       all: allWarrantyRecords.length,
                       active: allWarrantyRecords.filter((w) => w.isActive).length,
@@ -1647,6 +1649,7 @@ export default function AdminPage() {
                   const filtered = orders
                     .map((order) => ({ order, warranty: calculateWarrantyRecord(order) }))
                     .filter(({ order, warranty }) => {
+                      if (warranty.isComponentOnly) return false;
                       // Filter by status
                       if (warrantyFilter === "active" && !warranty.isActive) return false;
                       if (warrantyFilter === "service_due" && !warranty.annualServiceDue) return false;
@@ -1882,7 +1885,7 @@ export default function AdminPage() {
                             </div>
 
                             <div className="flex items-center gap-2">
-                              {warranty.servicesClaimed < 3 && !warranty.isExpired && (
+                              {warranty.servicesClaimed < warranty.servicesTotal && !warranty.isExpired && (
                                 <button
                                   type="button"
                                   onClick={() => recordServiceCompleted(order.id)}

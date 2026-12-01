@@ -181,6 +181,7 @@ export default function BringYourOwnPartsPage() {
       }
     }
 
+    if (typeof window !== "undefined") window.dispatchEvent(new Event("zen-cart-updated"));
     setPayingSubId(null);
     router.push("/checkout");
   }

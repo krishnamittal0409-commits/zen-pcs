@@ -8,7 +8,7 @@ import { createClient } from "@/lib/supabase/client";
 import { useAuth } from "@/context/AuthContext";
 import Link from "next/link";
 import { FileText, Printer, ArrowRight } from "lucide-react";
-import { detectOrderFulfillmentType } from "@/lib/order-pipeline";
+import { detectOrderFulfillmentType, stripOrderMetadata, extractCustomOrderMessage } from "@/lib/order-pipeline";
 
 const supabase = createClient();
 
@@ -219,9 +219,15 @@ function OrderConfirmationContent() {
                 {order.customer_phone}
               </p>
               <div className="text-gray-300 whitespace-pre-line">
-                <span className="text-gray-500">Address & Info: </span>
-                {order.customer_address}
+                <span className="text-gray-500">Address: </span>
+                {stripOrderMetadata(order.customer_address || "")}
               </div>
+              {extractCustomOrderMessage(order.customer_address || "") && (
+                <p className="text-amber-300">
+                  <span className="text-gray-500">Build Instructions: </span>
+                  {extractCustomOrderMessage(order.customer_address || "")}
+                </p>
+              )}
             </div>
           </div>
 
