@@ -8,7 +8,6 @@ import Image from "next/image";
 import { createClient } from "@/lib/supabase/client";
 import { useAuth } from "@/context/AuthContext";
 import { ShoppingCart } from "lucide-react";
-import { MASTER_READY_PCS } from "@/lib/ready-pcs-data";
 
 const supabase = createClient();
 
@@ -20,9 +19,6 @@ interface ReadyPC {
   image: string | null;
   specs: string[];
 }
-
-// Single source of truth fallback from lib/ready-pcs-data.ts
-const DATABASE_FALLBACK_PCS: ReadyPC[] = MASTER_READY_PCS;
 
 function formatPrice(value: number): string {
   return new Intl.NumberFormat("en-IN", {
@@ -41,7 +37,7 @@ function normalizeImagePath(path: string | null): string {
 
 export default function ReadyPCsPage() {
   const { user, signInWithGoogle } = useAuth();
-  const [pcs, setPcs] = useState<ReadyPC[]>(DATABASE_FALLBACK_PCS);
+  const [pcs, setPcs] = useState<ReadyPC[]>([]);
   const [loading, setLoading] = useState(true);
   const [showSignInPrompt, setShowSignInPrompt] = useState(false);
   const [addingId, setAddingId] = useState<number | null>(null);
@@ -56,22 +52,13 @@ export default function ReadyPCsPage() {
           .eq("active", true)
           .order("price", { ascending: true });
 
-        if (!error && data && data.length > 0) {
-          const existingIds = new Set(data.map((p) => p.id));
-          const existingNames = new Set(
-            data.map((p) => p.name.toLowerCase().replace(" titan", "").trim())
-          );
-
-          const missingFallbacks = DATABASE_FALLBACK_PCS.filter((fb) => {
-            const cleanName = fb.name.toLowerCase().replace(" titan", "").trim();
-            return !existingIds.has(fb.id) && !existingNames.has(cleanName);
-          });
-
-          const combined = [...data, ...missingFallbacks].sort((a, b) => a.price - b.price);
-          setPcs(combined as ReadyPC[]);
+        if (error) {
+          console.error("Failed to fetch ready PCs from Supabase:", error);
+        } else {
+          setPcs((data ?? []) as ReadyPC[]);
         }
       } catch (err) {
-        console.warn("Using database fallback ready systems:", err);
+        console.error("Failed to fetch ready PCs:", err);
       } finally {
         setLoading(false);
       }

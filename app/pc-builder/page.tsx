@@ -6,7 +6,7 @@ import { createClient } from "@/lib/supabase/client";
 import Navbar from "@/components/layout/Navbar";
 import Footer from "@/components/layout/Footer";
 import { useAuth } from "@/context/AuthContext";
-import { AUTHENTIC_COMPONENTS, resolveComponentWarranty } from "@/lib/components-data";
+import { resolveComponentWarranty } from "@/lib/component-warranty";
 import {
   Cpu,
   Tv,
@@ -392,40 +392,14 @@ export default function PCBuilderPage() {
       if (cancelled) return;
 
       if (fetchError) {
-        console.warn("Supabase components fetch error, falling back to authentic catalog:", fetchError);
+        console.error("Supabase components fetch error:", fetchError);
+        setError("Could not load components from database.");
       }
 
-      const dbItems = ((data ?? []) as any[]).map((row) => ({
+      const merged = ((data ?? []) as any[]).map((row) => ({
         ...row,
         warranty: row.warranty || resolveComponentWarranty(row),
       })) as ComponentRow[];
-      const existingNames = new Set(dbItems.map((c) => c.name.toLowerCase().trim()));
-      let syntheticId = 10000;
-      const merged: ComponentRow[] = [...dbItems];
-
-      for (const seed of AUTHENTIC_COMPONENTS) {
-        if (!existingNames.has(seed.name.toLowerCase().trim())) {
-          merged.push({
-            id: syntheticId++,
-            name: seed.name,
-            category: seed.category,
-            price: seed.price,
-            stock: seed.stock,
-            active: seed.active,
-            brand: seed.brand,
-            warranty: seed.warranty || resolveComponentWarranty(seed),
-            socket: seed.socket ?? null,
-            chipset: seed.chipset ?? null,
-            capacity: seed.capacity ?? null,
-            speed: seed.speed ?? null,
-            wattage: seed.wattage ?? null,
-            efficiency: seed.efficiency ?? null,
-            form_factor: seed.form_factor ?? null,
-            image_url: seed.image_url ?? null,
-            benchmark_score: seed.benchmark_score ?? null,
-          });
-        }
-      }
 
       merged.sort((a, b) => a.price - b.price);
       setComponents(merged);

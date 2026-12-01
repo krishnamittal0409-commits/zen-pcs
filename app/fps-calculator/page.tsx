@@ -5,7 +5,6 @@ import { useEffect, useMemo, useState } from "react";
 import Navbar from "@/components/layout/Navbar";
 import Footer from "@/components/layout/Footer";
 import { supabase } from "@/lib/supabase";
-import { AUTHENTIC_COMPONENTS } from "@/lib/components-data";
 import { Tv, Cpu, Gauge, Zap } from "lucide-react";
 
 type Component = {
@@ -109,26 +108,11 @@ export default function FpsCalculatorPage() {
 
       if (cancelled) return;
 
-      const dbItems = data ?? [];
-      const existingNames = new Set(dbItems.map((c) => c.name.toLowerCase().trim()));
-      let synthId = 30000;
-      const merged: Component[] = [...dbItems];
-
-      for (const item of AUTHENTIC_COMPONENTS) {
-        if (
-          (item.category === "cpu" || item.category === "gpu") &&
-          !existingNames.has(item.name.toLowerCase().trim())
-        ) {
-          merged.push({
-            id: synthId++,
-            name: item.name,
-            category: item.category,
-            price: item.price,
-            benchmark_score: item.benchmark_score ?? null,
-          });
-        }
+      if (error) {
+        console.error("Failed to fetch CPU/GPU list:", error);
       }
 
+      const merged: Component[] = [...(data ?? [])];
       merged.sort((a, b) => b.price - a.price);
 
       const cpuList = merged.filter((c) => c.category === "cpu");

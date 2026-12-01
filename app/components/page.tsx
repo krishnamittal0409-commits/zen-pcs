@@ -6,7 +6,7 @@ import Navbar from "@/components/layout/Navbar";
 import Footer from "@/components/layout/Footer";
 import { createClient } from "@/lib/supabase/client";
 import { useAuth } from "@/context/AuthContext";
-import { AUTHENTIC_COMPONENTS, resolveComponentWarranty } from "@/lib/components-data";
+import { resolveComponentWarranty } from "@/lib/component-warranty";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -154,73 +154,42 @@ export default function ComponentsStorePage() {
   const [showSignInPrompt, setShowSignInPrompt] = useState(false);
   const [cartCount, setCartCount] = useState<number>(0);
 
-  // Load components from Supabase and merge with AUTHENTIC_COMPONENTS
+  // Load components directly from Supabase PostgreSQL
   useEffect(() => {
     async function fetchCatalog() {
       setLoading(true);
       try {
-        const { data: dbData } = await supabase
+        const { data: dbData, error } = await supabase
           .from("components")
           .select("*")
-          .eq("active", true);
+          .eq("active", true)
+          .order("price", { ascending: true });
 
-        const list: ComponentItem[] = [];
+        if (error) throw error;
 
-        if (dbData && dbData.length > 0) {
-          dbData.forEach((row: any) => {
-            list.push({
-              id: row.id,
-              name: row.name,
-              category: row.category,
-              price: row.price,
-              stock: row.stock ?? 10,
-              active: row.active ?? true,
-              brand: row.brand || "Zen Hardware",
-              warranty: row.warranty || resolveComponentWarranty(row),
-              socket: row.socket,
-              chipset: row.chipset,
-              capacity: row.capacity,
-              speed: row.speed,
-              wattage: row.wattage,
-              efficiency: row.efficiency,
-              form_factor: row.form_factor,
-              image_url: row.image_url,
-              benchmark_score: row.benchmark_score,
-            });
-          });
-        }
-
-        // Merge in all authentic components to guarantee full 281-item catalog
-        const existingNames = new Set(list.map((c) => c.name.toLowerCase().trim()));
-        let synthId = 30000;
-
-        for (const seed of AUTHENTIC_COMPONENTS) {
-          if (!existingNames.has(seed.name.toLowerCase().trim())) {
-            list.push({
-              id: synthId++,
-              name: seed.name,
-              category: seed.category,
-              price: seed.price,
-              stock: seed.stock,
-              active: seed.active,
-              brand: seed.brand,
-              warranty: seed.warranty || resolveComponentWarranty(seed),
-              socket: seed.socket ?? null,
-              chipset: seed.chipset ?? null,
-              capacity: seed.capacity ?? null,
-              speed: seed.speed ?? null,
-              wattage: seed.wattage ?? null,
-              efficiency: seed.efficiency ?? null,
-              form_factor: seed.form_factor ?? null,
-              image_url: seed.image_url ?? null,
-              benchmark_score: seed.benchmark_score ?? null,
-            });
-          }
-        }
+        const list: ComponentItem[] = (dbData ?? []).map((row: any) => ({
+          id: row.id,
+          name: row.name,
+          category: row.category,
+          price: row.price,
+          stock: row.stock ?? 10,
+          active: row.active ?? true,
+          brand: row.brand || "Zen Hardware",
+          warranty: row.warranty || resolveComponentWarranty(row),
+          socket: row.socket,
+          chipset: row.chipset,
+          capacity: row.capacity,
+          speed: row.speed,
+          wattage: row.wattage,
+          efficiency: row.efficiency,
+          form_factor: row.form_factor,
+          image_url: row.image_url,
+          benchmark_score: row.benchmark_score,
+        }));
 
         setItems(list);
       } catch (err) {
-        console.error("Failed to load components:", err);
+        console.error("Failed to load components from Supabase:", err);
       } finally {
         setLoading(false);
       }

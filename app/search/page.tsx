@@ -6,7 +6,7 @@ import Navbar from "@/components/layout/Navbar";
 import Footer from "@/components/layout/Footer";
 import { createClient } from "@/lib/supabase/client";
 import { useAuth } from "@/context/AuthContext";
-import { AUTHENTIC_COMPONENTS, resolveComponentWarranty } from "@/lib/components-data";
+import { resolveComponentWarranty } from "@/lib/component-warranty";
 import Link from "next/link";
 import {
   Search,
@@ -110,33 +110,6 @@ export default function SearchPage() {
               warranty: (c as any).warranty || resolveComponentWarranty(c),
             });
           });
-        }
-
-        // Merge in authentic hardware catalog to ensure all real market components are searchable
-        const existingNames = new Set(combined.map((i) => i.name.toLowerCase().trim()));
-        let synthId = 20000;
-
-        for (const item of AUTHENTIC_COMPONENTS) {
-          if (!existingNames.has(item.name.toLowerCase().trim())) {
-            combined.push({
-              id: synthId++,
-              name: item.name,
-              category: item.category,
-              price: item.price,
-              stock: item.stock,
-              type: "component",
-              warranty: item.warranty || resolveComponentWarranty(item),
-              specs: [
-                item.brand,
-                item.capacity,
-                item.speed,
-                item.wattage,
-                item.socket,
-                item.chipset,
-                item.form_factor,
-              ].filter(Boolean) as string[],
-            });
-          }
         }
 
         setAllItems(combined);
