@@ -361,6 +361,8 @@ export default function AdminPage() {
   const [editForm, setEditForm] = useState({ ...EMPTY_COMPONENT_FORM });
   const [editSubmitting, setEditSubmitting] = useState(false);
   const [compSearch, setCompSearch] = useState("");
+  const [compVisibleCount, setCompVisibleCount] = useState(80);
+  const [invVisibleCount, setInvVisibleCount] = useState(80);
   const [syncingPcpp, setSyncingPcpp] = useState(false);
   const [pcppProgress, setPcppProgress] = useState<string | null>(null);
 
@@ -737,23 +739,55 @@ export default function AdminPage() {
     setComponentsLoading(true);
     setComponentsError(null);
 
-    const { data, error } = await supabase
+    const { count, error: countErr } = await supabase
       .from("components")
-      .select("*")
-      .order("category", { ascending: true })
-      .order("name", { ascending: true });
+      .select("*", { count: "exact", head: true });
 
-    if (error) {
-      setComponentsError(error.message);
+    if (countErr) {
+      setComponentsError(countErr.message);
       setComponentsLoading(false);
       return;
     }
 
-    const mapped = (data ?? []).map((c) => ({
-      ...c,
-      warranty: (c as { warranty?: string | null }).warranty || resolveComponentWarranty(c),
-    })) as Component[];
-    setComponents(mapped);
+    const total = count ?? 0;
+    const allRows: Component[] = [];
+    const PAGE = 1000;
+    const offsets: number[] = [];
+    for (let from = 0; from < total; from += PAGE) {
+      offsets.push(from);
+    }
+    if (offsets.length === 0) offsets.push(0);
+
+    // Fetch in concurrent batches of 6 so all 32k+ rows load cleanly without PostgREST's 1,000-row cap
+    for (let i = 0; i < offsets.length; i += 6) {
+      const slice = offsets.slice(i, i + 6);
+      const responses = await Promise.all(
+        slice.map((from) =>
+          supabase
+            .from("components")
+            .select("*")
+            .order("category", { ascending: true })
+            .order("name", { ascending: true })
+            .range(from, from + PAGE - 1)
+        )
+      );
+
+      for (const res of responses) {
+        if (res.error) {
+          setComponentsError(res.error.message);
+          setComponentsLoading(false);
+          return;
+        }
+        for (const c of res.data ?? []) {
+          allRows.push({
+            ...c,
+            warranty: (c as { warranty?: string | null }).warranty || resolveComponentWarranty(c),
+          } as Component);
+        }
+      }
+    }
+
+    setComponents(allRows);
     setComponentsLoading(false);
   }
 
@@ -2436,20 +2470,25 @@ export default function AdminPage() {
 
                 {/* Components list */}
                 {componentsLoading ? (
-                  <p className="text-gray-400">Loading components…</p>
-                ) : visibleComponents.length === 0 ? (
-                  <p className="text-gray-500">No components in this category.</p>
-                ) : (
+                  <p className="text-gray-400">Loading all components from catalog…</p>
+                ) : (() => {
+                  const searched = visibleComponents.filter(
+                    (c) =>
+                      !compSearch.trim() ||
+                      c.name.toLowerCase().includes(compSearch.toLowerCase()) ||
+                      (c.brand || "").toLowerCase().includes(compSearch.toLowerCase())
+                  );
+                  if (searched.length === 0) {
+                    return <p className="text-gray-500">No components match this filter.</p>;
+                  }
+                  const displayed = searched.slice(0, compVisibleCount);
+                  return (
                   <div className="space-y-3">
-                    {visibleComponents
-                      .filter(
-                        (c) =>
-                          !compSearch.trim() ||
-                          c.name.toLowerCase().includes(compSearch.toLowerCase()) ||
-                          (c.brand || "").toLowerCase().includes(compSearch.toLowerCase())
-                      )
-                      .slice(0, 80)
-                      .map((component) => (
+                    <p className="text-xs text-zinc-400">
+                      Showing <strong className="text-white">{displayed.length}</strong> of{" "}
+                      <strong className="text-white">{searched.length}</strong> components
+                    </p>
+                    {displayed.map((component) => (
                       <div
                         key={component.id}
                         className="rounded-2xl border border-zinc-800 bg-zinc-900 p-5"
@@ -2683,8 +2722,20 @@ export default function AdminPage() {
                         )}
                       </div>
                     ))}
+                    {compVisibleCount < searched.length && (
+                      <div className="pt-2 flex justify-center">
+                        <button
+                          type="button"
+                          onClick={() => setCompVisibleCount((prev) => prev + 80)}
+                          className="rounded-xl border border-zinc-700 bg-zinc-900 px-5 py-2 text-xs font-bold text-white hover:border-red-500"
+                        >
+                          Load 80 More ({searched.length - compVisibleCount} remaining)
+                        </button>
+                      </div>
+                    )}
                   </div>
-                )}
+                  );
+                })()}
               </div>
             )}
 
@@ -2909,7 +2960,7 @@ export default function AdminPage() {
                             </tr>
                           </thead>
                           <tbody className="divide-y divide-zinc-800/60">
-                            {filtered.map((c) => {
+                            {filtered.slice(0, invVisibleCount).map((c) => {
                               const stock = c.stock ?? 0;
                               const isUpdating = stockUpdatingId === c.id;
 
@@ -3014,6 +3065,21 @@ export default function AdminPage() {
                           </tbody>
                         </table>
                       </div>
+                      {invVisibleCount < filtered.length && (
+                        <div className="border-t border-zinc-800 p-4 flex items-center justify-between text-xs text-zinc-400">
+                          <span>
+                            Showing <strong className="text-white">{Math.min(invVisibleCount, filtered.length)}</strong> of{" "}
+                            <strong className="text-white">{filtered.length}</strong> items
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => setInvVisibleCount((prev) => prev + 80)}
+                            className="rounded-xl border border-zinc-700 bg-zinc-900 px-4 py-2 text-xs font-bold text-white hover:border-red-500"
+                          >
+                            Load 80 More
+                          </button>
+                        </div>
+                      )}
                     </div>
                   );
                 })()}
