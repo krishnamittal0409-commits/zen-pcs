@@ -1443,6 +1443,20 @@ export default function AdminPage() {
                     </button>
                   );
                 })}
+
+                <Link
+                  href="/admin/pnl"
+                  className="relative flex w-full items-center justify-between rounded-xl px-3.5 py-2.5 text-xs font-semibold text-zinc-300 transition hover:bg-zinc-900/80 hover:text-white"
+                >
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <DollarSign className="h-4 w-4 shrink-0 text-emerald-400" />
+                    <span className="truncate">Profit &amp; Loss</span>
+                  </div>
+
+                  <span className="rounded-full border border-emerald-500/30 bg-emerald-950/40 px-2 py-0.5 text-[10px] font-extrabold text-emerald-400">
+                    Ledger
+                  </span>
+                </Link>
               </nav>
             </div>
 
@@ -1510,6 +1524,13 @@ export default function AdminPage() {
               </div>
 
               <div className="flex flex-wrap items-center gap-2">
+                <Link
+                  href="/admin/pnl"
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-500/40 bg-emerald-950/30 px-3.5 py-1.5 text-xs font-bold text-emerald-300 transition hover:border-emerald-400 hover:bg-emerald-900/40"
+                >
+                  <DollarSign className="h-3.5 w-3.5 text-emerald-400" />
+                  Profit &amp; Loss
+                </Link>
                 <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/40 bg-emerald-500/10 px-3 py-1 text-xs font-bold text-emerald-400">
                   <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 animate-pulse" />
                   Supabase Live
