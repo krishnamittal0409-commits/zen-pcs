@@ -6,6 +6,7 @@ import Navbar from "@/components/layout/Navbar";
 import Footer from "@/components/layout/Footer";
 import { createClient } from "@/lib/supabase/client";
 import { useAuth } from "@/context/AuthContext";
+import { useFeedback } from "@/context/FeedbackContext";
 import Link from "next/link";
 import {
   MessageSquare,
@@ -15,6 +16,7 @@ import {
   ShieldCheck,
   User,
   Headphones,
+  Lock,
 } from "lucide-react";
 import {
   parseTicketThread,
@@ -58,6 +60,7 @@ function statusBadge(status: string) {
 
 export default function CustomerSupportChatPage() {
   const { user, loading: authLoading, signInWithGoogle } = useAuth();
+  const { showToast } = useFeedback();
   const [tickets, setTickets] = useState<SupportTicket[]>([]);
   const [loading, setLoading] = useState(true);
   const [selectedId, setSelectedId] = useState<number | null>(null);
@@ -96,6 +99,10 @@ export default function CustomerSupportChatPage() {
 
   async function handleSendReply() {
     if (!user || !activeTicket || !replyText.trim()) return;
+    if (activeTicket.status === "closed") {
+      showToast("This ticket is closed. Please open a new support ticket if you need further help.", "info");
+      return;
+    }
     setSending(true);
 
     const updatedRaw = appendTicketMessage(
@@ -113,14 +120,13 @@ export default function CustomerSupportChatPage() {
       .from("support_tickets")
       .update({
         message: updatedRaw,
-        status: activeTicket.status === "closed" ? "open" : activeTicket.status,
       })
       .eq("id", activeTicket.id);
 
     setSending(false);
 
     if (error) {
-      alert("Could not send reply: " + error.message);
+      showToast("Could not send reply: " + error.message, "error");
       return;
     }
 
@@ -130,7 +136,6 @@ export default function CustomerSupportChatPage() {
           ? {
               ...t,
               message: updatedRaw,
-              status: activeTicket.status === "closed" ? "open" : activeTicket.status,
             }
           : t
       )
@@ -334,33 +339,51 @@ export default function CustomerSupportChatPage() {
                   })}
                 </div>
 
-                {/* Message Input Bar */}
-                <div className="border-t border-zinc-800 bg-zinc-900/40 p-4">
-                  <div className="flex gap-2.5">
-                    <input
-                      type="text"
-                      value={replyText}
-                      onChange={(e) => setReplyText(e.target.value)}
-                      onKeyDown={(e) => {
-                        if (e.key === "Enter" && !e.shiftKey) {
-                          e.preventDefault();
-                          handleSendReply();
-                        }
-                      }}
-                      placeholder="Type a message to Zen PCs support..."
-                      className="flex-1 rounded-xl border border-zinc-800 bg-black px-4 py-2.5 text-xs text-white placeholder-zinc-500 outline-none focus:border-red-500"
-                    />
-                    <button
-                      type="button"
-                      disabled={sending || !replyText.trim()}
-                      onClick={handleSendReply}
-                      className="inline-flex items-center gap-1.5 rounded-xl bg-red-600 px-5 py-2.5 text-xs font-bold text-white transition hover:bg-red-700 disabled:opacity-50"
+                {/* Message Input Bar (Locked when ticket is closed) */}
+                {activeTicket.status === "closed" ? (
+                  <div className="border-t border-zinc-800 bg-zinc-900/50 p-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+                    <div className="flex items-center gap-2 text-xs text-zinc-400">
+                      <Lock className="h-4 w-4 shrink-0 text-emerald-400" />
+                      <span>
+                        This ticket has been <strong className="text-white">closed</strong> by Zen PCs support. Replies from customers are disabled.
+                      </span>
+                    </div>
+                    <Link
+                      href="/support"
+                      className="inline-flex shrink-0 items-center gap-1.5 rounded-xl bg-red-600 px-3.5 py-2 text-xs font-bold text-white hover:bg-red-700"
                     >
-                      <Send className="h-3.5 w-3.5" />
-                      <span>{sending ? "Sending..." : "Send"}</span>
-                    </button>
+                      <Plus className="h-3.5 w-3.5" />
+                      New Ticket
+                    </Link>
                   </div>
-                </div>
+                ) : (
+                  <div className="border-t border-zinc-800 bg-zinc-900/40 p-4">
+                    <div className="flex gap-2.5">
+                      <input
+                        type="text"
+                        value={replyText}
+                        onChange={(e) => setReplyText(e.target.value)}
+                        onKeyDown={(e) => {
+                          if (e.key === "Enter" && !e.shiftKey) {
+                            e.preventDefault();
+                            handleSendReply();
+                          }
+                        }}
+                        placeholder="Type a message to Zen PCs support..."
+                        className="flex-1 rounded-xl border border-zinc-800 bg-black px-4 py-2.5 text-xs text-white placeholder-zinc-500 outline-none focus:border-red-500"
+                      />
+                      <button
+                        type="button"
+                        disabled={sending || !replyText.trim()}
+                        onClick={handleSendReply}
+                        className="inline-flex items-center gap-1.5 rounded-xl bg-red-600 px-5 py-2.5 text-xs font-bold text-white transition hover:bg-red-700 disabled:opacity-50"
+                      >
+                        <Send className="h-3.5 w-3.5" />
+                        <span>{sending ? "Sending..." : "Send"}</span>
+                      </button>
+                    </div>
+                  </div>
+                )}
               </div>
             )}
           </div>
