@@ -2,6 +2,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Link from "next/link";
 import Navbar from "@/components/layout/Navbar";
 import Footer from "@/components/layout/Footer";
 import SafeImage from "@/components/ui/SafeImage";
@@ -12,7 +13,7 @@ import { useAuth } from "@/context/AuthContext";
 import { useFeedback } from "@/context/FeedbackContext";
 import { addOrIncrementCartItem } from "@/lib/cart";
 import SignInPromptModal from "@/components/ui/SignInPromptModal";
-import { ShoppingCart } from "lucide-react";
+import { ArrowRight, ShoppingCart } from "lucide-react";
 
 const supabase = createClient();
 
@@ -143,9 +144,9 @@ export default function ReadyPCsPage() {
           ) : pcs.map((pc) => (
             <div
               key={`${pc.id}-${pc.name}`}
-              className="flex flex-col justify-between overflow-hidden rounded-2xl border border-zinc-800 bg-zinc-900/60 p-4 transition hover:border-zinc-700"
+              className="group flex flex-col justify-between overflow-hidden rounded-2xl border border-zinc-800 bg-zinc-900/60 p-4 transition hover:border-red-500/60"
             >
-              <div>
+              <Link href={`/ready-pcs/${pc.id}`} className="block">
                 {/* Image Box */}
                 <div className="relative mb-3 flex h-36 items-center justify-center overflow-hidden rounded-xl border border-zinc-800/80 bg-black">
                   {pc.badge && (
@@ -153,7 +154,7 @@ export default function ReadyPCsPage() {
                       {pc.badge}
                     </span>
                   )}
-                  <div className="relative h-32 w-32">
+                  <div className="relative h-32 w-32 transition-transform duration-300 group-hover:scale-105">
                     <SafeImage
                       src={normalizeImagePath(pc.image)}
                       alt={pc.name}
@@ -165,7 +166,7 @@ export default function ReadyPCsPage() {
                 </div>
 
                 {/* Info */}
-                <h2 className="text-base font-bold text-white">
+                <h2 className="text-base font-bold text-white group-hover:text-red-400 transition-colors">
                   {pc.name}
                 </h2>
 
@@ -181,7 +182,12 @@ export default function ReadyPCsPage() {
                     </li>
                   ))}
                 </ul>
-              </div>
+
+                <span className="mt-2.5 inline-flex items-center gap-1 text-[11px] font-bold text-red-400 group-hover:text-red-300">
+                  View Full Specs
+                  <ArrowRight className="h-3 w-3" />
+                </span>
+              </Link>
 
               {/* Action Button */}
               <div className="mt-3 sm:mt-4">
