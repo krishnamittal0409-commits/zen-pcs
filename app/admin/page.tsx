@@ -97,6 +97,8 @@ interface Component {
   name: string;
   category: string;
   price: number;
+  mrp?: number | null;
+  cost_price?: number | null;
   stock: number;
   active: boolean;
   brand: string | null;
@@ -116,6 +118,8 @@ interface ReadyPC {
   id: number;
   name: string;
   price: number;
+  mrp?: number | null;
+  cost_price?: number | null;
   badge: string | null;
   image: string | null;
   specs: string[];
@@ -170,6 +174,8 @@ const EMPTY_COMPONENT_FORM = {
   name: "",
   category: CATEGORIES[0],
   price: "",
+  mrp: "",
+  cost_price: "",
   stock: "",
   active: true,
   brand: "",
@@ -188,6 +194,8 @@ const EMPTY_COMPONENT_FORM = {
 const EMPTY_READY_PC_FORM = {
   name: "",
   price: "",
+  mrp: "",
+  cost_price: "",
   badge: "",
   image: "",
   specs: [] as string[],
@@ -352,6 +360,80 @@ export default function AdminPage() {
   const [editingId, setEditingId] = useState<number | null>(null);
   const [editForm, setEditForm] = useState({ ...EMPTY_COMPONENT_FORM });
   const [editSubmitting, setEditSubmitting] = useState(false);
+  const [compSearch, setCompSearch] = useState("");
+  const [syncingPcpp, setSyncingPcpp] = useState(false);
+  const [pcppProgress, setPcppProgress] = useState<string | null>(null);
+
+  async function handleSyncPcppCatalog() {
+    setSyncingPcpp(true);
+    setPcppProgress("Reading PCPartPicker manifest...");
+    setComponentsError(null);
+
+    try {
+      const mRes = await fetch("/data/pcpp/manifest.json");
+      if (!mRes.ok) throw new Error("Catalog manifest not found.");
+      const manifest = (await mRes.json()) as {
+        total: number;
+        chunks: { file: string; count: number }[];
+      };
+
+      // Fetch existing names to avoid duplicates
+      setPcppProgress("Indexing existing catalog names...");
+      const existingNames = new Set<string>();
+      for (let from = 0; from < 50000; from += 1000) {
+        const { data: exChunk, error: exErr } = await supabase
+          .from("components")
+          .select("name")
+          .range(from, from + 999);
+        if (exErr) throw new Error(exErr.message);
+        if (!exChunk || exChunk.length === 0) break;
+        for (const r of exChunk) {
+          existingNames.add(r.name.trim().toLowerCase());
+        }
+        if (exChunk.length < 1000) break;
+      }
+
+      let insertedCount = 0;
+      for (let idx = 0; idx < manifest.chunks.length; idx++) {
+        const chunkMeta = manifest.chunks[idx];
+        setPcppProgress(
+          `Syncing batch ${idx + 1}/${manifest.chunks.length} (${insertedCount} new added)...`
+        );
+        const cRes = await fetch(`/data/pcpp/${chunkMeta.file}`);
+        if (!cRes.ok) continue;
+        const rows = (await cRes.json()) as Array<Record<string, unknown>>;
+
+        const toInsert = rows.filter(
+          (r) => !existingNames.has(String(r.name || "").trim().toLowerCase())
+        );
+
+        for (let b = 0; b < toInsert.length; b += 250) {
+          const batch = toInsert.slice(b, b + 250);
+          const { error: insErr } = await supabase.from("components").insert(batch);
+          if (insErr) {
+            throw new Error(
+              `${insErr.message} (Ensure 20261202_pnl_mrp_case_and_pcpp_schema.sql has been run in Supabase SQL Editor)`
+            );
+          }
+          for (const item of batch) {
+            existingNames.add(String(item.name || "").trim().toLowerCase());
+          }
+          insertedCount += batch.length;
+        }
+      }
+
+      setPcppProgress(null);
+      showToast(`PCPartPicker sync complete! Added ${insertedCount} new components.`, "success");
+      await fetchComponents();
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : "Failed to sync catalog";
+      setComponentsError(msg);
+      showToast("Catalog sync failed: " + msg, "error");
+      setPcppProgress(null);
+    } finally {
+      setSyncingPcpp(false);
+    }
+  }
 
   // Inventory Management State
   const [inventoryFilter, setInventoryFilter] = useState<"all" | "low_stock" | "out_of_stock" | "in_stock">("all");
@@ -673,6 +755,8 @@ export default function AdminPage() {
       name: form.name.trim(),
       category: form.category,
       price: form.price === "" ? 0 : Number(form.price),
+      mrp: form.mrp === "" ? null : Number(form.mrp),
+      cost_price: form.cost_price === "" ? null : Number(form.cost_price),
       stock: form.stock === "" ? 0 : Number(form.stock),
       active: form.active,
       brand: form.brand.trim() || null,
@@ -720,6 +804,8 @@ export default function AdminPage() {
       name: component.name,
       category: component.category,
       price: String(component.price ?? ""),
+      mrp: component.mrp != null ? String(component.mrp) : "",
+      cost_price: component.cost_price != null ? String(component.cost_price) : "",
       stock: String(component.stock ?? ""),
       active: component.active,
       brand: component.brand ?? "",
@@ -800,6 +886,8 @@ export default function AdminPage() {
     return {
       name: form.name.trim(),
       price: form.price === "" ? 0 : Number(form.price),
+      mrp: form.mrp === "" ? null : Number(form.mrp),
+      cost_price: form.cost_price === "" ? null : Number(form.cost_price),
       badge: form.badge.trim() || null,
       image: form.image.trim() || null,
       specs: form.specs,
@@ -862,6 +950,8 @@ export default function AdminPage() {
     setEditPcForm({
       name: pc.name,
       price: String(pc.price ?? ""),
+      mrp: pc.mrp != null ? String(pc.mrp) : "",
+      cost_price: pc.cost_price != null ? String(pc.cost_price) : "",
       badge: pc.badge ?? "",
       image: pc.image ?? "",
       specs: [...pc.specs],
@@ -1189,6 +1279,13 @@ export default function AdminPage() {
               >
                 <ArrowRight className="h-3 w-3 rotate-180 text-zinc-500" />
                 Storefront Home
+              </Link>
+              <Link
+                href="/admin/pnl"
+                className="flex items-center gap-2 rounded-lg px-2.5 py-1.5 text-xs font-bold text-emerald-400 transition hover:bg-emerald-950/30 hover:text-emerald-300"
+              >
+                <DollarSign className="h-3 w-3 text-emerald-400" />
+                Profit &amp; Loss Ledger
               </Link>
               <Link
                 href="/admin/byop"
@@ -2122,26 +2219,45 @@ export default function AdminPage() {
             {activeTab === "components" && (
               <div>
                 <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
-                  <select
-                    value={categoryFilter}
-                    onChange={(e) => setCategoryFilter(e.target.value)}
-                    className="rounded-lg border border-zinc-700 bg-black px-4 py-2 text-sm text-white"
-                  >
-                    <option value="all">All Categories</option>
-                    {CATEGORIES.map((cat) => (
-                      <option key={cat} value={cat}>
-                        {cat}
-                      </option>
-                    ))}
-                  </select>
+                  <div className="flex flex-wrap items-center gap-2.5">
+                    <select
+                      value={categoryFilter}
+                      onChange={(e) => setCategoryFilter(e.target.value)}
+                      className="rounded-lg border border-zinc-700 bg-black px-3.5 py-2 text-xs text-white"
+                    >
+                      <option value="all">All Categories</option>
+                      {CATEGORIES.map((cat) => (
+                        <option key={cat} value={cat}>
+                          {cat}
+                        </option>
+                      ))}
+                    </select>
+                    <input
+                      type="text"
+                      value={compSearch}
+                      onChange={(e) => setCompSearch(e.target.value)}
+                      placeholder="Filter components by name/brand..."
+                      className="w-56 rounded-lg border border-zinc-700 bg-black px-3 py-2 text-xs text-white placeholder-zinc-500"
+                    />
+                  </div>
 
-                  <div className="flex flex-wrap items-center gap-3">
+                  <div className="flex flex-wrap items-center gap-2.5">
+                    <button
+                      type="button"
+                      disabled={syncingPcpp}
+                      onClick={handleSyncPcppCatalog}
+                      className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-500/40 bg-emerald-950/30 px-3.5 py-2 text-xs font-bold text-emerald-300 hover:bg-emerald-900/40 disabled:opacity-50"
+                    >
+                      <Boxes size={14} />
+                      {syncingPcpp ? "Syncing..." : "Sync PCPartPicker (32k+ Parts)"}
+                    </button>
+
                     <button
                       type="button"
                       onClick={() => fetchComponents()}
-                      className="inline-flex items-center gap-2 rounded-lg border border-zinc-700 bg-zinc-900 px-4 py-2 text-sm font-semibold text-zinc-300 hover:border-zinc-500 hover:text-white transition"
+                      className="inline-flex items-center gap-2 rounded-lg border border-zinc-700 bg-zinc-900 px-3.5 py-2 text-xs font-semibold text-zinc-300 hover:border-zinc-500 hover:text-white transition"
                     >
-                      <RefreshCw size={15} />
+                      <RefreshCw size={14} />
                       Refresh
                     </button>
 
@@ -2151,12 +2267,18 @@ export default function AdminPage() {
                         setShowAddForm((prev) => !prev);
                         setComponentsError(null);
                       }}
-                      className="rounded-lg bg-red-600 px-5 py-2 text-sm font-semibold text-white hover:bg-red-700"
+                      className="rounded-lg bg-red-600 px-4 py-2 text-xs font-semibold text-white hover:bg-red-700"
                     >
                       {showAddForm ? "Cancel" : "+ Add Component"}
                     </button>
                   </div>
                 </div>
+
+                {pcppProgress && (
+                  <div className="mb-4 rounded-xl border border-emerald-500/30 bg-emerald-950/20 px-4 py-2.5 text-xs font-semibold text-emerald-300">
+                    {pcppProgress}
+                  </div>
+                )}
 
                 {componentsError && (
                   <p className="mb-4 text-sm text-red-500">{componentsError}</p>
@@ -2185,10 +2307,24 @@ export default function AdminPage() {
                         ))}
                       </select>
                       <input
-                        placeholder="Price"
+                        placeholder="Selling Price (₹)"
                         type="number"
                         value={addForm.price}
                         onChange={(e) => setAddForm({ ...addForm, price: e.target.value })}
+                        className="rounded-lg border border-zinc-700 bg-black px-3 py-2 text-sm text-white"
+                      />
+                      <input
+                        placeholder="MRP (₹, optional)"
+                        type="number"
+                        value={addForm.mrp}
+                        onChange={(e) => setAddForm({ ...addForm, mrp: e.target.value })}
+                        className="rounded-lg border border-zinc-700 bg-black px-3 py-2 text-sm text-white"
+                      />
+                      <input
+                        placeholder="Cost Price (₹, P&L)"
+                        type="number"
+                        value={addForm.cost_price}
+                        onChange={(e) => setAddForm({ ...addForm, cost_price: e.target.value })}
                         className="rounded-lg border border-zinc-700 bg-black px-3 py-2 text-sm text-white"
                       />
                       <input
@@ -2296,7 +2432,15 @@ export default function AdminPage() {
                   <p className="text-gray-500">No components in this category.</p>
                 ) : (
                   <div className="space-y-3">
-                    {visibleComponents.map((component) => (
+                    {visibleComponents
+                      .filter(
+                        (c) =>
+                          !compSearch.trim() ||
+                          c.name.toLowerCase().includes(compSearch.toLowerCase()) ||
+                          (c.brand || "").toLowerCase().includes(compSearch.toLowerCase())
+                      )
+                      .slice(0, 80)
+                      .map((component) => (
                       <div
                         key={component.id}
                         className="rounded-2xl border border-zinc-800 bg-zinc-900 p-5"
@@ -2326,11 +2470,29 @@ export default function AdminPage() {
                                 ))}
                               </select>
                               <input
-                                placeholder="Price"
+                                placeholder="Selling Price (₹)"
                                 type="number"
                                 value={editForm.price}
                                 onChange={(e) =>
                                   setEditForm({ ...editForm, price: e.target.value })
+                                }
+                                className="rounded-lg border border-zinc-700 bg-black px-3 py-2 text-sm text-white"
+                              />
+                              <input
+                                placeholder="MRP (₹, optional)"
+                                type="number"
+                                value={editForm.mrp}
+                                onChange={(e) =>
+                                  setEditForm({ ...editForm, mrp: e.target.value })
+                                }
+                                className="rounded-lg border border-zinc-700 bg-black px-3 py-2 text-sm text-white"
+                              />
+                              <input
+                                placeholder="Cost Price (₹, P&L)"
+                                type="number"
+                                value={editForm.cost_price}
+                                onChange={(e) =>
+                                  setEditForm({ ...editForm, cost_price: e.target.value })
                                 }
                                 className="rounded-lg border border-zinc-700 bg-black px-3 py-2 text-sm text-white"
                               />
@@ -2481,9 +2643,16 @@ export default function AdminPage() {
                             </div>
 
                             <div className="flex items-center gap-4">
-                              <span className="font-semibold text-red-500">
-                                {formatPrice(component.price)}
-                              </span>
+                              <div className="text-right">
+                                <span className="font-semibold text-red-500">
+                                  {formatPrice(component.price)}
+                                </span>
+                                {component.mrp && component.mrp > component.price && (
+                                  <span className="ml-2 text-xs text-zinc-500 line-through">
+                                    {formatPrice(component.mrp)}
+                                  </span>
+                                )}
+                              </div>
                               <button
                                 type="button"
                                 onClick={() => startEditing(component)}
@@ -2887,10 +3056,24 @@ export default function AdminPage() {
                         className="rounded-lg border border-zinc-700 bg-black px-3 py-2 text-sm text-white"
                       />
                       <input
-                        placeholder="Price"
+                        placeholder="Selling Price (₹)"
                         type="number"
                         value={addPcForm.price}
                         onChange={(e) => setAddPcForm({ ...addPcForm, price: e.target.value })}
+                        className="rounded-lg border border-zinc-700 bg-black px-3 py-2 text-sm text-white"
+                      />
+                      <input
+                        placeholder="MRP (₹, optional)"
+                        type="number"
+                        value={addPcForm.mrp}
+                        onChange={(e) => setAddPcForm({ ...addPcForm, mrp: e.target.value })}
+                        className="rounded-lg border border-zinc-700 bg-black px-3 py-2 text-sm text-white"
+                      />
+                      <input
+                        placeholder="Cost Price (₹, P&L)"
+                        type="number"
+                        value={addPcForm.cost_price}
+                        onChange={(e) => setAddPcForm({ ...addPcForm, cost_price: e.target.value })}
                         className="rounded-lg border border-zinc-700 bg-black px-3 py-2 text-sm text-white"
                       />
                       <input
@@ -3003,11 +3186,29 @@ export default function AdminPage() {
                                 className="rounded-lg border border-zinc-700 bg-black px-3 py-2 text-sm text-white"
                               />
                               <input
-                                placeholder="Price"
+                                placeholder="Selling Price (₹)"
                                 type="number"
                                 value={editPcForm.price}
                                 onChange={(e) =>
                                   setEditPcForm({ ...editPcForm, price: e.target.value })
+                                }
+                                className="rounded-lg border border-zinc-700 bg-black px-3 py-2 text-sm text-white"
+                              />
+                              <input
+                                placeholder="MRP (₹, optional)"
+                                type="number"
+                                value={editPcForm.mrp}
+                                onChange={(e) =>
+                                  setEditPcForm({ ...editPcForm, mrp: e.target.value })
+                                }
+                                className="rounded-lg border border-zinc-700 bg-black px-3 py-2 text-sm text-white"
+                              />
+                              <input
+                                placeholder="Cost Price (₹, P&L)"
+                                type="number"
+                                value={editPcForm.cost_price}
+                                onChange={(e) =>
+                                  setEditPcForm({ ...editPcForm, cost_price: e.target.value })
                                 }
                                 className="rounded-lg border border-zinc-700 bg-black px-3 py-2 text-sm text-white"
                               />

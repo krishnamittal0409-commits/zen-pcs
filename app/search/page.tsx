@@ -1,7 +1,7 @@
 // app/search/page.tsx
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import Navbar from "@/components/layout/Navbar";
 import Footer from "@/components/layout/Footer";
 import { createClient } from "@/lib/supabase/client";
@@ -9,6 +9,7 @@ import { useAuth } from "@/context/AuthContext";
 import { useFeedback } from "@/context/FeedbackContext";
 import { addOrIncrementCartItem } from "@/lib/cart";
 import SignInPromptModal from "@/components/ui/SignInPromptModal";
+import PriceTag from "@/components/ui/PriceTag";
 import { resolveComponentWarranty } from "@/lib/component-warranty";
 import Link from "next/link";
 import {
@@ -27,18 +28,11 @@ interface SearchResultItem {
   name: string;
   category: string;
   price: number;
+  mrp?: number | null;
   stock?: number;
   type: "component" | "ready_pc";
   specs?: string[];
   warranty?: string;
-}
-
-function formatPrice(value: number): string {
-  return new Intl.NumberFormat("en-IN", {
-    style: "currency",
-    currency: "INR",
-    maximumFractionDigits: 0,
-  }).format(value);
 }
 
 const CATEGORY_TABS = [
@@ -62,90 +56,117 @@ export default function SearchPage() {
   const [query, setQuery] = useState("");
   const [selectedCategory, setSelectedCategory] = useState("all");
   const [sortBy, setSortBy] = useState<"relevance" | "price-asc" | "price-desc">("relevance");
-  const [allItems, setAllItems] = useState<SearchResultItem[]>([]);
+  const [results, setResults] = useState<SearchResultItem[]>([]);
+  const [totalMatches, setTotalMatches] = useState(0);
+  const [limit, setLimit] = useState(48);
   const [loading, setLoading] = useState(true);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
 
   useEffect(() => {
-    async function loadCatalog() {
+    let cancelled = false;
+
+    const timer = setTimeout(async () => {
+      setLoading(true);
       try {
-        const [compRes, pcRes] = await Promise.all([
-          supabase
-            .from("components")
-            .select("id, name, category, price, stock, warranty")
-            .eq("active", true),
-          supabase
-            .from("ready_pcs")
-            .select("id, name, price, specs")
-            .eq("active", true),
-        ]);
-
         const combined: SearchResultItem[] = [];
+        let compCount = 0;
+        const q = query.trim();
 
-        if (pcRes.data) {
-          pcRes.data.forEach((p) => {
-            combined.push({
-              id: p.id,
-              name: p.name,
-              category: "ready_pc",
-              price: p.price,
-              type: "ready_pc",
-              specs: p.specs,
-              warranty: "3-Year On-Site System Warranty (3 Free Services)",
-            });
-          });
+        // Fetch matching Ready PCs
+        if (selectedCategory === "all" || selectedCategory === "ready_pc") {
+          let pcQuery = supabase
+            .from("ready_pcs")
+            .select("*")
+            .eq("active", true);
+          if (q) {
+            pcQuery = pcQuery.ilike("name", `%${q}%`);
+          }
+          const { data: pcData } = await pcQuery;
+          if (pcData) {
+            for (const p of pcData) {
+              combined.push({
+                id: p.id,
+                name: p.name,
+                category: "ready_pc",
+                price: p.price,
+                mrp: p.mrp ?? null,
+                type: "ready_pc",
+                specs: p.specs,
+                warranty: "3-Year On-Site System Warranty (3 Free Services)",
+              });
+            }
+          }
         }
 
-        if (compRes.data) {
-          compRes.data.forEach((c) => {
-            combined.push({
-              id: c.id,
-              name: c.name,
-              category: c.category,
-              price: c.price,
-              stock: c.stock ?? 10,
-              type: "component",
-              warranty: (c as { warranty?: string | null }).warranty || resolveComponentWarranty(c),
-            });
-          });
+        // Fetch matching Components server-side (scalable to 32k+ parts)
+        if (selectedCategory !== "ready_pc") {
+          let compQuery = supabase
+            .from("components")
+            .select("*", { count: "exact" })
+            .eq("active", true);
+
+          if (selectedCategory !== "all") {
+            compQuery = compQuery.eq("category", selectedCategory);
+          }
+          if (q) {
+            compQuery = compQuery.or(`name.ilike.%${q}%,brand.ilike.%${q}%,chipset.ilike.%${q}%`);
+          }
+          if (sortBy === "price-asc") {
+            compQuery = compQuery.order("price", { ascending: true });
+          } else if (sortBy === "price-desc") {
+            compQuery = compQuery.order("price", { ascending: false });
+          } else {
+            compQuery = compQuery
+              .order("benchmark_score", { ascending: false, nullsFirst: false })
+              .order("price", { ascending: true });
+          }
+
+          compQuery = compQuery.range(0, limit - 1);
+
+          const { data: compData, count } = await compQuery;
+          compCount = count ?? (compData?.length ?? 0);
+          if (compData) {
+            for (const c of compData) {
+              combined.push({
+                id: c.id,
+                name: c.name,
+                category: c.category,
+                price: c.price,
+                mrp: c.mrp ?? null,
+                stock: c.stock ?? 10,
+                type: "component",
+                warranty: (c as { warranty?: string | null }).warranty || resolveComponentWarranty(c),
+              });
+            }
+          }
         }
 
-        setAllItems(combined);
+        if (sortBy === "price-asc") {
+          combined.sort((a, b) => a.price - b.price);
+        } else if (sortBy === "price-desc") {
+          combined.sort((a, b) => b.price - a.price);
+        }
+
+        if (!cancelled) {
+          setResults(combined);
+          setTotalMatches(
+            selectedCategory === "ready_pc"
+              ? combined.length
+              : compCount + combined.filter((i) => i.type === "ready_pc").length
+          );
+        }
       } catch (err) {
         console.error("Failed loading search catalog:", err);
       } finally {
-        setLoading(false);
+        if (!cancelled) setLoading(false);
       }
-    }
+    }, query.trim() ? 180 : 0);
 
-    loadCatalog();
-  }, []);
-
-  const filteredItems = useMemo(() => {
-    let result = [...allItems];
-    const q = query.trim().toLowerCase();
-
-    if (q) {
-      result = result.filter(
-        (item) =>
-          item.name.toLowerCase().includes(q) ||
-          item.category.toLowerCase().includes(q) ||
-          (item.specs && item.specs.some((s) => s.toLowerCase().includes(q)))
-      );
-    }
-
-    if (selectedCategory !== "all") {
-      result = result.filter((item) => item.category === selectedCategory);
-    }
-
-    if (sortBy === "price-asc") {
-      result.sort((a, b) => a.price - b.price);
-    } else if (sortBy === "price-desc") {
-      result.sort((a, b) => b.price - a.price);
-    }
-
-    return result;
-  }, [allItems, query, selectedCategory, sortBy]);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [query, selectedCategory, sortBy, limit]);
 
   async function handleAddToCart(item: SearchResultItem) {
     if (!user) {
@@ -266,10 +287,11 @@ export default function SearchPage() {
       </section>
 
       {/* Results Grid */}
-      <section className="mx-auto max-w-7xl px-6 py-12 lg:px-8">
+      <section className="mx-auto max-w-7xl px-4 py-8 sm:px-6 sm:py-12 lg:px-8">
         <div className="mb-6 flex items-center justify-between text-xs text-zinc-400">
           <span>
-            Found <strong className="text-white">{filteredItems.length}</strong> matches
+            Showing <strong className="text-white">{results.length}</strong> of{" "}
+            <strong className="text-white">{totalMatches}</strong> matches
             {query && <span> for &ldquo;{query}&rdquo;</span>}
           </span>
           <span>Verified In-Stock at Delhi NCR Assembly Hub</span>
@@ -284,17 +306,18 @@ export default function SearchPage() {
               />
             ))}
           </div>
-        ) : filteredItems.length === 0 ? (
+        ) : results.length === 0 ? (
           <div className="rounded-3xl border border-zinc-800 bg-zinc-950 p-12 text-center">
             <h3 className="text-lg font-bold text-white">No components matched your search</h3>
             <p className="mt-2 text-xs text-zinc-400">
-              Try searching for &quot;5090&quot;, &quot;Ryzen&quot;, &quot;DDR5&quot;, or clear your filter.
+              Try searching for &quot;5090&quot;, &quot;9070 XT&quot;, &quot;Ryzen&quot;, &quot;DDR5&quot;, or clear your filter.
             </p>
             <button
               type="button"
               onClick={() => {
                 setQuery("");
                 setSelectedCategory("all");
+                setLimit(48);
               }}
               className="mt-6 rounded-xl bg-red-600 px-5 py-2.5 text-xs font-bold text-white hover:bg-red-700"
             >
@@ -302,8 +325,9 @@ export default function SearchPage() {
             </button>
           </div>
         ) : (
-          <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-            {filteredItems.map((item) => (
+          <>
+          <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+            {results.map((item) => (
               <div
                 key={`${item.type}-${item.id}`}
                 className="group relative flex flex-col justify-between overflow-hidden rounded-3xl border border-zinc-800/90 bg-gradient-to-b from-zinc-900/80 via-zinc-950 to-black p-6 shadow-xl transition-all duration-300 hover:-translate-y-1.5 hover:border-red-500/80 hover:shadow-red-950/20"
@@ -357,11 +381,13 @@ export default function SearchPage() {
                 </div>
 
                 <div className="mt-6 border-t border-zinc-800/60 pt-4">
-                  <div className="flex items-baseline justify-between">
-                    <span className="text-2xl font-black text-red-500">
-                      {formatPrice(item.price)}
-                    </span>
-                    <span className="text-[10px] text-zinc-400">Incl. Taxes</span>
+                  <div className="flex items-baseline justify-between gap-2">
+                    <PriceTag
+                      price={item.price}
+                      mrp={item.mrp}
+                      priceClassName="text-2xl font-black text-red-500"
+                    />
+                    <span className="text-[10px] text-zinc-400 shrink-0">Incl. Taxes</span>
                   </div>
 
                   <div className="mt-4 flex items-center gap-2">
@@ -393,6 +419,19 @@ export default function SearchPage() {
               </div>
             ))}
           </div>
+
+          {results.length < totalMatches && (
+            <div className="mt-8 flex justify-center">
+              <button
+                type="button"
+                onClick={() => setLimit((prev) => prev + 48)}
+                className="rounded-xl border border-zinc-700 bg-zinc-900 px-5 py-2 text-xs font-bold text-white transition hover:border-red-500 hover:bg-zinc-800"
+              >
+                Load 48 More ({totalMatches - results.length} remaining)
+              </button>
+            </div>
+          )}
+          </>
         )}
       </section>
 

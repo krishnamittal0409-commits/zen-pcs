@@ -3,6 +3,7 @@
 
 import { useEffect, useState } from "react";
 import SafeImage from "@/components/ui/SafeImage";
+import PriceTag from "@/components/ui/PriceTag";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
 import { useAuth } from "@/context/AuthContext";
@@ -25,6 +26,7 @@ interface ReadyPCRow {
   id: number;
   name: string;
   price: number;
+  mrp?: number | null;
   badge: string | null;
   image: string | null;
   specs: string[];
@@ -145,7 +147,7 @@ export default function RecommendedPCs() {
     async function fetchReadyPcs() {
       const { data, error } = await supabase
         .from("ready_pcs")
-        .select("id, name, price, badge, image, specs")
+        .select("*")
         .eq("active", true)
         .order("price", { ascending: true });
 
@@ -307,9 +309,7 @@ export default function RecommendedPCs() {
                     <h3 className="text-xl font-black text-white sm:text-2xl">
                       {activePc.name}
                     </h3>
-                    <span className="text-xl font-black text-red-500">
-                      {formatPrice(activePc.price)}
-                    </span>
+                    <PriceTag price={activePc.price} mrp={activePc.mrp} />
                   </div>
                   <p className="mt-1 text-xs font-semibold text-zinc-200">
                     {activeGuide.headline}

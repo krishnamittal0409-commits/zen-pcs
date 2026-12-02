@@ -98,24 +98,33 @@ export default function FpsCalculatorPage() {
     let cancelled = false;
 
     async function fetchInventory() {
-      const { data, error } = await supabase
-        .from("components")
-        .select("id, name, category, price, benchmark_score")
-        .in("category", ["cpu", "gpu"])
-        .eq("active", true)
-        .order("price", { ascending: false });
+      const [cpuRes, gpuRes] = await Promise.all([
+        supabase
+          .from("components")
+          .select("id, name, category, price, benchmark_score")
+          .eq("category", "cpu")
+          .eq("active", true)
+          .order("benchmark_score", { ascending: false, nullsFirst: false })
+          .order("price", { ascending: false })
+          .limit(400),
+        supabase
+          .from("components")
+          .select("id, name, category, price, benchmark_score")
+          .eq("category", "gpu")
+          .eq("active", true)
+          .order("benchmark_score", { ascending: false, nullsFirst: false })
+          .order("price", { ascending: false })
+          .limit(600),
+      ]);
 
       if (cancelled) return;
 
-      if (error) {
-        console.error("Failed to fetch CPU/GPU list:", error);
+      if (cpuRes.error || gpuRes.error) {
+        console.error("Failed to fetch CPU/GPU list:", cpuRes.error || gpuRes.error);
       }
 
-      const merged: Component[] = [...(data ?? [])];
-      merged.sort((a, b) => b.price - a.price);
-
-      const cpuList = merged.filter((c) => c.category === "cpu");
-      const gpuList = merged.filter((c) => c.category === "gpu");
+      const cpuList = [...((cpuRes.data ?? []) as Component[])].sort((a, b) => b.price - a.price);
+      const gpuList = [...((gpuRes.data ?? []) as Component[])].sort((a, b) => b.price - a.price);
 
       setCpus(cpuList);
       setGpus(gpuList);

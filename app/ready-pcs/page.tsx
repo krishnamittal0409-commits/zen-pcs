@@ -6,6 +6,7 @@ import Navbar from "@/components/layout/Navbar";
 import Footer from "@/components/layout/Footer";
 import SafeImage from "@/components/ui/SafeImage";
 import ErrorFallbackBanner from "@/components/ui/ErrorFallbackBanner";
+import PriceTag from "@/components/ui/PriceTag";
 import { createClient } from "@/lib/supabase/client";
 import { useAuth } from "@/context/AuthContext";
 import { useFeedback } from "@/context/FeedbackContext";
@@ -19,17 +20,10 @@ interface ReadyPC {
   id: number;
   name: string;
   price: number;
+  mrp?: number | null;
   badge: string | null;
   image: string | null;
   specs: string[];
-}
-
-function formatPrice(value: number): string {
-  return new Intl.NumberFormat("en-IN", {
-    style: "currency",
-    currency: "INR",
-    maximumFractionDigits: 0,
-  }).format(value);
 }
 
 function normalizeImagePath(path: string | null): string {
@@ -55,7 +49,7 @@ export default function ReadyPCsPage() {
     try {
       const { data, error } = await supabase
         .from("ready_pcs")
-        .select("id, name, price, badge, image, specs")
+        .select("*")
         .eq("active", true)
         .order("price", { ascending: true });
 
@@ -175,9 +169,9 @@ export default function ReadyPCsPage() {
                   {pc.name}
                 </h2>
 
-                <p className="mt-0.5 text-xl font-black text-red-500">
-                  {formatPrice(pc.price)}
-                </p>
+                <div className="mt-0.5">
+                  <PriceTag price={pc.price} mrp={pc.mrp} />
+                </div>
 
                 {/* Specs */}
                 <ul className="mt-3 space-y-1 border-t border-zinc-800/80 pt-2.5 text-[11px] text-zinc-300">

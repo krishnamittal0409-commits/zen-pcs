@@ -1,7 +1,7 @@
 // app/components/page.tsx
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import Navbar from "@/components/layout/Navbar";
 import Footer from "@/components/layout/Footer";
 import { createClient } from "@/lib/supabase/client";
@@ -9,6 +9,7 @@ import { useAuth } from "@/context/AuthContext";
 import { useFeedback } from "@/context/FeedbackContext";
 import { addOrIncrementCartItem } from "@/lib/cart";
 import SignInPromptModal from "@/components/ui/SignInPromptModal";
+import PriceTag from "@/components/ui/PriceTag";
 import { resolveComponentWarranty } from "@/lib/component-warranty";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -43,6 +44,7 @@ interface ComponentItem {
   name: string;
   category: "gpu" | "psu" | "cpu" | "motherboard" | "ram" | "storage" | "cooling" | "case" | "thermal_paste";
   price: number;
+  mrp?: number | null;
   stock: number;
   active: boolean;
   brand: string;
@@ -56,14 +58,6 @@ interface ComponentItem {
   form_factor?: string | null;
   image_url?: string | null;
   benchmark_score?: number | null;
-}
-
-function formatPrice(value: number): string {
-  return new Intl.NumberFormat("en-IN", {
-    style: "currency",
-    currency: "INR",
-    maximumFractionDigits: 0,
-  }).format(value);
 }
 
 const CATEGORY_TABS: {
@@ -90,6 +84,10 @@ export default function ComponentsStorePage() {
   const { showToast } = useFeedback();
 
   const [items, setItems] = useState<ComponentItem[]>([]);
+  const [totalMatches, setTotalMatches] = useState<number>(0);
+  const [totalCatalogCount, setTotalCatalogCount] = useState<number>(0);
+  const [categoryCounts, setCategoryCounts] = useState<Record<string, number>>({});
+  const [availableBrands, setAvailableBrands] = useState<string[]>([]);
   const [loading, setLoading] = useState(true);
   const [selectedCategory, setSelectedCategory] = useState<string>("all");
   const [searchQuery, setSearchQuery] = useState<string>("");
@@ -104,17 +102,100 @@ export default function ComponentsStorePage() {
   const [showSignInPrompt, setShowSignInPrompt] = useState(false);
   const [cartCount, setCartCount] = useState<number>(0);
 
-  // Load components directly from Supabase PostgreSQL
+  // Load category counts and distinct brands (supports 32k+ rows via RPC with graceful fallback)
   useEffect(() => {
-    async function fetchCatalog() {
+    let cancelled = false;
+
+    async function fetchStats() {
+      const { data: rpcData, error: rpcErr } = await supabase.rpc("get_catalog_stats", {
+        p_category: selectedCategory,
+      });
+
+      if (cancelled) return;
+
+      if (!rpcErr && rpcData) {
+        const stats = rpcData as {
+          total_active?: number;
+          category_counts?: Record<string, number>;
+          brands?: string[];
+        };
+        setTotalCatalogCount(stats.total_active ?? 0);
+        setCategoryCounts(stats.category_counts ?? {});
+        setAvailableBrands(stats.brands ?? []);
+        return;
+      }
+
+      // Fallback when RPC isn't deployed yet
+      const { data: rows } = await supabase
+        .from("components")
+        .select("category, brand")
+        .eq("active", true)
+        .limit(1000);
+      if (cancelled || !rows) return;
+      const counts: Record<string, number> = {};
+      const bSet = new Set<string>();
+      for (const r of rows) {
+        counts[r.category] = (counts[r.category] || 0) + 1;
+        if (
+          r.brand &&
+          r.brand.trim() &&
+          (selectedCategory === "all" || r.category === selectedCategory)
+        ) {
+          bSet.add(r.brand.trim());
+        }
+      }
+      setTotalCatalogCount(rows.length);
+      setCategoryCounts(counts);
+      setAvailableBrands(Array.from(bSet).sort((a, b) => a.localeCompare(b)));
+    }
+
+    fetchStats();
+    return () => {
+      cancelled = true;
+    };
+  }, [selectedCategory]);
+
+  // Server-backed paginated catalog fetch (fast even with 32,000+ rows)
+  useEffect(() => {
+    let cancelled = false;
+
+    const timer = setTimeout(async () => {
       setLoading(true);
       try {
-        const { data: dbData, error } = await supabase
+        let query = supabase
           .from("components")
-          .select("*")
-          .eq("active", true)
-          .order("price", { ascending: true });
+          .select("*", { count: "exact" })
+          .eq("active", true);
 
+        if (selectedCategory !== "all") {
+          query = query.eq("category", selectedCategory);
+        }
+        if (selectedBrand !== "all") {
+          query = query.eq("brand", selectedBrand);
+        }
+        const q = searchQuery.trim();
+        if (q) {
+          query = query.or(
+            `name.ilike.%${q}%,brand.ilike.%${q}%,socket.ilike.%${q}%,chipset.ilike.%${q}%`
+          );
+        }
+
+        if (sortBy === "price-asc") {
+          query = query.order("price", { ascending: true });
+        } else if (sortBy === "price-desc") {
+          query = query.order("price", { ascending: false });
+        } else if (sortBy === "name-asc") {
+          query = query.order("name", { ascending: true });
+        } else {
+          query = query
+            .order("benchmark_score", { ascending: false, nullsFirst: false })
+            .order("price", { ascending: false });
+        }
+
+        query = query.range(0, visibleCount - 1);
+
+        const { data: dbData, count, error } = await query;
+        if (cancelled) return;
         if (error) throw error;
 
         const list: ComponentItem[] = (dbData ?? []).map((row) => ({
@@ -122,6 +203,7 @@ export default function ComponentsStorePage() {
           name: row.name,
           category: row.category,
           price: row.price,
+          mrp: row.mrp ?? null,
           stock: row.stock ?? 10,
           active: row.active ?? true,
           brand: row.brand || "Zen Hardware",
@@ -138,15 +220,19 @@ export default function ComponentsStorePage() {
         }));
 
         setItems(list);
+        setTotalMatches(count ?? list.length);
       } catch (err) {
         console.error("Failed to load components from Supabase:", err);
       } finally {
-        setLoading(false);
+        if (!cancelled) setLoading(false);
       }
-    }
+    }, searchQuery.trim() ? 180 : 0);
 
-    fetchCatalog();
-  }, []);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [selectedCategory, selectedBrand, searchQuery, sortBy, visibleCount]);
 
   // Fetch current user's cart item count
   useEffect(() => {
@@ -169,71 +255,6 @@ export default function ComponentsStorePage() {
 
     fetchCartCount();
   }, [user, toastMessage]);
-
-  // Extract distinct brand list
-  const availableBrands = useMemo(() => {
-    const brandsSet = new Set<string>();
-    items.forEach((item) => {
-      if (item.brand && item.brand.trim()) {
-        brandsSet.add(item.brand.trim());
-      }
-    });
-    return Array.from(brandsSet).sort((a, b) => a.localeCompare(b));
-  }, [items]);
-
-  // Filter and Sort components
-  const filteredItems = useMemo(() => {
-    let result = [...items];
-
-    // Category filter
-    if (selectedCategory !== "all") {
-      result = result.filter((item) => item.category === selectedCategory);
-    }
-
-    // Brand filter
-    if (selectedBrand !== "all") {
-      result = result.filter(
-        (item) => item.brand.toLowerCase() === selectedBrand.toLowerCase()
-      );
-    }
-
-    // Search query filter
-    if (searchQuery.trim()) {
-      const q = searchQuery.toLowerCase().trim();
-      result = result.filter((item) => {
-        return (
-          item.name.toLowerCase().includes(q) ||
-          item.brand.toLowerCase().includes(q) ||
-          (item.capacity && item.capacity.toLowerCase().includes(q)) ||
-          (item.socket && item.socket.toLowerCase().includes(q)) ||
-          (item.chipset && item.chipset.toLowerCase().includes(q)) ||
-          (item.wattage && item.wattage.toLowerCase().includes(q)) ||
-          (item.speed && item.speed.toLowerCase().includes(q)) ||
-          (item.efficiency && item.efficiency.toLowerCase().includes(q)) ||
-          (item.form_factor && item.form_factor.toLowerCase().includes(q))
-        );
-      });
-    }
-
-    // Sorting
-    if (sortBy === "price-asc") {
-      result.sort((a, b) => a.price - b.price);
-    } else if (sortBy === "price-desc") {
-      result.sort((a, b) => b.price - a.price);
-    } else if (sortBy === "name-asc") {
-      result.sort((a, b) => a.name.localeCompare(b.name));
-    } else {
-      // "featured": prioritize items with higher benchmark scores or high demand
-      result.sort((a, b) => {
-        const scoreA = a.benchmark_score ?? 0;
-        const scoreB = b.benchmark_score ?? 0;
-        if (scoreA !== scoreB) return scoreB - scoreA;
-        return a.name.localeCompare(b.name);
-      });
-    }
-
-    return result;
-  }, [items, selectedCategory, selectedBrand, searchQuery, sortBy]);
 
   // Quantity handler
   function handleQuantityChange(itemId: number, delta: number) {
@@ -320,7 +341,7 @@ export default function ComponentsStorePage() {
             <div className="grid grid-cols-3 gap-2 sm:flex sm:flex-wrap sm:items-center sm:gap-3">
               <div className="rounded-xl border border-zinc-800 bg-zinc-900/60 px-2.5 py-1.5 sm:px-4 sm:py-2.5 text-left">
                 <span className="block text-[9px] sm:text-[10px] font-bold uppercase tracking-wider text-zinc-500">Inventory</span>
-                <span className="text-xs sm:text-sm font-extrabold text-white">{items.length} Parts</span>
+                <span className="text-xs sm:text-sm font-extrabold text-white">{totalCatalogCount || items.length} Parts</span>
               </div>
               <div className="rounded-xl border border-zinc-800 bg-zinc-900/60 px-2.5 py-1.5 sm:px-4 sm:py-2.5 text-left">
                 <span className="block text-[9px] sm:text-[10px] font-bold uppercase tracking-wider text-zinc-500">Warranty</span>
@@ -356,13 +377,14 @@ export default function ComponentsStorePage() {
       </section>
 
       {/* Main Content Area */}
-      <div className="mx-auto max-w-7xl px-6 py-8 lg:px-8">
-        {/* Category Navigation Pills */}
-        <div className="mb-6 flex items-center gap-2 overflow-x-auto pb-2 scrollbar-none">
+      <div className="mx-auto max-w-7xl px-4 py-6 sm:px-6 sm:py-8 lg:px-8">
+        {/* Category Navigation Pills (Wraps cleanly on desktop & mobile so none get cut off) */}
+        <div className="mb-5 flex flex-wrap items-center gap-1.5 sm:gap-2">
           {CATEGORY_TABS.map((tab) => {
             const Icon = tab.icon;
             const isSelected = selectedCategory === tab.key;
-            const count = tab.key === "all" ? items.length : items.filter((i) => i.category === tab.key).length;
+            const count =
+              tab.key === "all" ? totalCatalogCount || items.length : categoryCounts[tab.key] ?? 0;
 
             return (
               <button
@@ -371,8 +393,9 @@ export default function ComponentsStorePage() {
                 onClick={() => {
                   setSelectedCategory(tab.key);
                   setSelectedBrand("all");
+                  setVisibleCount(24);
                 }}
-                className={`flex shrink-0 items-center gap-2 rounded-xl px-4 py-2 text-xs font-semibold transition-all ${
+                className={`flex items-center gap-1.5 sm:gap-2 rounded-xl px-2.5 py-1.5 sm:px-3.5 sm:py-2 text-[11px] sm:text-xs font-semibold transition-all ${
                   isSelected
                     ? "bg-red-600 text-white shadow-lg shadow-red-950/40"
                     : "border border-zinc-800 bg-zinc-900/60 text-zinc-300 hover:border-zinc-700 hover:text-white"
@@ -381,7 +404,7 @@ export default function ComponentsStorePage() {
                 <Icon className={`h-3.5 w-3.5 ${isSelected ? "text-white" : "text-zinc-400"}`} />
                 <span>{tab.label}</span>
                 <span
-                  className={`ml-1 rounded-full px-1.5 py-0.2 text-[10px] font-bold ${
+                  className={`ml-0.5 rounded-full px-1.5 py-0.2 text-[10px] font-bold ${
                     isSelected ? "bg-red-700 text-white" : "bg-zinc-800 text-zinc-400"
                   }`}
                 >
@@ -475,7 +498,7 @@ export default function ComponentsStorePage() {
             <div className="h-8 w-8 animate-spin rounded-full border-2 border-red-600 border-t-transparent" />
             <p className="mt-4 text-xs font-semibold text-zinc-400">Loading authentic components catalog...</p>
           </div>
-        ) : filteredItems.length === 0 ? (
+        ) : items.length === 0 ? (
           /* Empty State */
           <div className="rounded-2xl border border-zinc-800 bg-zinc-900/40 p-12 text-center">
             <AlertCircle className="mx-auto h-10 w-10 text-zinc-600 mb-3" />
@@ -488,6 +511,7 @@ export default function ComponentsStorePage() {
                 setSearchQuery("");
                 setSelectedBrand("all");
                 setSelectedCategory("all");
+                setVisibleCount(24);
               }}
               className="mt-4 rounded-xl bg-red-600 px-4 py-2 text-xs font-bold text-white hover:bg-red-700 transition"
             >
@@ -498,14 +522,14 @@ export default function ComponentsStorePage() {
           /* Products Grid */
           <div>
             <div className="mb-4 flex items-center justify-between text-xs text-zinc-400">
-              <span>Showing <strong className="text-white">{filteredItems.length}</strong> components</span>
+              <span>Showing <strong className="text-white">{items.length}</strong> of <strong className="text-white">{totalMatches}</strong> matching components</span>
               {selectedBrand !== "all" && (
                 <span>Filtered by: <strong className="text-red-400">{selectedBrand}</strong></span>
               )}
             </div>
 
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-              {filteredItems.slice(0, visibleCount).map((item) => {
+              {items.map((item) => {
                 const qty = quantities[item.id] || 1;
                 const isAdding = addingId === item.id;
 
@@ -603,11 +627,13 @@ export default function ComponentsStorePage() {
 
                     {/* Price & Purchase Actions */}
                     <div className="mt-3.5 sm:mt-5 border-t border-zinc-800/80 pt-3 sm:pt-4">
-                      <div className="flex items-baseline justify-between mb-2.5 sm:mb-3">
+                      <div className="flex items-baseline justify-between mb-2.5 sm:mb-3 gap-2">
                         <div>
-                          <div className="text-lg font-black text-white">
-                            {formatPrice(item.price)}
-                          </div>
+                          <PriceTag
+                            price={item.price}
+                            mrp={item.mrp}
+                            priceClassName="text-lg font-black text-white"
+                          />
                           <div className="text-[10px] text-zinc-500">
                             Incl. of 18% GST (Official Invoice)
                           </div>
@@ -679,21 +705,14 @@ export default function ComponentsStorePage() {
               })}
             </div>
 
-            {visibleCount < filteredItems.length && (
+            {items.length < totalMatches && (
               <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
                 <button
                   type="button"
                   onClick={() => setVisibleCount((prev) => prev + 24)}
-                  className="rounded-xl border border-zinc-700 bg-zinc-900 px-6 py-2.5 text-xs font-bold text-white transition hover:border-red-500 hover:bg-zinc-800"
+                  className="rounded-xl border border-zinc-700 bg-zinc-900 px-5 py-2 text-xs font-bold text-white transition hover:border-red-500 hover:bg-zinc-800"
                 >
-                  Load 24 More ({filteredItems.length - visibleCount} remaining)
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setVisibleCount(filteredItems.length)}
-                  className="rounded-xl border border-zinc-800 bg-black px-5 py-2.5 text-xs font-semibold text-zinc-400 transition hover:text-white"
-                >
-                  Show All ({filteredItems.length})
+                  Load 24 More ({totalMatches - items.length} remaining)
                 </button>
               </div>
             )}

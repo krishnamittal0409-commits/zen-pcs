@@ -1,0 +1,150 @@
+{
+  "generatedAt": "2026-12-02T04:38:45.726Z",
+  "total": 32646,
+  "chunkSize": 1000,
+  "chunks": [
+    {
+      "file": "chunk-00.json",
+      "count": 1000
+    },
+    {
+      "file": "chunk-01.json",
+      "count": 1000
+    },
+    {
+      "file": "chunk-02.json",
+      "count": 1000
+    },
+    {
+      "file": "chunk-03.json",
+      "count": 1000
+    },
+    {
+      "file": "chunk-04.json",
+      "count": 1000
+    },
+    {
+      "file": "chunk-05.json",
+      "count": 1000
+    },
+    {
+      "file": "chunk-06.json",
+      "count": 1000
+    },
+    {
+      "file": "chunk-07.json",
+      "count": 1000
+    },
+    {
+      "file": "chunk-08.json",
+      "count": 1000
+    },
+    {
+      "file": "chunk-09.json",
+      "count": 1000
+    },
+    {
+      "file": "chunk-10.json",
+      "count": 1000
+    },
+    {
+      "file": "chunk-11.json",
+      "count": 1000
+    },
+    {
+      "file": "chunk-12.json",
+      "count": 1000
+    },
+    {
+      "file": "chunk-13.json",
+      "count": 1000
+    },
+    {
+      "file": "chunk-14.json",
+      "count": 1000
+    },
+    {
+      "file": "chunk-15.json",
+      "count": 1000
+    },
+    {
+      "file": "chunk-16.json",
+      "count": 1000
+    },
+    {
+      "file": "chunk-17.json",
+      "count": 1000
+    },
+    {
+      "file": "chunk-18.json",
+      "count": 1000
+    },
+    {
+      "file": "chunk-19.json",
+      "count": 1000
+    },
+    {
+      "file": "chunk-20.json",
+      "count": 1000
+    },
+    {
+      "file": "chunk-21.json",
+      "count": 1000
+    },
+    {
+      "file": "chunk-22.json",
+      "count": 1000
+    },
+    {
+      "file": "chunk-23.json",
+      "count": 1000
+    },
+    {
+      "file": "chunk-24.json",
+      "count": 1000
+    },
+    {
+      "file": "chunk-25.json",
+      "count": 1000
+    },
+    {
+      "file": "chunk-26.json",
+      "count": 1000
+    },
+    {
+      "file": "chunk-27.json",
+      "count": 1000
+    },
+    {
+      "file": "chunk-28.json",
+      "count": 1000
+    },
+    {
+      "file": "chunk-29.json",
+      "count": 1000
+    },
+    {
+      "file": "chunk-30.json",
+      "count": 1000
+    },
+    {
+      "file": "chunk-31.json",
+      "count": 1000
+    },
+    {
+      "file": "chunk-32.json",
+      "count": 646
+    }
+  ],
+  "byCategory": {
+    "cpu": 385,
+    "motherboard": 2981,
+    "ram": 8540,
+    "gpu": 3856,
+    "storage": 4867,
+    "psu": 3063,
+    "cooling": 2670,
+    "case": 6081,
+    "thermal_paste": 203
+  }
+}

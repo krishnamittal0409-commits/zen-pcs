@@ -4,6 +4,7 @@
 import { useEffect, useState, useRef, useCallback } from "react";
 import Link from "next/link";
 import SafeImage from "@/components/ui/SafeImage";
+import PriceTag from "@/components/ui/PriceTag";
 import { ChevronLeft, ChevronRight, ArrowRight } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 
@@ -13,17 +14,10 @@ interface ReadyPC {
   id: number;
   name: string;
   price: number;
+  mrp?: number | null;
   badge: string | null;
   image: string | null;
   specs: string[];
-}
-
-function formatPrice(value: number): string {
-  return new Intl.NumberFormat("en-IN", {
-    style: "currency",
-    currency: "INR",
-    maximumFractionDigits: 0,
-  }).format(value);
 }
 
 function normalizeImagePath(path: string | null): string {
@@ -47,7 +41,7 @@ export default function FeaturedPCs() {
       try {
         const { data, error } = await supabase
           .from("ready_pcs")
-          .select("id, name, price, badge, image, specs")
+          .select("*")
           .eq("active", true)
           .order("price", { ascending: true });
 
@@ -226,9 +220,9 @@ export default function FeaturedPCs() {
                   </span>
                 </div>
 
-                <p className="mt-0.5 text-xl font-black text-red-500">
-                  {formatPrice(pc.price)}
-                </p>
+                <div className="mt-0.5">
+                  <PriceTag price={pc.price} mrp={pc.mrp} />
+                </div>
 
                 {/* Specs List */}
                 <ul className="mt-3 space-y-1 border-t border-zinc-800/80 pt-2.5 text-xs text-zinc-300">

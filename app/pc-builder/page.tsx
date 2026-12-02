@@ -9,6 +9,7 @@ import { useAuth } from "@/context/AuthContext";
 import { useFeedback } from "@/context/FeedbackContext";
 import { addOrIncrementCartItem } from "@/lib/cart";
 import SignInPromptModal from "@/components/ui/SignInPromptModal";
+import PriceTag from "@/components/ui/PriceTag";
 import { resolveComponentWarranty } from "@/lib/component-warranty";
 import {
   Cpu,
@@ -23,6 +24,8 @@ import {
   RotateCcw,
   ShoppingCart,
   Sliders,
+  Search,
+  X,
 } from "lucide-react";
 
 const supabase = createClient();
@@ -47,6 +50,7 @@ interface ComponentRow {
   name: string;
   category: CategoryKey;
   price: number;
+  mrp?: number | null;
   stock: number;
   active: boolean;
   created_at?: string;
@@ -72,6 +76,7 @@ interface CategoryConfig {
 }
 
 interface CompatibilityIssue {
+  severity: "error" | "warning";
   categories: CategoryKey[];
   message: string;
 }
@@ -254,6 +259,84 @@ function resolveRamGeneration(item?: ComponentRow): "DDR4" | "DDR5" | null {
   return null;
 }
 
+type FormFactorTier = 1 | 2 | 3 | 4; // 1=Mini-ITX, 2=Micro-ATX, 3=ATX, 4=E-ATX
+
+function resolveMotherboardFormFactor(item: ComponentRow): { tier: FormFactorTier; label: string } {
+  const combined = `${item.form_factor || ""} ${item.name}`.toLowerCase();
+  if (
+    combined.includes("e-atx") ||
+    combined.includes("eatx") ||
+    combined.includes("xl-atx") ||
+    combined.includes("xl atx") ||
+    combined.includes("ssi eeb") ||
+    combined.includes("godlike")
+  ) {
+    return { tier: 4, label: "E-ATX" };
+  }
+  if (
+    combined.includes("mini-itx") ||
+    combined.includes("mini itx") ||
+    combined.includes("thin mini itx") ||
+    /\b[bxhz]\d{3}i\b/.test(combined)
+  ) {
+    return { tier: 1, label: "Mini-ITX" };
+  }
+  if (
+    combined.includes("micro-atx") ||
+    combined.includes("micro atx") ||
+    combined.includes("matx") ||
+    /\b[abxhz]\d{3}m\b|\b[abxhz]\d{3}m-/.test(combined)
+  ) {
+    return { tier: 2, label: "Micro-ATX" };
+  }
+  return { tier: 3, label: "ATX" };
+}
+
+function resolveCaseFormFactor(item: ComponentRow): {
+  maxTier: FormFactorTier;
+  primaryTier: FormFactorTier;
+  label: string;
+} {
+  const combined = `${item.form_factor || ""} ${item.name}`.toLowerCase();
+  if (
+    combined.includes("supports e-atx") ||
+    combined.includes("e-atx") ||
+    combined.includes("eatx") ||
+    combined.includes("full tower") ||
+    combined.includes("super tower") ||
+    combined.includes("o11") ||
+    combined.includes("h7 flow") ||
+    combined.includes("h9 flow") ||
+    combined.includes("5000d") ||
+    combined.includes("5000t") ||
+    combined.includes("y70") ||
+    combined.includes("king 95") ||
+    combined.includes("lancool 216")
+  ) {
+    return { maxTier: 4, primaryTier: 4, label: "E-ATX / Full Tower" };
+  }
+  if (
+    (combined.includes("mini-itx") || combined.includes("mini itx")) &&
+    !combined.includes("micro") &&
+    !combined.includes("supports atx")
+  ) {
+    return { maxTier: 1, primaryTier: 1, label: "Mini-ITX Chassis" };
+  }
+  if (
+    (combined.includes("micro-atx") ||
+      combined.includes("micro atx") ||
+      combined.includes("microatx") ||
+      combined.includes("half tower") ||
+      combined.includes("half-tower") ||
+      combined.includes("htpc")) &&
+    !combined.includes("supports atx") &&
+    !combined.includes("atx mid")
+  ) {
+    return { maxTier: 2, primaryTier: 2, label: "Micro-ATX / Half-Tower" };
+  }
+  return { maxTier: 3, primaryTier: 3, label: "ATX Mid Tower" };
+}
+
 function getCompatibilityIssues(build: Build): CompatibilityIssue[] {
   const issues: CompatibilityIssue[] = [];
 
@@ -264,6 +347,7 @@ function getCompatibilityIssues(build: Build): CompatibilityIssue[] {
 
     if (cpuSocket && moboSocket && cpuSocket !== moboSocket) {
       issues.push({
+        severity: "error",
         categories: ["cpu", "motherboard"],
         message: `Incompatible Socket: ${build.cpu.name} uses the ${cpuSocket} socket, but ${build.motherboard.name} is designed for ${moboSocket}. These parts cannot physically mate.`,
       });
@@ -276,68 +360,91 @@ function getCompatibilityIssues(build: Build): CompatibilityIssue[] {
     const cpuSocket = build.cpu ? resolveSocket(build.cpu) : null;
     const moboSocket = build.motherboard ? resolveSocket(build.motherboard) : null;
 
-    // AM4 Platform: Strictly DDR4
     if (cpuSocket === "AM4" && ramGen === "DDR5") {
       issues.push({
+        severity: "error",
         categories: ["cpu", "ram"],
         message: `Memory Conflict: AMD AM4 platform (${build.cpu?.name}) exclusively supports DDR4. ${build.ram.name} is DDR5 and cannot be used.`,
       });
     }
     if (moboSocket === "AM4" && ramGen === "DDR5") {
       issues.push({
+        severity: "error",
         categories: ["motherboard", "ram"],
         message: `DIMM Slot Mismatch: ${build.motherboard?.name} (AM4) has DDR4 memory slots only. ${build.ram.name} (DDR5) cannot be inserted.`,
       });
     }
-
-    // AM5 Platform: Strictly DDR5
     if (cpuSocket === "AM5" && ramGen === "DDR4") {
       issues.push({
+        severity: "error",
         categories: ["cpu", "ram"],
         message: `Memory Conflict: AMD AM5 platform (${build.cpu?.name}) strictly requires DDR5 memory. ${build.ram.name} (DDR4) is not supported.`,
       });
     }
     if (moboSocket === "AM5" && ramGen === "DDR4") {
       issues.push({
+        severity: "error",
         categories: ["motherboard", "ram"],
         message: `DIMM Slot Mismatch: AM5 motherboards (${build.motherboard?.name}) feature DDR5 slots only. DDR4 memory cannot physically fit.`,
       });
     }
-
-    // LGA1851 Platform (Intel Core Ultra): Strictly DDR5
     if (cpuSocket === "LGA1851" && ramGen === "DDR4") {
       issues.push({
+        severity: "error",
         categories: ["cpu", "ram"],
         message: `Memory Conflict: Intel Core Ultra (LGA1851) exclusively supports DDR5 memory. ${build.ram.name} is DDR4 and cannot be used.`,
       });
     }
     if (moboSocket === "LGA1851" && ramGen === "DDR4") {
       issues.push({
+        severity: "error",
         categories: ["motherboard", "ram"],
         message: `DIMM Slot Mismatch: LGA1851 motherboards (${build.motherboard?.name}) feature DDR5 slots only. DDR4 memory cannot physically fit.`,
       });
     }
   }
 
-  // 3. Power Supply Headroom & Capacity
+  // 3. Motherboard & Case Form-Factor Clearance (Mini-ITX < Micro-ATX < ATX < E-ATX)
+  if (build.motherboard && build.case) {
+    const moboFF = resolveMotherboardFormFactor(build.motherboard);
+    const caseFF = resolveCaseFormFactor(build.case);
+
+    if (moboFF.tier > caseFF.maxTier) {
+      issues.push({
+        severity: "error",
+        categories: ["motherboard", "case"],
+        message: `Physical Fit Error: ${build.motherboard.name} is ${moboFF.label}, which cannot fit inside ${build.case.name} (Max supported: ${caseFF.label}). Choose a larger case or a smaller motherboard.`,
+      });
+    } else if (moboFF.tier < caseFF.primaryTier) {
+      issues.push({
+        severity: "warning",
+        categories: ["motherboard", "case"],
+        message: `Supported, Not Recommended: ${build.motherboard.name} (${moboFF.label}) is supported and will work inside ${build.case.name} (${caseFF.label}), but mounting a smaller board in a larger chassis can look awkward and leaves PCIe/expansion & VRM performance on the table.`,
+      });
+    }
+  }
+
+  // 4. Power Supply Headroom & Capacity
   if (build.psu) {
     const { total } = estimateSystemWattage(build);
     const psuCapacity = extractPsuCapacity(build.psu.name);
 
     if (psuCapacity > 0 && total > psuCapacity) {
       issues.push({
+        severity: "error",
         categories: ["psu", "gpu"],
         message: `Critical Power Overdraw: Estimated peak draw is ~${total}W, exceeding the ${psuCapacity}W rating of ${build.psu.name}. Overcurrent tripping will occur.`,
       });
     } else if (psuCapacity > 0 && total > psuCapacity - 75) {
       issues.push({
+        severity: "warning",
         categories: ["psu", "gpu"],
         message: `Tight Power Headroom: Estimated draw is ~${total}W, leaving under 75W buffer for ${build.psu.name} (${psuCapacity}W). Recommended: ${total + 150}W+ PSU for transient power spikes.`,
       });
     }
   }
 
-  // 4. Thermal Cooling Headroom
+  // 5. Thermal Cooling Headroom
   if (build.cpu && build.cooling) {
     const cpuName = build.cpu.name.toLowerCase();
     const coolerName = build.cooling.name.toLowerCase();
@@ -350,8 +457,9 @@ function getCompatibilityIssues(build: Build): CompatibilityIssue[] {
 
     if (isExtremeTdp && isBasicAirCooler) {
       issues.push({
+        severity: "warning",
         categories: ["cpu", "cooling"],
-        message: `Thermal Dissipation Bottleneck: ${build.cpu.name} outputs up to 250W+ peak thermal load. ${build.cooling.name} will struggle under sustained load. A 240mm or 360mm Liquid AIO is recommended.`,
+        message: `Thermal Dissipation Advisory: ${build.cpu.name} outputs up to 250W+ peak thermal load. ${build.cooling.name} may run warm under sustained load; a 240mm or 360mm Liquid AIO is recommended.`,
       });
     }
   }
@@ -359,8 +467,14 @@ function getCompatibilityIssues(build: Build): CompatibilityIssue[] {
   return issues;
 }
 
-function categoryHasIssue(issues: CompatibilityIssue[], key: CategoryKey): boolean {
-  return issues.some((i) => i.categories.includes(key));
+function categoryIssueFor(
+  issues: CompatibilityIssue[],
+  key: CategoryKey
+): CompatibilityIssue | undefined {
+  return (
+    issues.find((i) => i.severity === "error" && i.categories.includes(key)) ??
+    issues.find((i) => i.categories.includes(key))
+  );
 }
 
 /* -------------------------------------------------------------------------- */
@@ -377,29 +491,45 @@ export default function PCBuilderPage() {
   const { showToast } = useFeedback();
   const [showSignInPrompt, setShowSignInPrompt] = useState(false);
 
+  // Searchable Picker Modal State (for 32k+ PCPartPicker catalog)
+  const [pickerCategory, setPickerCategory] = useState<CategoryConfig | null>(null);
+  const [pickerSearch, setPickerSearch] = useState("");
+  const [pickerResults, setPickerResults] = useState<ComponentRow[]>([]);
+  const [pickerLoading, setPickerLoading] = useState(false);
+
   useEffect(() => {
     let cancelled = false;
 
     async function fetchComponents() {
-      const { data, error: fetchError } = await supabase
-        .from("components")
-        .select("*")
-        .eq("active", true)
-        .order("price", { ascending: true });
+      // Load up to 60 options per category in parallel so all 9 slots stay fast at 30k+ catalog scale
+      const responses = await Promise.all(
+        CATEGORIES.map((cat) =>
+          supabase
+            .from("components")
+            .select("*")
+            .eq("active", true)
+            .eq("category", cat.key)
+            .gt("stock", 0)
+            .order("price", { ascending: true })
+            .limit(60)
+        )
+      );
 
       if (cancelled) return;
 
-      if (fetchError) {
-        console.error("Supabase components fetch error:", fetchError);
+      const combined: ComponentRow[] = [];
+      for (const res of responses) {
+        if (res.data) {
+          for (const row of res.data) {
+            combined.push({
+              ...row,
+              warranty: row.warranty || resolveComponentWarranty(row),
+            } as ComponentRow);
+          }
+        }
       }
 
-      const merged = (data ?? []).map((row) => ({
-        ...row,
-        warranty: row.warranty || resolveComponentWarranty(row),
-      })) as ComponentRow[];
-
-      merged.sort((a, b) => a.price - b.price);
-      setComponents(merged);
+      setComponents(combined);
       setLoading(false);
     }
 
@@ -409,10 +539,49 @@ export default function PCBuilderPage() {
     };
   }, []);
 
+  useEffect(() => {
+    if (!pickerCategory) return;
+    let cancelled = false;
+    const catKey = pickerCategory.key;
+
+    const timer = setTimeout(async () => {
+      setPickerLoading(true);
+      let query = supabase
+        .from("components")
+        .select("*")
+        .eq("active", true)
+        .eq("category", catKey)
+        .gt("stock", 0);
+
+      const q = pickerSearch.trim();
+      if (q) {
+        query = query.ilike("name", `%${q}%`);
+      }
+
+      const { data } = await query.order("price", { ascending: true }).limit(60);
+      if (cancelled) return;
+
+      setPickerResults(
+        ((data ?? []) as ComponentRow[]).map((row) => ({
+          ...row,
+          warranty: row.warranty || resolveComponentWarranty(row),
+        }))
+      );
+      setPickerLoading(false);
+    }, 180);
+
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [pickerCategory, pickerSearch]);
+
   const issues = useMemo(() => getCompatibilityIssues(build), [build]);
+  const blockingIssues = useMemo(() => issues.filter((i) => i.severity === "error"), [issues]);
+  const warningIssues = useMemo(() => issues.filter((i) => i.severity === "warning"), [issues]);
   const total = calculateTotal(build);
   const complete = isBuildComplete(build);
-  const hasBlockingIssues = issues.length > 0;
+  const hasBlockingIssues = blockingIssues.length > 0;
   const selectedCount = CATEGORIES.filter((c) => build[c.key]).length;
   const percent = Math.round((selectedCount / CATEGORIES.length) * 100);
   const isVerified = complete && !hasBlockingIssues;
@@ -421,8 +590,23 @@ export default function PCBuilderPage() {
   const psuCapacity = extractPsuCapacity(build.psu?.name);
   const psuLoadPercent = psuCapacity > 0 ? Math.round((wattageTelemetry.total / psuCapacity) * 100) : 0;
 
+  function selectComponentFromPicker(catKey: CategoryKey, item: ComponentRow) {
+    setComponents((prev) => (prev.some((p) => p.id === item.id) ? prev : [...prev, item]));
+    setBuild((prev) => ({
+      ...prev,
+      [catKey]: item,
+    }));
+    setPickerCategory(null);
+    setPickerSearch("");
+  }
+
   function optionsFor(category: CategoryKey): ComponentRow[] {
-    return components.filter((c) => c.category === category && (c.stock ?? 1) > 0);
+    const base = components.filter((c) => c.category === category && (c.stock ?? 1) > 0);
+    const chosen = build[category];
+    if (chosen && !base.some((b) => b.id === chosen.id)) {
+      return [chosen, ...base];
+    }
+    return base;
   }
 
   function handleChange(category: CategoryKey, componentId: string) {
@@ -557,15 +741,19 @@ export default function PCBuilderPage() {
                 ) : CATEGORIES.map((cat) => {
                   const options = optionsFor(cat.key);
                   const selected = build[cat.key];
-                  const conflict = categoryHasIssue(issues, cat.key);
+                  const slotIssue = categoryIssueFor(issues, cat.key);
+                  const conflictError = slotIssue?.severity === "error";
+                  const conflictWarning = slotIssue?.severity === "warning";
                   const Icon = cat.icon;
 
                   return (
                     <div
                       key={cat.key}
-                      className={`relative rounded-2xl border p-4 transition-all duration-200 ${
-                        conflict
+                      className={`relative rounded-2xl border p-3.5 sm:p-4 transition-all duration-200 ${
+                        conflictError
                           ? "border-red-600/80 bg-red-950/20 shadow-md shadow-red-950/30"
+                          : conflictWarning
+                          ? "border-amber-500/60 bg-amber-950/15 shadow-md shadow-amber-950/20"
                           : selected
                           ? "border-zinc-700 bg-zinc-900/90"
                           : "border-zinc-800/80 bg-zinc-950/60 hover:border-zinc-700"
@@ -573,7 +761,7 @@ export default function PCBuilderPage() {
                     >
                       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                         {/* Category Label */}
-                        <div className="flex items-center gap-3 sm:w-48 shrink-0">
+                        <div className="flex items-center gap-3 sm:w-44 shrink-0">
                           <div
                             className={`flex h-9 w-9 items-center justify-center rounded-xl border text-xs font-bold ${
                               selected
@@ -593,12 +781,12 @@ export default function PCBuilderPage() {
                           </div>
                         </div>
 
-                        {/* Dropdown Selector */}
-                        <div className="flex-1">
+                        {/* Dropdown + Browse Search Modal Trigger */}
+                        <div className="flex flex-1 items-center gap-2">
                           <select
                             value={selected ? selected.id : ""}
                             onChange={(e) => handleChange(cat.key, e.target.value)}
-                            className="w-full rounded-xl border border-zinc-800 bg-black/80 px-4 py-2.5 text-xs font-medium text-white shadow-inner focus:border-red-500 focus:outline-none"
+                            className="w-full min-w-0 rounded-xl border border-zinc-800 bg-black/80 px-3 py-2 text-xs font-medium text-white shadow-inner focus:border-red-500 focus:outline-none"
                           >
                             <option value="">-- Choose {cat.label} --</option>
                             {options.map((opt) => (
@@ -607,13 +795,32 @@ export default function PCBuilderPage() {
                               </option>
                             ))}
                           </select>
+
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setPickerCategory(cat);
+                              setPickerSearch("");
+                            }}
+                            title={`Search all ${cat.label} options`}
+                            className="inline-flex shrink-0 items-center gap-1 rounded-xl border border-zinc-700 bg-zinc-900 px-2.5 py-2 text-[11px] font-bold text-zinc-200 hover:border-red-500 hover:text-white"
+                          >
+                            <Search className="h-3.5 w-3.5 text-red-400" />
+                            <span className="hidden sm:inline">Browse</span>
+                          </button>
                         </div>
 
                         {/* Price Badge */}
                         <div className="flex items-center justify-between sm:w-28 sm:justify-end">
-                          <span className="text-sm font-black text-red-500">
-                            {selected ? formatPrice(selected.price) : "₹0"}
-                          </span>
+                          {selected ? (
+                            <PriceTag
+                              price={selected.price}
+                              mrp={selected.mrp}
+                              priceClassName="text-sm font-black text-red-500"
+                            />
+                          ) : (
+                            <span className="text-sm font-black text-red-500">₹0</span>
+                          )}
                         </div>
                       </div>
 
@@ -651,15 +858,31 @@ export default function PCBuilderPage() {
                         </div>
                       )}
 
-                      {/* Explicit Conflict Alert on Component Card */}
-                      {conflict && (
-                        <div className="mt-3 flex items-start gap-2 rounded-xl border border-red-500/40 bg-red-950/50 p-3 text-xs text-red-300">
-                          <AlertTriangle className="h-4 w-4 shrink-0 text-red-400 mt-0.5" />
+                      {/* Explicit Conflict or Advisory Alert on Component Card */}
+                      {slotIssue && (
+                        <div
+                          className={`mt-3 flex items-start gap-2 rounded-xl border p-3 text-xs ${
+                            slotIssue.severity === "error"
+                              ? "border-red-500/40 bg-red-950/50 text-red-300"
+                              : "border-amber-500/40 bg-amber-950/40 text-amber-200"
+                          }`}
+                        >
+                          <AlertTriangle
+                            className={`h-4 w-4 shrink-0 mt-0.5 ${
+                              slotIssue.severity === "error" ? "text-red-400" : "text-amber-400"
+                            }`}
+                          />
                           <div className="leading-relaxed">
-                            <strong className="block text-red-200 font-semibold mb-0.5">
-                              Compatibility Issue
+                            <strong
+                              className={`block font-semibold mb-0.5 ${
+                                slotIssue.severity === "error" ? "text-red-200" : "text-amber-300"
+                              }`}
+                            >
+                              {slotIssue.severity === "error"
+                                ? "Compatibility Error (Blocked)"
+                                : "Supported, Not Recommended"}
                             </strong>
-                            {issues.find((i) => i.categories.includes(cat.key))?.message}
+                            {slotIssue.message}
                           </div>
                         </div>
                       )}
@@ -755,31 +978,25 @@ export default function PCBuilderPage() {
               {/* Compatibility Status Box */}
               <div
                 className={`mt-4 flex items-start gap-2.5 rounded-2xl border p-4 text-xs font-medium ${
-                  isVerified
-                    ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-400"
-                    : hasBlockingIssues
+                  hasBlockingIssues
                     ? "border-red-500/40 bg-red-950/40 text-red-400"
+                    : warningIssues.length > 0
+                    ? "border-amber-500/40 bg-amber-950/30 text-amber-200"
+                    : isVerified
+                    ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-400"
                     : "border-zinc-800 bg-zinc-900/60 text-zinc-400"
                 }`}
               >
-                {isVerified ? (
-                  <>
-                    <CheckCircle2 className="h-4 w-4 shrink-0 mt-0.5 text-emerald-400" />
-                    <div>
-                      <strong className="block text-emerald-300">100% Architecture Compatible</strong>
-                      All components matched for physical clearance, socket synergy, and thermal headroom.
-                    </div>
-                  </>
-                ) : hasBlockingIssues ? (
+                {hasBlockingIssues ? (
                   <div className="space-y-2.5 w-full">
                     <div className="flex items-center gap-2 text-red-400">
                       <AlertTriangle className="h-4 w-4 shrink-0 text-red-400" />
                       <strong className="block text-red-300 font-bold uppercase tracking-wider text-[11px]">
-                        Compatibility Alert ({issues.length} {issues.length === 1 ? "Issue" : "Issues"} Found)
+                        Blocking Compatibility Error ({blockingIssues.length})
                       </strong>
                     </div>
                     <ul className="space-y-2 border-t border-red-500/20 pt-2 text-[11px] text-red-200/90">
-                      {issues.map((issue, idx) => (
+                      {blockingIssues.map((issue, idx) => (
                         <li key={idx} className="flex items-start gap-1.5 leading-relaxed">
                           <span className="text-red-500 font-bold mt-0.5">•</span>
                           <span>{issue.message}</span>
@@ -787,10 +1004,35 @@ export default function PCBuilderPage() {
                       ))}
                     </ul>
                   </div>
+                ) : warningIssues.length > 0 ? (
+                  <div className="space-y-2 w-full">
+                    <div className="flex items-center gap-2 text-amber-400">
+                      <AlertTriangle className="h-4 w-4 shrink-0 text-amber-400" />
+                      <strong className="block text-amber-300 font-bold uppercase tracking-wider text-[11px]">
+                        Supported With Advisories ({warningIssues.length})
+                      </strong>
+                    </div>
+                    <ul className="space-y-1.5 border-t border-amber-500/20 pt-2 text-[11px] text-amber-200/90">
+                      {warningIssues.map((issue, idx) => (
+                        <li key={idx} className="flex items-start gap-1.5 leading-relaxed">
+                          <span className="text-amber-400 font-bold mt-0.5">•</span>
+                          <span>{issue.message}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                ) : isVerified ? (
+                  <>
+                    <CheckCircle2 className="h-4 w-4 shrink-0 mt-0.5 text-emerald-400" />
+                    <div>
+                      <strong className="block text-emerald-300">100% Architecture Compatible</strong>
+                      All components matched for physical clearance, socket synergy, and thermal headroom.
+                    </div>
+                  </>
                 ) : (
                   <>
                     <Sliders className="h-4 w-4 shrink-0 mt-0.5 text-zinc-400" />
-                    <span>Select all 8 components to run automated hardware clearance verification.</span>
+                    <span>Select all {CATEGORIES.length} components to run automated hardware clearance verification.</span>
                   </>
                 )}
               </div>
@@ -801,7 +1043,7 @@ export default function PCBuilderPage() {
                   <span className="text-xs text-zinc-400 uppercase tracking-wider font-semibold">
                     Total Build Cost:
                   </span>
-                  <span className="text-3xl font-black text-red-500">
+                  <span className="text-2xl sm:text-3xl font-black text-red-500">
                     {formatPrice(total)}
                   </span>
                 </div>
@@ -815,14 +1057,20 @@ export default function PCBuilderPage() {
                 type="button"
                 disabled={!complete || hasBlockingIssues}
                 onClick={handleAddToCart}
-                className={`mt-6 flex w-full items-center justify-center gap-2 rounded-xl py-4 text-sm font-bold transition shadow-lg ${
+                className={`mt-5 flex w-full items-center justify-center gap-2 rounded-xl py-3 sm:py-3.5 text-xs sm:text-sm font-bold transition shadow-lg ${
                   !complete || hasBlockingIssues
                     ? "cursor-not-allowed border border-zinc-800 bg-zinc-900 text-zinc-500 opacity-60"
                     : "bg-red-600 text-white shadow-red-600/30 hover:bg-red-700"
                 }`}
               >
                 <ShoppingCart className="h-4 w-4" />
-                <span>{complete ? "Add Custom Build To Cart" : `Select Remaining Parts (${selectedCount}/8)`}</span>
+                <span>
+                  {hasBlockingIssues
+                    ? "Resolve Blocking Compatibility Error"
+                    : complete
+                    ? "Add Custom Build To Cart"
+                    : `Select Remaining Parts (${selectedCount}/${CATEGORIES.length})`}
+                </span>
               </button>
             </div>
           </div>
@@ -853,6 +1101,80 @@ export default function PCBuilderPage() {
         title="Sign In to Continue"
         description="Sign in with your Google account to save this custom configuration and place your order."
       />
+
+      {/* Searchable 32k+ Catalog Component Picker Modal */}
+      {pickerCategory && (
+        <div className="fixed inset-0 z-[95] flex items-center justify-center bg-black/80 p-4 backdrop-blur-sm">
+          <div className="flex max-h-[85vh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl border border-zinc-800 bg-zinc-950 shadow-2xl">
+            <div className="flex items-center justify-between border-b border-zinc-800 px-5 py-4">
+              <div>
+                <span className="text-[10px] font-bold uppercase tracking-widest text-red-400">
+                  Full Catalog Picker
+                </span>
+                <h3 className="text-base font-bold text-white">
+                  Choose {pickerCategory.label}
+                </h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setPickerCategory(null)}
+                className="rounded-lg p-1.5 text-zinc-400 hover:bg-zinc-800 hover:text-white"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <div className="border-b border-zinc-800 p-4">
+              <div className="relative">
+                <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-500" />
+                <input
+                  type="text"
+                  autoFocus
+                  value={pickerSearch}
+                  onChange={(e) => setPickerSearch(e.target.value)}
+                  placeholder={`Search all ${pickerCategory.label} models (e.g. RTX 5080, RX 9070, E-ATX)...`}
+                  className="w-full rounded-xl border border-zinc-800 bg-black pl-9 pr-3 py-2.5 text-xs text-white placeholder-zinc-500 outline-none focus:border-red-500"
+                />
+              </div>
+            </div>
+
+            <div className="flex-1 overflow-y-auto p-4 space-y-2">
+              {pickerLoading ? (
+                <p className="py-10 text-center text-xs text-zinc-400">
+                  Searching catalog...
+                </p>
+              ) : pickerResults.length === 0 ? (
+                <p className="py-10 text-center text-xs text-zinc-500">
+                  No matching {pickerCategory.label} items found.
+                </p>
+              ) : (
+                pickerResults.map((item) => (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => selectComponentFromPicker(pickerCategory.key, item)}
+                    className="flex w-full items-center justify-between gap-3 rounded-xl border border-zinc-800 bg-zinc-900/50 p-3 text-left transition hover:border-red-500/50 hover:bg-zinc-900"
+                  >
+                    <div className="min-w-0">
+                      <p className="truncate text-xs font-bold text-white">{item.name}</p>
+                      <p className="mt-0.5 text-[11px] text-zinc-400">
+                        {[item.brand, item.socket, item.form_factor, item.capacity, item.wattage]
+                          .filter(Boolean)
+                          .join(" • ")}
+                      </p>
+                    </div>
+                    <PriceTag
+                      price={item.price}
+                      mrp={item.mrp}
+                      priceClassName="text-xs sm:text-sm font-black text-red-500"
+                    />
+                  </button>
+                ))
+              )}
+            </div>
+          </div>
+        </div>
+      )}
 
       <Footer />
     </main>
