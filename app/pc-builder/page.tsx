@@ -128,6 +128,7 @@ function estimateSystemWattage(build: Build): {
   const cpuWattsMap: Record<string, number> = {
     "Ryzen 5 7600": 65,
     "Ryzen 7 7800X3D": 120,
+    "Ryzen 9 9950X3D2": 200,
     "Ryzen 9 9950X3D": 170,
   };
 

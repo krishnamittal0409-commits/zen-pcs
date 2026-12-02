@@ -40,6 +40,7 @@ const KNOWN_GPU_BENCHMARKS: Record<string, { score: number; vram: string }> = {
 };
 
 const KNOWN_CPU_BENCHMARKS: Record<string, { ipcScore: number }> = {
+  "9950x3d2": { ipcScore: 100 },
   "9950x3d": { ipcScore: 98 },
   "9800x3d": { ipcScore: 100 },
   "7950x3d": { ipcScore: 94 },

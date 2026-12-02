@@ -1,6 +1,6 @@
 {
-  "generatedAt": "2026-12-02T05:02:23.576Z",
-  "total": 32558,
+  "generatedAt": "2026-12-02T05:13:59.026Z",
+  "total": 32559,
   "chunkSize": 1000,
   "chunks": [
     {
@@ -133,11 +133,11 @@
     },
     {
       "file": "chunk-32.json",
-      "count": 558
+      "count": 559
     }
   ],
   "byCategory": {
-    "cpu": 385,
+    "cpu": 386,
     "motherboard": 2981,
     "ram": 8540,
     "gpu": 3768,

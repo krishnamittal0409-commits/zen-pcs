@@ -426,6 +426,22 @@ function main() {
     );
   }
 
+  // Flagship Zen 5 Dual 3D V-Cache chip (April 2026 release)
+  pushUnique(
+    buildRow({
+      name: "AMD Ryzen 9 9950X3D2 (16 Cores, 32 Threads, Dual 3D V-Cache, 5.6GHz)",
+      category: "cpu",
+      price: 95999,
+      brand: "AMD",
+      socket: "AM5",
+      capacity: "16 Cores (208MB Cache)",
+      speed: "5.6 GHz",
+      wattage: "200W",
+      benchmark_score: 100,
+      stock: 6,
+    })
+  );
+
   // 2. Motherboards (modern sockets)
   for (const m of load("motherboard")) {
     if (!MODERN_SOCKETS.has(m.socket)) continue;

@@ -81,3 +81,25 @@ WHERE LOWER(TRIM(name)) = 'zen ultra';
 
 UPDATE public.ready_pcs SET price = 529999, mrp = 599999, cost_price = 458000
 WHERE LOWER(TRIM(name)) = 'zen apex';
+
+-- 6. Ensure AMD Ryzen 9 9950X3D2 flagship CPU is present with current Indian market pricing
+INSERT INTO public.components (
+  name, category, price, mrp, cost_price, stock, active, brand, socket, capacity, speed, wattage, benchmark_score, warranty
+) SELECT
+  'AMD Ryzen 9 9950X3D2 (16 Cores, 32 Threads, Dual 3D V-Cache, 5.6GHz)',
+  'cpu',
+  95999,
+  109999,
+  84000,
+  6,
+  true,
+  'AMD',
+  'AM5',
+  '16 Cores (208MB Cache)',
+  '5.6 GHz',
+  '200W',
+  100,
+  '3 Years Official AMD Boxed Processor Warranty'
+WHERE NOT EXISTS (
+  SELECT 1 FROM public.components WHERE LOWER(name) LIKE '%9950x3d2%'
+);
