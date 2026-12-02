@@ -7,6 +7,7 @@ import { createClient } from "@/lib/supabase/client";
 import { useAuth } from "@/context/AuthContext";
 import { useFeedback } from "@/context/FeedbackContext";
 import PaginationBar from "@/components/ui/PaginationBar";
+import { extractBankUtr, isBankTransferOrder } from "@/components/payments/BankTransferCard";
 import Link from "next/link";
 import {
   Package,
@@ -1746,6 +1747,18 @@ export default function AdminPage() {
                               ))}
                             </select>
 
+                            {isBankTransferOrder(order.status, order.customer_address || "") && (
+                              <button
+                                type="button"
+                                onClick={() => updateOrderStatus(order.id, allowedStatuses[0])}
+                                className="inline-flex items-center gap-1 rounded-lg border border-emerald-500/40 bg-emerald-950/30 px-2.5 py-1.5 text-[11px] font-bold text-emerald-300 hover:bg-emerald-900/40 transition"
+                                title="Confirm NEFT/RTGS/UPI receipt and advance order"
+                              >
+                                <Check className="h-3.5 w-3.5" />
+                                Verify Bank/UPI
+                              </button>
+                            )}
+
                             <button
                               type="button"
                               onClick={() => {
@@ -1767,6 +1780,11 @@ export default function AdminPage() {
                           <p className="mb-4 text-xs text-zinc-400 whitespace-pre-line">
                             {stripOrderMetadata(order.customer_address || "")}
                           </p>
+                          {extractBankUtr(order.customer_address || "") && (
+                            <p className="mb-4 inline-flex items-center gap-1.5 rounded-lg border border-emerald-500/30 bg-emerald-950/20 px-3 py-1.5 text-xs font-mono text-emerald-300">
+                              UTR / Bank Ref: {extractBankUtr(order.customer_address || "")}
+                            </p>
+                          )}
 
                           {fulfillmentType === "custom_build" && (
                             <div className="mb-4 rounded-xl border border-amber-500/25 bg-amber-950/15 p-3.5">
@@ -3504,8 +3522,24 @@ export default function AdminPage() {
                     {/* Specs list builder */}
                     <div className="mt-5">
                       <p className="mb-2 text-xs uppercase tracking-widest text-gray-500">
-                        Specs
+                        Specs (CPU, GPU, Motherboard, RAM, Storage, PSU, Cooling, Case)
                       </p>
+
+                      {/* Quick 1-click slot prefix helpers */}
+                      <div className="mb-3 flex flex-wrap gap-1.5">
+                        {["CPU", "GPU", "Motherboard", "RAM", "Storage", "PSU", "Cooling", "Case"].map(
+                          (slot) => (
+                            <button
+                              key={slot}
+                              type="button"
+                              onClick={() => setAddPcSpecInput(`${slot}: `)}
+                              className="rounded-md border border-zinc-800 bg-zinc-950 px-2 py-0.5 text-[10px] font-semibold text-zinc-400 hover:border-red-500 hover:text-white"
+                            >
+                              + {slot}
+                            </button>
+                          )
+                        )}
+                      </div>
 
                       {addPcForm.specs.length > 0 && (
                         <div className="mb-3 flex flex-wrap gap-2">
@@ -3643,8 +3677,24 @@ export default function AdminPage() {
 
                             <div className="mt-5">
                               <p className="mb-2 text-xs uppercase tracking-widest text-gray-500">
-                                Specs
+                                Specs (CPU, GPU, Motherboard, RAM, Storage, PSU, Cooling, Case)
                               </p>
+
+                              {/* Quick 1-click slot prefix helpers */}
+                              <div className="mb-3 flex flex-wrap gap-1.5">
+                                {["CPU", "GPU", "Motherboard", "RAM", "Storage", "PSU", "Cooling", "Case"].map(
+                                  (slot) => (
+                                    <button
+                                      key={slot}
+                                      type="button"
+                                      onClick={() => setEditPcSpecInput(`${slot}: `)}
+                                      className="rounded-md border border-zinc-800 bg-zinc-950 px-2 py-0.5 text-[10px] font-semibold text-zinc-400 hover:border-red-500 hover:text-white"
+                                    >
+                                      + {slot}
+                                    </button>
+                                  )
+                                )}
+                              </div>
 
                               {editPcForm.specs.length > 0 && (
                                 <div className="mb-3 flex flex-wrap gap-2">

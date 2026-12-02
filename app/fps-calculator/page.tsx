@@ -2,6 +2,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import Link from "next/link";
 import Navbar from "@/components/layout/Navbar";
 import Footer from "@/components/layout/Footer";
 import { supabase } from "@/lib/supabase";
@@ -16,6 +17,8 @@ import {
   X,
   ChevronDown,
   Check,
+  ArrowRight,
+  Wrench,
 } from "lucide-react";
 
 type ComponentItem = {
@@ -892,6 +895,20 @@ export default function FpsCalculatorPage() {
                   Balanced {selectedGpu?.name || "GPU"}, {selectedCpu?.name || "CPU"}, {ramAnalysis.badgeText}, and {storageAnalysis.badgeText} with zero paging or asset-streaming stutter.
                 </p>
               )}
+
+              <Link
+                href={`/pc-builder?${new URLSearchParams({
+                  ...(selectedGpu?.id ? { gpu: String(selectedGpu.id) } : {}),
+                  ...(selectedCpu?.id ? { cpu: String(selectedCpu.id) } : {}),
+                  ...(selectedRam?.id ? { ram: String(selectedRam.id) } : {}),
+                  ...(selectedStorage?.id ? { storage: String(selectedStorage.id) } : {}),
+                }).toString()}`}
+                className="mt-4 flex w-full items-center justify-center gap-2 rounded-xl bg-red-600 py-2.5 px-4 text-xs font-bold text-white shadow-lg shadow-red-950/40 transition hover:bg-red-700"
+              >
+                <Wrench className="h-3.5 w-3.5" />
+                <span>Load These Parts in PC Builder</span>
+                <ArrowRight className="h-3.5 w-3.5" />
+              </Link>
             </div>
           </div>
 

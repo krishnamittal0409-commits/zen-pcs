@@ -116,22 +116,24 @@ function parseReadyPcSpecs(pc: ReadyPC): SpecRow[] {
     const l = s.toLowerCase();
     if (!s) continue;
 
-    if (!buckets.gpu && /(rtx|gtx|radeon|rx\s*\d|geforce|arc\s*[ab]|gpu|vram|quadro|pro\s*w)/.test(l)) {
-      buckets.gpu = s;
-    } else if (!buckets.cpu && /(ryzen|intel|core\s*i\d|core\s*ultra|threadripper|xeon|cpu|cores)/.test(l)) {
-      buckets.cpu = s;
-    } else if (!buckets.motherboard && /(motherboard|mobo|b650|b550|x670|x870|z790|z890|b760|trx50|am5|am4|lga)/.test(l)) {
-      buckets.motherboard = s;
-    } else if (!buckets.ram && /(ram|ddr4|ddr5|memory|mhz|cl\d{2})/.test(l)) {
-      buckets.ram = s;
-    } else if (!buckets.storage && /(ssd|nvme|hdd|storage|gen4|gen5|m\.2|\btb\b)/.test(l)) {
-      buckets.storage = s;
-    } else if (!buckets.psu && /(psu|power supply|watt|\bw\b|80\+|gold|platinum|titanium|bronze|atx 3)/.test(l)) {
-      buckets.psu = s;
-    } else if (!buckets.cooling && /(aio|cooler|liquid|fan|360mm|240mm|noctua|thermal)/.test(l)) {
-      buckets.cooling = s;
-    } else if (!buckets.case && /(case|cabinet|chassis|tower|o11|flow|mesh|glass)/.test(l)) {
-      buckets.case = s;
+    const cleanVal = s.replace(/^(cpu|gpu|motherboard|mobo|ram|memory|storage|ssd|psu|cooling|cooler|case|cabinet)\s*:\s*/i, "").trim();
+
+    if (!buckets.gpu && /(^gpu:|rtx|gtx|radeon|rx\s*\d|geforce|arc\s*[ab]|vram|quadro|pro\s*w)/.test(l)) {
+      buckets.gpu = cleanVal;
+    } else if (!buckets.cpu && /(^cpu:|ryzen|intel|core\s*i\d|core\s*ultra|threadripper|xeon|cores)/.test(l)) {
+      buckets.cpu = cleanVal;
+    } else if (!buckets.motherboard && /(^motherboard:|^mobo:|motherboard|mobo|b650|b550|x670|x870|z790|z890|b760|trx50|am5|am4|lga)/.test(l)) {
+      buckets.motherboard = cleanVal;
+    } else if (!buckets.ram && /(^ram:|^memory:|ram|ddr4|ddr5|memory|mhz|cl\d{2})/.test(l)) {
+      buckets.ram = cleanVal;
+    } else if (!buckets.storage && /(^storage:|^ssd:|ssd|nvme|hdd|storage|gen4|gen5|m\.2|\btb\b)/.test(l)) {
+      buckets.storage = cleanVal;
+    } else if (!buckets.psu && /(^psu:|psu|power supply|watt|\bw\b|80\+|gold|platinum|titanium|bronze|atx 3)/.test(l)) {
+      buckets.psu = cleanVal;
+    } else if (!buckets.cooling && /(^cooling:|^cooler:|aio|cooler|liquid|fan|360mm|240mm|noctua|thermal)/.test(l)) {
+      buckets.cooling = cleanVal;
+    } else if (!buckets.case && /(^case:|^cabinet:|case|cabinet|chassis|tower|o11|flow|mesh|glass)/.test(l)) {
+      buckets.case = cleanVal;
     } else {
       unmatched.push(s);
     }

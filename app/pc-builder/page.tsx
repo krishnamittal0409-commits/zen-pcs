@@ -519,9 +519,11 @@ export default function PCBuilderPage() {
       if (cancelled) return;
 
       const combined: ComponentRow[] = [];
+      const seenIds = new Set<number>();
       for (const res of responses) {
         if (res.data) {
           for (const row of res.data) {
+            seenIds.add(row.id);
             combined.push({
               ...row,
               warranty: row.warranty || resolveComponentWarranty(row),
@@ -530,8 +532,50 @@ export default function PCBuilderPage() {
         }
       }
 
-      setComponents(combined);
-      setLoading(false);
+      // Pre-populate parts if navigated from FPS Calculator (?gpu=...&cpu=...&ram=...&storage=...)
+      if (typeof window !== "undefined") {
+        const params = new URLSearchParams(window.location.search);
+        const prefillKeys: Array<"gpu" | "cpu" | "ram" | "storage"> = ["gpu", "cpu", "ram", "storage"];
+        const requestedIds = prefillKeys
+          .map((k) => Number(params.get(k)))
+          .filter((id) => Number.isFinite(id) && id > 0);
+
+        if (requestedIds.length > 0) {
+          const missingIds = requestedIds.filter((id) => !seenIds.has(id));
+          if (missingIds.length > 0) {
+            const { data: extraRows } = await supabase
+              .from("components")
+              .select("*")
+              .in("id", missingIds);
+            for (const row of extraRows ?? []) {
+              if (!seenIds.has(row.id)) {
+                seenIds.add(row.id);
+                combined.push({
+                  ...row,
+                  warranty: row.warranty || resolveComponentWarranty(row),
+                } as ComponentRow);
+              }
+            }
+          }
+
+          if (!cancelled) {
+            const prefillBuild: Build = {};
+            for (const k of prefillKeys) {
+              const id = Number(params.get(k));
+              const match = combined.find((c) => c.id === id && c.category === k);
+              if (match) prefillBuild[k] = match;
+            }
+            if (Object.keys(prefillBuild).length > 0) {
+              setBuild(prefillBuild);
+            }
+          }
+        }
+      }
+
+      if (!cancelled) {
+        setComponents(combined);
+        setLoading(false);
+      }
     }
 
     fetchComponents();

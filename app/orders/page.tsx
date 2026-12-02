@@ -4,6 +4,7 @@
 import { useEffect, useState } from "react";
 import Navbar from "@/components/layout/Navbar";
 import Footer from "@/components/layout/Footer";
+import BankTransferCard, { isBankTransferOrder } from "@/components/payments/BankTransferCard";
 import { createClient } from "@/lib/supabase/client";
 import { useAuth } from "@/context/AuthContext";
 import Link from "next/link";
@@ -436,6 +437,26 @@ export default function OrdersPage() {
                   </div>
 
                   {/* Visual Dynamic Pipeline Stepper (5-Stage for Custom Builds, 3-Stage for Ready PCs & Components) */}
+                  {isBankTransferOrder(order.status, order.customer_address || "") && (
+                    <div className="pt-5">
+                      <BankTransferCard
+                        orderId={order.id}
+                        amount={order.total}
+                        status={order.status}
+                        customerAddress={order.customer_address || ""}
+                        onUpdated={(nextStatus, nextAddress) =>
+                          setOrders((prev) =>
+                            prev.map((o) =>
+                              o.id === order.id
+                                ? { ...o, status: nextStatus, customer_address: nextAddress }
+                                : o
+                            )
+                          )
+                        }
+                      />
+                    </div>
+                  )}
+
                   <div className="py-8 border-b border-zinc-800/80">
                     <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between mb-6">
                       <div>

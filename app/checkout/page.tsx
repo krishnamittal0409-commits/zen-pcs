@@ -269,10 +269,64 @@ export default function CheckoutPage() {
     setIsUsingSaved(false);
   }
 
+  /** Look up actual supplier cost_price across components & ready_pcs for exact P&L tracking. */
+  async function computeExactOrderCost(cartItems: CartItem[]): Promise<number> {
+    try {
+      const names = Array.from(new Set(cartItems.map((i) => i.name.trim()).filter(Boolean)));
+      if (names.length === 0) return 0;
+
+      const [compRes, pcRes] = await Promise.all([
+        supabase.from("components").select("name, cost_price").in("name", names),
+        supabase.from("ready_pcs").select("name, cost_price").in("name", names),
+      ]);
+
+      const costByName = new Map<string, number>();
+      for (const row of (compRes.data ?? []) as { name: string; cost_price?: number | null }[]) {
+        if (row.cost_price != null) costByName.set(row.name.trim().toLowerCase(), Number(row.cost_price));
+      }
+      for (const row of (pcRes.data ?? []) as { name: string; cost_price?: number | null }[]) {
+        if (row.cost_price != null) costByName.set(row.name.trim().toLowerCase(), Number(row.cost_price));
+      }
+
+      let totalCost = 0;
+      for (const item of cartItems) {
+        const key = item.name.trim().toLowerCase();
+        const unitCost =
+          costByName.get(key) ??
+          (key.includes("byop") || key.includes("assembly") || key.includes("os ")
+            ? Math.round(item.price * 0.2)
+            : Math.round(item.price * 0.85));
+        totalCost += unitCost * item.quantity;
+      }
+      return Math.round(totalCost);
+    } catch {
+      return Math.round(total * 0.85);
+    }
+  }
+
+  /** Insert order with exact cost_price, falling back gracefully if cost_price column isn't migrated yet. */
+  async function insertOrderWithCost(
+    basePayload: Record<string, unknown>,
+    exactCost: number
+  ) {
+    const firstTry = await supabase
+      .from("orders")
+      .insert({ ...basePayload, cost_price: exactCost })
+      .select()
+      .single();
+
+    if (!firstTry.error) return firstTry;
+    if (firstTry.error.message?.toLowerCase().includes("cost_price")) {
+      return supabase.from("orders").insert(basePayload).select().single();
+    }
+    return firstTry;
+  }
+
   async function handleCodOrder() {
     if (!user) return;
     setPlacingOrder(true);
 
+    const exactCost = await computeExactOrderCost(items);
     const formattedAddress = formatDeliveryAddress(address);
     const hasByopItem = items.some((i) => i.name.toLowerCase().includes("byop"));
     const fullAddressPayload = injectCustomOrderMessage(
@@ -280,18 +334,17 @@ export default function CheckoutPage() {
       customOrderNote
     );
 
-    const { data: order, error: orderError } = await supabase
-      .from("orders")
-      .insert({
+    const { data: order, error: orderError } = await insertOrderWithCost(
+      {
         user_id: user.id,
         total,
         status: "Pending (Cash on Delivery)",
         customer_name: address.fullName.trim(),
         customer_phone: address.phone.trim(),
         customer_address: fullAddressPayload,
-      })
-      .select()
-      .single();
+      },
+      exactCost
+    );
 
     if (orderError || !order) {
       setPlacingOrder(false);
@@ -333,6 +386,7 @@ export default function CheckoutPage() {
     if (!user) return;
     setPlacingOrder(true);
 
+    const exactCost = await computeExactOrderCost(items);
     const formattedAddress = formatDeliveryAddress(address);
     const hasByopItem = items.some((i) => i.name.toLowerCase().includes("byop"));
     const utrNote = bankUtrRef.trim() ? ` | Ref/UTR: ${bankUtrRef.trim()}` : "";
@@ -341,18 +395,17 @@ export default function CheckoutPage() {
       customOrderNote
     );
 
-    const { data: order, error: orderError } = await supabase
-      .from("orders")
-      .insert({
+    const { data: order, error: orderError } = await insertOrderWithCost(
+      {
         user_id: user.id,
         total,
         status: "Pending Verification (NEFT / RTGS / UPI)",
         customer_name: address.fullName.trim(),
         customer_phone: address.phone.trim(),
         customer_address: fullAddressPayload,
-      })
-      .select()
-      .single();
+      },
+      exactCost
+    );
 
     if (orderError || !order) {
       setPlacingOrder(false);
@@ -487,10 +540,10 @@ export default function CheckoutPage() {
               return;
             }
 
-            // 5. Save order in Supabase with Paid status
-            const { data: order, error: orderError } = await supabase
-              .from("orders")
-              .insert({
+            // 5. Save order in Supabase with Paid status + exact hardware COGS
+            const exactCost = await computeExactOrderCost(items);
+            const { data: order, error: orderError } = await insertOrderWithCost(
+              {
                 user_id: user.id,
                 total,
                 status: "Paid (Online - Razorpay)",
@@ -502,9 +555,9 @@ export default function CheckoutPage() {
                   }\n\n[Payment: Paid Online via Razorpay (Test API) | Payment ID: ${response.razorpay_payment_id} | Order ID: ${response.razorpay_order_id}]`,
                   customOrderNote
                 ),
-              })
-              .select()
-              .single();
+              },
+              exactCost
+            );
 
             if (orderError || !order) {
               showToast("Payment was successful, but could not save order: " + (orderError?.message ?? "unknown error"), "error");

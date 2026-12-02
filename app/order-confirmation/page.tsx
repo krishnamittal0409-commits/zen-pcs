@@ -4,6 +4,7 @@
 import { Suspense, useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import Navbar from "@/components/layout/Navbar";
+import BankTransferCard, { isBankTransferOrder } from "@/components/payments/BankTransferCard";
 import { createClient } from "@/lib/supabase/client";
 import { useAuth } from "@/context/AuthContext";
 import Link from "next/link";
@@ -178,6 +179,20 @@ function OrderConfirmationContent() {
               )}
             </p>
           </div>
+
+          {isBankTransferOrder(order.status, order.customer_address || "") && (
+            <BankTransferCard
+              orderId={order.id}
+              amount={order.total}
+              status={order.status}
+              customerAddress={order.customer_address || ""}
+              onUpdated={(nextStatus, nextAddress) =>
+                setOrder((prev) =>
+                  prev ? { ...prev, status: nextStatus, customer_address: nextAddress } : prev
+                )
+              }
+            />
+          )}
 
           {/* Order Items */}
           <div className="rounded-3xl border border-zinc-800 bg-zinc-900 p-8">
