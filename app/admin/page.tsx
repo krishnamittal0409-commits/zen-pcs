@@ -315,6 +315,93 @@ function ticketStatusColor(status: string): string {
   }
 }
 
+const CATEGORY_LABELS: Record<string, string> = {
+  cpu: "Processors",
+  gpu: "Graphics Cards",
+  motherboard: "Motherboards",
+  ram: "Memory (RAM)",
+  storage: "Storage",
+  psu: "Power Supplies",
+  cooling: "Coolers & AIOs",
+  thermal_paste: "Thermal Paste",
+  case: "Cases & Cabinets",
+};
+
+/** Extract normalized individual model/chip key to count catalog entries per hardware series. */
+function extractModelSeriesGroup(c: Component): string {
+  const name = (c.name || "").trim();
+  const cat = c.category;
+
+  if (cat === "gpu") {
+    const m = name.match(
+      /(?:geforce\s+)?(rtx\s*\d{4}(?:\s*(?:ti|super))*|gtx\s*\d{4}(?:\s*(?:ti|super))*)|(?:radeon\s+)?(rx\s*\d{4}(?:\s*(?:xtx|xt|gre))*)|(arc\s*[ab]\d{3})/i
+    );
+    if (m) {
+      return (m[1] || m[2] || m[3] || "").replace(/\s+/g, " ").toUpperCase().trim();
+    }
+    return c.brand ? `${c.brand} Other GPU` : "Other GPU";
+  }
+
+  if (cat === "cpu") {
+    const m = name.match(
+      /(ryzen\s*(?:threadripper|[3579])\s*\d{4}(?:x3d2|x3d|xt|x|g|f)?|core\s*ultra\s*[3579]\s*\d{3}[a-z]*|core\s*i[3579][-\s]*\d{4,5}[a-z]*)/i
+    );
+    if (m) {
+      return m[1].replace(/\s+/g, " ").trim();
+    }
+    return c.socket ? `${c.brand || "CPU"} (${c.socket})` : c.brand || "Other CPU";
+  }
+
+  if (cat === "ram") {
+    const capMatch = `${c.capacity || ""} ${name}`.match(/\b(\d+\s*gb)\b/i);
+    const ddrMatch = `${c.speed || ""} ${name}`.match(/\b(ddr[345])\b/i);
+    const cap = capMatch ? capMatch[1].replace(/\s+/g, "").toUpperCase() : "";
+    const ddr = ddrMatch ? ddrMatch[1].toUpperCase() : "";
+    if (cap || ddr) return [cap, ddr].filter(Boolean).join(" ");
+    return c.brand || "Other RAM";
+  }
+
+  if (cat === "storage") {
+    const capMatch = `${c.capacity || ""} ${name}`.match(/\b(\d+(?:\.\d+)?\s*(?:tb|gb))\b/i);
+    const bus = /nvme|pcie|m\.2/i.test(`${c.speed || ""} ${name}`)
+      ? "NVMe"
+      : /hdd|rpm|barracuda|ironwolf/i.test(name)
+      ? "HDD"
+      : "SATA SSD";
+    if (capMatch) return `${capMatch[1].replace(/\s+/g, "").toUpperCase()} ${bus}`;
+    return bus;
+  }
+
+  if (cat === "motherboard") {
+    const chipsetMatch = name.match(/\b([bzxha]\d{3,4}[a-z]?)\b/i);
+    if (c.socket && chipsetMatch) return `${c.socket} · ${chipsetMatch[1].toUpperCase()}`;
+    return c.socket || c.form_factor || c.brand || "Other Motherboard";
+  }
+
+  if (cat === "psu") {
+    const wattMatch = `${c.wattage || ""} ${name}`.match(/\b(\d{3,4})\s*w\b/i);
+    return wattMatch ? `${wattMatch[1]}W PSU` : c.efficiency || "Other PSU";
+  }
+
+  if (cat === "cooling") {
+    const radMatch = name.match(/\b(420|360|280|240|120)\s*mm\b/i);
+    if (radMatch) return `${radMatch[1]}mm Liquid Cooler`;
+    return c.brand ? `${c.brand} Cooler` : "Air / Liquid Cooler";
+  }
+
+  if (cat === "case") {
+    if (c.form_factor) {
+      if (/e-atx|full tower/i.test(c.form_factor)) return "E-ATX / Full Tower";
+      if (/micro/i.test(c.form_factor)) return "Micro-ATX Case";
+      if (/mini-itx/i.test(c.form_factor)) return "Mini-ITX Case";
+      if (/atx|mid tower/i.test(c.form_factor)) return "ATX Mid Tower";
+    }
+    return c.brand ? `${c.brand} Case` : "PC Case";
+  }
+
+  return c.brand || CATEGORY_LABELS[cat] || cat;
+}
+
 export default function AdminPage() {
   const { user, loading: authLoading, isAdmin } = useAuth();
   const { showToast, confirmAction } = useFeedback();
@@ -457,6 +544,7 @@ export default function AdminPage() {
   const [inventoryFilter, setInventoryFilter] = useState<"all" | "low_stock" | "out_of_stock" | "in_stock">("all");
   const [inventoryCategory, setInventoryCategory] = useState<string>("all");
   const [inventorySearch, setInventorySearch] = useState<string>("");
+  const [showAllModelCounts, setShowAllModelCounts] = useState<boolean>(false);
   const [stockUpdatingId, setStockUpdatingId] = useState<number | null>(null);
   const [stockSuccessMsg, setStockSuccessMsg] = useState<string | null>(null);
   const [customStockInputs, setCustomStockInputs] = useState<Record<number, string>>({});
@@ -1299,11 +1387,9 @@ export default function AdminPage() {
                   },
                   {
                     key: "inventory" as Tab,
-                    label: "Stock & Inventory",
+                    label: "Stock",
                     count: totalCatalogCount ?? components.length,
-                    alertCount: components.filter((c) => (c.stock ?? 0) <= 5).length,
                     icon: Boxes,
-                    highlight: components.some((c) => (c.stock ?? 0) <= 5),
                   },
                   { key: "byop" as Tab, label: "BYOP Submissions", count: submissions.length, icon: Wrench },
                   {
@@ -1323,7 +1409,6 @@ export default function AdminPage() {
                 ].map((tab) => {
                   const TabIcon = tab.icon;
                   const isActive = activeTab === tab.key;
-                  const alertCount = "alertCount" in tab ? (tab.alertCount ?? 0) : 0;
 
                   return (
                     <button
@@ -1344,18 +1429,6 @@ export default function AdminPage() {
                       <div className="flex items-center gap-1.5 shrink-0">
                         {tab.highlight && !isActive && (
                           <span className="h-2 w-2 rounded-full bg-orange-500 animate-ping" />
-                        )}
-                        {alertCount > 0 && (
-                          <span
-                            title={`${alertCount} components with low or zero stock (≤ 5)`}
-                            className={`rounded-full px-1.5 py-0.5 text-[10px] font-bold ${
-                              isActive
-                                ? "bg-black/35 text-amber-200"
-                                : "border border-amber-500/30 bg-amber-950/40 text-amber-400"
-                            }`}
-                          >
-                            {alertCount} low
-                          </span>
                         )}
                         <span
                           className={`rounded-full px-2 py-0.5 text-[10px] font-extrabold ${
@@ -1424,7 +1497,7 @@ export default function AdminPage() {
                 <h1 className="mt-1 text-2xl font-black text-white sm:text-3xl">
                   {activeTab === "orders" && "Orders Management & Assembly"}
                   {activeTab === "warranties" && "Warranty & Lifecycle Intelligence"}
-                  {activeTab === "inventory" && "Warehouse Stock & Inventory Intelligence"}
+                  {activeTab === "inventory" && "Stock & Catalog Item Counts"}
                   {activeTab === "byop" && "Bring Your Own Parts (BYOP) Queue"}
                   {activeTab === "components" && "Hardware Components Inventory"}
                   {activeTab === "readypcs" && "Ready-To-Ship High-Performance Systems"}
@@ -2844,84 +2917,206 @@ export default function AdminPage() {
 
                 {/* Metrics Cards */}
                 {(() => {
-                  const totalSKUs = components.length;
+                  const totalItemsAdded = totalCatalogCount ?? components.length;
                   const totalUnits = components.reduce((acc, c) => acc + (c.stock || 0), 0);
                   const totalValuation = components.reduce(
                     (acc, c) => acc + (c.price || 0) * (c.stock || 0),
                     0
                   );
-                  const lowStockCount = components.filter(
-                    (c) => (c.stock ?? 0) <= 5 && (c.stock ?? 0) > 0
-                  ).length;
                   const outOfStockCount = components.filter((c) => (c.stock ?? 0) <= 0).length;
 
+                  const categoryCounts: Record<string, number> = {};
+                  for (const cat of CATEGORIES) categoryCounts[cat] = 0;
+                  for (const c of components) {
+                    categoryCounts[c.category] = (categoryCounts[c.category] || 0) + 1;
+                  }
+
+                  const modelSource =
+                    inventoryCategory === "all"
+                      ? components
+                      : components.filter((c) => c.category === inventoryCategory);
+                  const modelMap = new Map<string, number>();
+                  for (const item of modelSource) {
+                    const key = extractModelSeriesGroup(item);
+                    modelMap.set(key, (modelMap.get(key) ?? 0) + 1);
+                  }
+                  const modelGroups = Array.from(modelMap.entries()).sort((a, b) => b[1] - a[1]);
+                  const visibleModels = showAllModelCounts ? modelGroups : modelGroups.slice(0, 18);
+
                   return (
-                    <div className="grid grid-cols-2 gap-4 sm:grid-cols-5">
-                      <div className="rounded-2xl border border-zinc-800 bg-zinc-900/60 p-4">
-                        <span className="block text-[10px] font-bold uppercase tracking-wider text-zinc-500">
-                          Catalog SKUs
-                        </span>
-                        <div className="mt-1 text-2xl font-black text-white">{totalSKUs}</div>
-                        <span className="text-[11px] text-zinc-400">Total Tracked Parts</span>
-                      </div>
-
-                      <div className="rounded-2xl border border-zinc-800 bg-zinc-900/60 p-4">
-                        <span className="block text-[10px] font-bold uppercase tracking-wider text-zinc-500">
-                          Total Warehouse Units
-                        </span>
-                        <div className="mt-1 text-2xl font-black text-emerald-400">
-                          {totalUnits.toLocaleString("en-IN")}
+                    <div className="space-y-4">
+                      <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
+                        <div className="rounded-2xl border border-zinc-800 bg-zinc-900/60 p-4">
+                          <span className="block text-[10px] font-bold uppercase tracking-wider text-zinc-500">
+                            Total Items Added
+                          </span>
+                          <div className="mt-1 text-2xl font-black text-white">
+                            {totalItemsAdded.toLocaleString("en-IN")}
+                          </div>
+                          <span className="text-[11px] text-zinc-400">Unique Products in Catalog</span>
                         </div>
-                        <span className="text-[11px] text-zinc-400">Physical Stock Count</span>
-                      </div>
 
-                      <div className="rounded-2xl border border-zinc-800 bg-zinc-900/60 p-4">
-                        <span className="block text-[10px] font-bold uppercase tracking-wider text-zinc-500">
-                          Est. Inventory Valuation
-                        </span>
-                        <div className="mt-1 text-xl sm:text-2xl font-black text-white truncate">
-                          {formatPrice(totalValuation)}
+                        <div className="rounded-2xl border border-zinc-800 bg-zinc-900/60 p-4">
+                          <span className="block text-[10px] font-bold uppercase tracking-wider text-zinc-500">
+                            Total Stock Units
+                          </span>
+                          <div className="mt-1 text-2xl font-black text-emerald-400">
+                            {totalUnits.toLocaleString("en-IN")}
+                          </div>
+                          <span className="text-[11px] text-zinc-400">Combined Unit Quantity</span>
                         </div>
-                        <span className="text-[11px] text-zinc-400">Retail Value in Lab</span>
+
+                        <div className="rounded-2xl border border-zinc-800 bg-zinc-900/60 p-4">
+                          <span className="block text-[10px] font-bold uppercase tracking-wider text-zinc-500">
+                            Est. Inventory Valuation
+                          </span>
+                          <div className="mt-1 text-xl sm:text-2xl font-black text-white truncate">
+                            {formatPrice(totalValuation)}
+                          </div>
+                          <span className="text-[11px] text-zinc-400">Retail Value in Lab</span>
+                        </div>
+
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setInventoryFilter(
+                              inventoryFilter === "out_of_stock" ? "all" : "out_of_stock"
+                            );
+                            setInvPage(1);
+                          }}
+                          className={`rounded-2xl border p-4 text-left transition ${
+                            inventoryFilter === "out_of_stock"
+                              ? "border-red-500 bg-red-950/40 text-red-300 ring-2 ring-red-500/30"
+                              : "border-zinc-800 bg-zinc-900/60 text-zinc-300 hover:border-red-700"
+                          }`}
+                        >
+                          <span className="block text-[10px] font-bold uppercase tracking-wider text-zinc-500">
+                            Out of Stock (0)
+                          </span>
+                          <div className="mt-1 text-2xl font-black text-red-400">{outOfStockCount}</div>
+                          <span className="text-[11px] text-zinc-400">Click to toggle filter</span>
+                        </button>
                       </div>
 
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setInventoryFilter("low_stock");
-                          setInvPage(1);
-                        }}
-                        className={`rounded-2xl border p-4 text-left transition ${
-                          inventoryFilter === "low_stock"
-                            ? "border-amber-500 bg-amber-950/40 text-amber-300 ring-2 ring-amber-500/30"
-                            : "border-amber-900/50 bg-amber-950/20 text-amber-400 hover:border-amber-700"
-                        }`}
-                      >
-                        <span className="block text-[10px] font-bold uppercase tracking-wider">
-                          Low Stock Alert (≤ 5)
-                        </span>
-                        <div className="mt-1 text-2xl font-black">{lowStockCount}</div>
-                        <span className="text-[11px] text-amber-400/80">Click to filter</span>
-                      </button>
+                      {/* Items Added Breakdown by Category & Individual Model Series */}
+                      <div className="rounded-2xl border border-zinc-800 bg-zinc-900/50 p-4 space-y-4">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <div>
+                            <h3 className="text-xs font-bold uppercase tracking-wider text-white">
+                              Items Added Breakdown ({totalItemsAdded.toLocaleString("en-IN")} Total Items)
+                            </h3>
+                            <p className="text-[11px] text-zinc-400">
+                              Count of individual products added to catalog (not warehouse stock quantity). Click any category or chip below to filter.
+                            </p>
+                          </div>
+                          {inventoryCategory !== "all" && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setInventoryCategory("all");
+                                setInventorySearch("");
+                                setInvPage(1);
+                              }}
+                              className="text-[11px] font-semibold text-red-400 hover:text-red-300 underline"
+                            >
+                              Show All Categories
+                            </button>
+                          )}
+                        </div>
 
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setInventoryFilter("out_of_stock");
-                          setInvPage(1);
-                        }}
-                        className={`rounded-2xl border p-4 text-left transition ${
-                          inventoryFilter === "out_of_stock"
-                            ? "border-red-500 bg-red-950/40 text-red-300 ring-2 ring-red-500/30"
-                            : "border-red-900/50 bg-red-950/20 text-red-400 hover:border-red-700"
-                        }`}
-                      >
-                        <span className="block text-[10px] font-bold uppercase tracking-wider">
-                          Out of Stock (0)
-                        </span>
-                        <div className="mt-1 text-2xl font-black">{outOfStockCount}</div>
-                        <span className="text-[11px] text-red-400/80">Click to filter</span>
-                      </button>
+                        {/* Category Item Counts */}
+                        <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 md:grid-cols-5">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setInventoryCategory("all");
+                              setInvPage(1);
+                            }}
+                            className={`flex items-center justify-between rounded-xl border px-3 py-2 text-left text-xs transition ${
+                              inventoryCategory === "all"
+                                ? "border-red-500 bg-red-600/15 text-white font-bold"
+                                : "border-zinc-800 bg-black/50 text-zinc-300 hover:border-zinc-700"
+                            }`}
+                          >
+                            <span className="truncate">All Items</span>
+                            <span className="ml-2 font-mono font-bold text-white">
+                              {components.length.toLocaleString("en-IN")}
+                            </span>
+                          </button>
+                          {CATEGORIES.map((cat) => (
+                            <button
+                              key={cat}
+                              type="button"
+                              onClick={() => {
+                                setInventoryCategory(cat);
+                                setInvPage(1);
+                              }}
+                              className={`flex items-center justify-between rounded-xl border px-3 py-2 text-left text-xs transition ${
+                                inventoryCategory === cat
+                                  ? "border-red-500 bg-red-600/15 text-white font-bold"
+                                  : "border-zinc-800 bg-black/50 text-zinc-300 hover:border-zinc-700"
+                              }`}
+                            >
+                              <span className="truncate">{CATEGORY_LABELS[cat] ?? cat}</span>
+                              <span className="ml-2 font-mono font-bold text-white">
+                                {(categoryCounts[cat] ?? 0).toLocaleString("en-IN")}
+                              </span>
+                            </button>
+                          ))}
+                        </div>
+
+                        {/* Individual Series / Chip Counts */}
+                        <div className="border-t border-zinc-800/80 pt-3">
+                          <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+                            <span className="text-[11px] font-semibold text-zinc-400">
+                              Individual Model / Series Counts in{" "}
+                              <strong className="text-white">
+                                {inventoryCategory === "all"
+                                  ? "All Hardware"
+                                  : CATEGORY_LABELS[inventoryCategory] ?? inventoryCategory}
+                              </strong>{" "}
+                              ({modelGroups.length} distinct groups)
+                            </span>
+                            {modelGroups.length > 18 && (
+                              <button
+                                type="button"
+                                onClick={() => setShowAllModelCounts((prev) => !prev)}
+                                className="text-[11px] font-semibold text-zinc-300 hover:text-white underline"
+                              >
+                                {showAllModelCounts
+                                  ? "Show fewer"
+                                  : `Show all ${modelGroups.length} groups`}
+                              </button>
+                            )}
+                          </div>
+                          <div className="flex flex-wrap gap-1.5 max-h-40 overflow-y-auto pr-1">
+                            {visibleModels.map(([label, cnt]) => {
+                              const activeChip =
+                                inventorySearch.trim().toLowerCase() === label.toLowerCase();
+                              return (
+                                <button
+                                  key={label}
+                                  type="button"
+                                  onClick={() => {
+                                    setInventorySearch(activeChip ? "" : label);
+                                    setInvPage(1);
+                                  }}
+                                  className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-[11px] transition ${
+                                    activeChip
+                                      ? "border-red-500 bg-red-600/20 text-white font-bold"
+                                      : "border-zinc-800 bg-black/70 text-zinc-300 hover:border-zinc-600 hover:text-white"
+                                  }`}
+                                >
+                                  <span>{label}</span>
+                                  <span className="rounded bg-zinc-800 px-1.5 py-0.2 font-mono text-[10px] font-bold text-white">
+                                    {cnt.toLocaleString("en-IN")}
+                                  </span>
+                                </button>
+                              );
+                            })}
+                          </div>
+                        </div>
+                      </div>
                     </div>
                   );
                 })()}
@@ -3106,8 +3301,8 @@ export default function AdminPage() {
                                         Healthy
                                       </span>
                                     ) : stock > 0 ? (
-                                      <span className="inline-flex items-center gap-1 rounded-full border border-amber-500/30 bg-amber-500/10 px-2.5 py-0.5 text-[10px] font-bold text-amber-400">
-                                        <span className="h-1.5 w-1.5 rounded-full bg-amber-400 animate-pulse" />
+                                      <span className="inline-flex items-center gap-1 rounded-full border border-zinc-700 bg-zinc-900 px-2.5 py-0.5 text-[10px] font-bold text-zinc-300">
+                                        <span className="h-1.5 w-1.5 rounded-full bg-zinc-400" />
                                         Low Stock
                                       </span>
                                     ) : (
