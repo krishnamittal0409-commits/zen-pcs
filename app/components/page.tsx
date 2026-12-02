@@ -1,7 +1,7 @@
 // app/components/page.tsx
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import Navbar from "@/components/layout/Navbar";
 import Footer from "@/components/layout/Footer";
 import { createClient } from "@/lib/supabase/client";
@@ -93,7 +93,16 @@ export default function ComponentsStorePage() {
   const [searchQuery, setSearchQuery] = useState<string>("");
   const [selectedBrand, setSelectedBrand] = useState<string>("all");
   const [sortBy, setSortBy] = useState<"featured" | "price-asc" | "price-desc" | "name-asc">("featured");
-  const [visibleCount, setVisibleCount] = useState<number>(24);
+  const [loadingMore, setLoadingMore] = useState(false);
+
+  const PAGE_SIZE = 24;
+  const sentinelRef = useRef<HTMLDivElement | null>(null);
+  const prefetchedRef = useRef<{ offset: number; rows: ComponentItem[] } | null>(null);
+  const prefetchPromiseRef = useRef<Promise<ComponentItem[]> | null>(null);
+  const queryEpochRef = useRef(0);
+  const itemsLengthRef = useRef(0);
+  const totalMatchesRef = useRef(0);
+  const loadingMoreRef = useRef(false);
 
   // Quantity selection per component
   const [quantities, setQuantities] = useState<Record<number, number>>({});
@@ -101,6 +110,133 @@ export default function ComponentsStorePage() {
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const [showSignInPrompt, setShowSignInPrompt] = useState(false);
   const [cartCount, setCartCount] = useState<number>(0);
+
+  const fetchSlice = useCallback(
+    async (from: number): Promise<{ rows: ComponentItem[]; count: number | null }> => {
+      let query = supabase
+        .from("components")
+        .select("*", { count: from === 0 ? "exact" : undefined })
+        .eq("active", true);
+
+      if (selectedCategory !== "all") {
+        query = query.eq("category", selectedCategory);
+      }
+      if (selectedBrand !== "all") {
+        query = query.eq("brand", selectedBrand);
+      }
+      const q = searchQuery.trim();
+      if (q) {
+        query = query.or(
+          `name.ilike.%${q}%,brand.ilike.%${q}%,socket.ilike.%${q}%,chipset.ilike.%${q}%`
+        );
+      }
+
+      if (sortBy === "price-asc") {
+        query = query.order("price", { ascending: true });
+      } else if (sortBy === "price-desc") {
+        query = query.order("price", { ascending: false });
+      } else if (sortBy === "name-asc") {
+        query = query.order("name", { ascending: true });
+      } else {
+        query = query
+          .order("benchmark_score", { ascending: false, nullsFirst: false })
+          .order("price", { ascending: false });
+      }
+
+      query = query.range(from, from + PAGE_SIZE - 1);
+
+      const { data: dbData, count, error } = await query;
+      if (error) throw error;
+
+      const rows: ComponentItem[] = (dbData ?? []).map((row) => ({
+        id: row.id,
+        name: row.name,
+        category: row.category,
+        price: row.price,
+        mrp: row.mrp ?? null,
+        stock: row.stock ?? 10,
+        active: row.active ?? true,
+        brand: row.brand || "Zen Hardware",
+        warranty: row.warranty || resolveComponentWarranty(row),
+        socket: row.socket,
+        chipset: row.chipset,
+        capacity: row.capacity,
+        speed: row.speed,
+        wattage: row.wattage,
+        efficiency: row.efficiency,
+        form_factor: row.form_factor,
+        image_url: row.image_url,
+        benchmark_score: row.benchmark_score,
+      }));
+
+      return { rows, count: count ?? null };
+    },
+    [selectedCategory, selectedBrand, searchQuery, sortBy]
+  );
+
+  const schedulePrefetch = useCallback(
+    (nextOffset: number, epoch: number) => {
+      if (nextOffset >= totalMatchesRef.current) {
+        prefetchedRef.current = null;
+        prefetchPromiseRef.current = null;
+        return;
+      }
+
+      const promise = fetchSlice(nextOffset)
+        .then(({ rows }) => {
+          if (queryEpochRef.current === epoch) {
+            prefetchedRef.current = { offset: nextOffset, rows };
+          }
+          return rows;
+        })
+        .catch(() => []);
+
+      prefetchPromiseRef.current = promise;
+    },
+    [fetchSlice]
+  );
+
+  const loadNextBatch = useCallback(async () => {
+    const currentLen = itemsLengthRef.current;
+    if (loadingMoreRef.current || currentLen >= totalMatchesRef.current) return;
+
+    const epoch = queryEpochRef.current;
+    loadingMoreRef.current = true;
+    setLoadingMore(true);
+
+    try {
+      let nextRows: ComponentItem[] = [];
+      if (prefetchedRef.current && prefetchedRef.current.offset === currentLen) {
+        nextRows = prefetchedRef.current.rows;
+        prefetchedRef.current = null;
+      } else if (prefetchPromiseRef.current) {
+        nextRows = await prefetchPromiseRef.current;
+        prefetchedRef.current = null;
+      } else {
+        const res = await fetchSlice(currentLen);
+        nextRows = res.rows;
+      }
+
+      if (queryEpochRef.current !== epoch) return;
+
+      if (nextRows.length > 0) {
+        setItems((prev) => {
+          const seen = new Set(prev.map((p) => p.id));
+          const merged = [...prev, ...nextRows.filter((r) => !seen.has(r.id))];
+          itemsLengthRef.current = merged.length;
+          return merged;
+        });
+        schedulePrefetch(itemsLengthRef.current, epoch);
+      }
+    } catch (err) {
+      console.error("Failed loading next component batch:", err);
+    } finally {
+      if (queryEpochRef.current === epoch) {
+        loadingMoreRef.current = false;
+        setLoadingMore(false);
+      }
+    }
+  }, [fetchSlice, schedulePrefetch]);
 
   // Load category counts and distinct brands (supports 32k+ rows via RPC with graceful fallback)
   useEffect(() => {
@@ -155,76 +291,30 @@ export default function ComponentsStorePage() {
     };
   }, [selectedCategory]);
 
-  // Server-backed paginated catalog fetch (fast even with 32,000+ rows)
+  // Initial query + immediate background prefetch of next page whenever filters change
   useEffect(() => {
     let cancelled = false;
+    const epoch = ++queryEpochRef.current;
+    prefetchedRef.current = null;
+    prefetchPromiseRef.current = null;
+    loadingMoreRef.current = false;
 
     const timer = setTimeout(async () => {
       setLoading(true);
       try {
-        let query = supabase
-          .from("components")
-          .select("*", { count: "exact" })
-          .eq("active", true);
+        const { rows, count } = await fetchSlice(0);
+        if (cancelled || queryEpochRef.current !== epoch) return;
 
-        if (selectedCategory !== "all") {
-          query = query.eq("category", selectedCategory);
-        }
-        if (selectedBrand !== "all") {
-          query = query.eq("brand", selectedBrand);
-        }
-        const q = searchQuery.trim();
-        if (q) {
-          query = query.or(
-            `name.ilike.%${q}%,brand.ilike.%${q}%,socket.ilike.%${q}%,chipset.ilike.%${q}%`
-          );
-        }
-
-        if (sortBy === "price-asc") {
-          query = query.order("price", { ascending: true });
-        } else if (sortBy === "price-desc") {
-          query = query.order("price", { ascending: false });
-        } else if (sortBy === "name-asc") {
-          query = query.order("name", { ascending: true });
-        } else {
-          query = query
-            .order("benchmark_score", { ascending: false, nullsFirst: false })
-            .order("price", { ascending: false });
-        }
-
-        query = query.range(0, visibleCount - 1);
-
-        const { data: dbData, count, error } = await query;
-        if (cancelled) return;
-        if (error) throw error;
-
-        const list: ComponentItem[] = (dbData ?? []).map((row) => ({
-          id: row.id,
-          name: row.name,
-          category: row.category,
-          price: row.price,
-          mrp: row.mrp ?? null,
-          stock: row.stock ?? 10,
-          active: row.active ?? true,
-          brand: row.brand || "Zen Hardware",
-          warranty: row.warranty || resolveComponentWarranty(row),
-          socket: row.socket,
-          chipset: row.chipset,
-          capacity: row.capacity,
-          speed: row.speed,
-          wattage: row.wattage,
-          efficiency: row.efficiency,
-          form_factor: row.form_factor,
-          image_url: row.image_url,
-          benchmark_score: row.benchmark_score,
-        }));
-
-        setItems(list);
-        setTotalMatches(count ?? list.length);
+        const total = count ?? rows.length;
+        itemsLengthRef.current = rows.length;
+        totalMatchesRef.current = total;
+        setItems(rows);
+        setTotalMatches(total);
+        schedulePrefetch(rows.length, epoch);
       } catch (err) {
         console.error("Failed to load components from Supabase:", err);
       } finally {
-        if (!cancelled) setLoading(false);
+        if (!cancelled && queryEpochRef.current === epoch) setLoading(false);
       }
     }, searchQuery.trim() ? 180 : 0);
 
@@ -232,7 +322,25 @@ export default function ComponentsStorePage() {
       cancelled = true;
       clearTimeout(timer);
     };
-  }, [selectedCategory, selectedBrand, searchQuery, sortBy, visibleCount]);
+  }, [fetchSlice, schedulePrefetch, searchQuery]);
+
+  // Seamless Infinite Scroll sentinel observer (triggers preloaded batch 700px before bottom)
+  useEffect(() => {
+    const el = sentinelRef.current;
+    if (!el || loading) return;
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries[0]?.isIntersecting) {
+          void loadNextBatch();
+        }
+      },
+      { rootMargin: "700px 0px" }
+    );
+
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [loading, loadNextBatch, items.length, totalMatches]);
 
   // Fetch current user's cart item count
   useEffect(() => {
@@ -393,7 +501,6 @@ export default function ComponentsStorePage() {
                 onClick={() => {
                   setSelectedCategory(tab.key);
                   setSelectedBrand("all");
-                  setVisibleCount(24);
                 }}
                 className={`flex items-center gap-1.5 sm:gap-2 rounded-xl px-2.5 py-1.5 sm:px-3.5 sm:py-2 text-[11px] sm:text-xs font-semibold transition-all ${
                   isSelected
@@ -511,7 +618,6 @@ export default function ComponentsStorePage() {
                 setSearchQuery("");
                 setSelectedBrand("all");
                 setSelectedCategory("all");
-                setVisibleCount(24);
               }}
               className="mt-4 rounded-xl bg-red-600 px-4 py-2 text-xs font-bold text-white hover:bg-red-700 transition"
             >
@@ -706,14 +812,13 @@ export default function ComponentsStorePage() {
             </div>
 
             {items.length < totalMatches && (
-              <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
-                <button
-                  type="button"
-                  onClick={() => setVisibleCount((prev) => prev + 24)}
-                  className="rounded-xl border border-zinc-700 bg-zinc-900 px-5 py-2 text-xs font-bold text-white transition hover:border-red-500 hover:bg-zinc-800"
-                >
-                  Load 24 More ({totalMatches - items.length} remaining)
-                </button>
+              <div ref={sentinelRef} className="mt-8 flex items-center justify-center py-4">
+                {loadingMore && (
+                  <div className="flex items-center gap-2 text-xs text-zinc-400">
+                    <div className="h-4 w-4 animate-spin rounded-full border-2 border-red-600 border-t-transparent" />
+                    <span>Loading more components…</span>
+                  </div>
+                )}
               </div>
             )}
           </div>
