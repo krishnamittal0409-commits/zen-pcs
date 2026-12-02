@@ -13,7 +13,7 @@ import { useAuth } from "@/context/AuthContext";
 import { useFeedback } from "@/context/FeedbackContext";
 import { addOrIncrementCartItem } from "@/lib/cart";
 import SignInPromptModal from "@/components/ui/SignInPromptModal";
-import { ArrowRight, ShoppingCart } from "lucide-react";
+import { ArrowRight, ShieldCheck, ShoppingCart } from "lucide-react";
 
 const supabase = createClient();
 
@@ -110,17 +110,23 @@ export default function ReadyPCsPage() {
 
       {/* Header */}
       <section className="border-b border-zinc-900 bg-black px-6 py-5 lg:px-8">
-        <div className="mx-auto max-w-7xl">
-          <p className="mb-1 text-[11px] font-bold uppercase tracking-[4px] text-red-500">
-            Ready PCs
-          </p>
-          <h1 className="text-2xl font-black text-white sm:text-3xl">
-            Pre-Built Gaming Systems
-          </h1>
-          <p className="mt-1 max-w-2xl text-xs text-zinc-400">
-            Browse our professionally assembled gaming PCs designed for performance,
-            reliability, and upgradeability. All systems are backed by our 3-year warranty.
-          </p>
+        <div className="mx-auto max-w-7xl flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+          <div>
+            <p className="mb-1 text-[11px] font-bold uppercase tracking-[4px] text-red-500">
+              Ready PCs
+            </p>
+            <h1 className="text-2xl font-black text-white sm:text-3xl">
+              Pre-Built Gaming Systems
+            </h1>
+            <p className="mt-1 max-w-2xl text-xs text-zinc-400">
+              Browse our professionally assembled gaming PCs designed for performance,
+              reliability, and upgradeability. All systems include our 3-year system warranty.
+            </p>
+          </div>
+          <div className="inline-flex items-center gap-2 self-start rounded-xl border border-emerald-500/30 bg-emerald-950/20 px-3.5 py-2 text-xs font-bold text-emerald-300">
+            <ShieldCheck className="h-4 w-4 text-emerald-400 shrink-0" />
+            <span>3-Year System Warranty Included</span>
+          </div>
         </div>
       </section>
 
@@ -183,10 +189,16 @@ export default function ReadyPCsPage() {
                   ))}
                 </ul>
 
-                <span className="mt-2.5 inline-flex items-center gap-1 text-[11px] font-bold text-red-400 group-hover:text-red-300">
-                  View Full Specs
-                  <ArrowRight className="h-3 w-3" />
-                </span>
+                <div className="mt-2.5 flex items-center justify-between gap-2">
+                  <span className="inline-flex items-center gap-1 rounded-md border border-emerald-500/30 bg-emerald-950/30 px-2 py-0.5 text-[10px] font-bold text-emerald-400">
+                    <ShieldCheck className="h-3 w-3" />
+                    3-Year Warranty
+                  </span>
+                  <span className="inline-flex items-center gap-1 text-[11px] font-bold text-red-400 group-hover:text-red-300">
+                    View Full Specs
+                    <ArrowRight className="h-3 w-3" />
+                  </span>
+                </div>
               </Link>
 
               {/* Action Button */}
