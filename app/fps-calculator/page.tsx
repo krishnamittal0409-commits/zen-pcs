@@ -5,13 +5,16 @@ import { useEffect, useMemo, useState } from "react";
 import Navbar from "@/components/layout/Navbar";
 import Footer from "@/components/layout/Footer";
 import { supabase } from "@/lib/supabase";
-import { Tv, Cpu } from "lucide-react";
+import { Tv, Cpu, Sliders, HardDrive, Search, AlertTriangle, CheckCircle2, X } from "lucide-react";
 
-type Component = {
+type ComponentItem = {
   id: number;
   name: string;
   category: string;
   price: number;
+  capacity?: string | null;
+  speed?: string | null;
+  form_factor?: string | null;
   benchmark_score: number | null;
 };
 
@@ -73,25 +76,370 @@ const PRESETS = [
 ];
 
 // Master benchmark anchor calibration
-// A calibrated RTX 5090 + Ryzen 7 7800X3D at 1080p competitive achieves these exact FPS:
 const GAMES = [
-  { key: "cs2", label: "Counter-Strike 2 (CS:GO)", godTierFps: 890, gpuWeight: 0.45 },
-  { key: "valorant", label: "Valorant", godTierFps: 1050, gpuWeight: 0.35 },
-  { key: "bo6", label: "Call of Duty: Black Ops 6", godTierFps: 420, gpuWeight: 0.65 },
-  { key: "cyberpunk", label: "Cyberpunk 2077 (DLSS)", godTierFps: 240, gpuWeight: 0.8 },
-  { key: "fortnite", label: "Fortnite (Performance)", godTierFps: 720, gpuWeight: 0.45 },
-  { key: "gta5", label: "Grand Theft Auto V", godTierFps: 220, gpuWeight: 0.55 },
-  { key: "apex", label: "Apex Legends", godTierFps: 300, gpuWeight: 0.5 },
-  { key: "r6siege", label: "Rainbow Six Siege", godTierFps: 880, gpuWeight: 0.5 },
+  { key: "cs2", label: "Counter-Strike 2 (CS:GO)", godTierFps: 890, gpuWeight: 0.45, memHeavy: false, streamHeavy: false },
+  { key: "valorant", label: "Valorant", godTierFps: 1050, gpuWeight: 0.35, memHeavy: false, streamHeavy: false },
+  { key: "bo6", label: "Call of Duty: Black Ops 6", godTierFps: 420, gpuWeight: 0.65, memHeavy: true, streamHeavy: true },
+  { key: "cyberpunk", label: "Cyberpunk 2077 (DLSS)", godTierFps: 240, gpuWeight: 0.8, memHeavy: true, streamHeavy: true },
+  { key: "fortnite", label: "Fortnite (Performance)", godTierFps: 720, gpuWeight: 0.45, memHeavy: false, streamHeavy: true },
+  { key: "gta5", label: "Grand Theft Auto V", godTierFps: 220, gpuWeight: 0.55, memHeavy: true, streamHeavy: true },
+  { key: "apex", label: "Apex Legends", godTierFps: 300, gpuWeight: 0.5, memHeavy: false, streamHeavy: false },
+  { key: "r6siege", label: "Rainbow Six Siege", godTierFps: 880, gpuWeight: 0.5, memHeavy: false, streamHeavy: false },
 ];
 
+interface RamAnalysis {
+  totalGb: number;
+  gen: "DDR5" | "DDR4" | "DDR3";
+  speedMhz: number;
+  isSingleChannel: boolean;
+  avgMultiplier: number;
+  heavyAvgMultiplier: number;
+  low1Multiplier: number;
+  badgeText: string;
+  warning: string | null;
+}
+
+interface StorageAnalysis {
+  capacityGb: number;
+  tier: "PCIe 5.0 NVMe" | "NVMe SSD" | "SATA SSD" | "HDD";
+  avgMultiplier: number;
+  streamAvgMultiplier: number;
+  low1Multiplier: number;
+  loadSpeedLabel: string;
+  badgeText: string;
+  warning: string | null;
+}
+
+/** Parse capacity, DDR generation, speed and channel topology from a RAM catalog row. */
+function analyzeRam(ram?: ComponentItem): RamAnalysis {
+  if (!ram) {
+    return {
+      totalGb: 32,
+      gen: "DDR5",
+      speedMhz: 6000,
+      isSingleChannel: false,
+      avgMultiplier: 1.0,
+      heavyAvgMultiplier: 1.0,
+      low1Multiplier: 1.0,
+      badgeText: "32GB · DDR5-6000",
+      warning: null,
+    };
+  }
+
+  const combined = `${ram.name} ${ram.capacity ?? ""} ${ram.speed ?? ""}`.toLowerCase();
+
+  // Extract total GB (prefer top-level total before stick breakdown like "32 GB (2x16GB)")
+  let totalGb = 16;
+  const multiMatch = combined.match(/(\d+)\s*x\s*(\d+)\s*gb/i);
+  const directMatch = combined.match(/\b(\d+)\s*gb\b/i);
+  if (directMatch) {
+    totalGb = Number(directMatch[1]);
+  } else if (multiMatch) {
+    totalGb = Number(multiMatch[1]) * Number(multiMatch[2]);
+  }
+
+  const isSingleChannel = /\b1\s*x\s*\d+\s*gb\b/i.test(combined);
+  const gen: "DDR5" | "DDR4" | "DDR3" = combined.includes("ddr3")
+    ? "DDR3"
+    : combined.includes("ddr4")
+    ? "DDR4"
+    : "DDR5";
+
+  const mhzMatch = combined.match(/(?:ddr[345][\s-]*)?(\d{4})\s*(?:mhz|mt\/s)?/i);
+  let speedMhz = mhzMatch ? Number(mhzMatch[1]) : gen === "DDR5" ? 5600 : gen === "DDR4" ? 3200 : 1600;
+  if (speedMhz < 1000) speedMhz = gen === "DDR5" ? 5600 : 3200;
+
+  let avgMultiplier = 1.0;
+  let heavyAvgMultiplier = 1.0;
+  let low1Multiplier = 1.0;
+  const warnings: string[] = [];
+
+  if (totalGb <= 4) {
+    avgMultiplier *= 0.62;
+    heavyAvgMultiplier *= 0.45;
+    low1Multiplier *= 0.42;
+    warnings.push("4GB RAM triggers severe OS paging and stutters in modern games (16GB+ recommended).");
+  } else if (totalGb <= 8) {
+    avgMultiplier *= 0.91;
+    heavyAvgMultiplier *= 0.8;
+    low1Multiplier *= 0.72;
+    warnings.push("8GB RAM constrains background headroom and heavy AAA titles (16GB–32GB advised).");
+  } else if (totalGb <= 16) {
+    avgMultiplier *= 1.0;
+    heavyAvgMultiplier *= 0.96;
+    low1Multiplier *= 0.94;
+  } else {
+    avgMultiplier *= 1.01;
+    heavyAvgMultiplier *= 1.02;
+    low1Multiplier *= 1.03;
+  }
+
+  if (isSingleChannel) {
+    avgMultiplier *= 0.93;
+    heavyAvgMultiplier *= 0.91;
+    low1Multiplier *= 0.86;
+    warnings.push("Single-stick (1x) RAM cuts memory bandwidth in half (~10–14% 1% low drop).");
+  }
+
+  if (gen === "DDR3") {
+    avgMultiplier *= 0.88;
+    heavyAvgMultiplier *= 0.85;
+    low1Multiplier *= 0.84;
+  } else if (gen === "DDR5" && speedMhz >= 6000) {
+    avgMultiplier *= 1.02;
+    low1Multiplier *= 1.03;
+  } else if (gen === "DDR4" && speedMhz < 2800) {
+    avgMultiplier *= 0.96;
+    low1Multiplier *= 0.95;
+  }
+
+  return {
+    totalGb,
+    gen,
+    speedMhz,
+    isSingleChannel,
+    avgMultiplier,
+    heavyAvgMultiplier,
+    low1Multiplier,
+    badgeText: `${totalGb}GB ${gen}-${speedMhz}${isSingleChannel ? " (1ch)" : ""}`,
+    warning: warnings.length > 0 ? warnings[0] : null,
+  };
+}
+
+/** Classify SSD/HDD storage tier and streaming constraints from a storage row. */
+function analyzeStorage(storage?: ComponentItem): StorageAnalysis {
+  if (!storage) {
+    return {
+      capacityGb: 1000,
+      tier: "NVMe SSD",
+      avgMultiplier: 1.0,
+      streamAvgMultiplier: 1.0,
+      low1Multiplier: 1.0,
+      loadSpeedLabel: "~3–5s Load",
+      badgeText: "1TB · NVMe SSD",
+      warning: null,
+    };
+  }
+
+  const combined = `${storage.name} ${storage.capacity ?? ""} ${storage.speed ?? ""} ${storage.form_factor ?? ""}`.toLowerCase();
+
+  let capacityGb = 1000;
+  const tbMatch = combined.match(/(\d+(?:\.\d+)?)\s*tb\b/i);
+  const gbMatch = combined.match(/(\d+)\s*gb\b/i);
+  if (tbMatch) capacityGb = Math.round(Number(tbMatch[1]) * 1000);
+  else if (gbMatch) capacityGb = Number(gbMatch[1]);
+
+  let tier: StorageAnalysis["tier"] = "NVMe SSD";
+  if (
+    combined.includes("hdd") ||
+    combined.includes("rpm") ||
+    combined.includes("barracuda") ||
+    combined.includes("ironwolf") ||
+    combined.includes("skyhawk") ||
+    combined.includes("3.5") ||
+    (combined.includes("sata") && !combined.includes("ssd") && !combined.includes("m.2") && capacityGb >= 2000 && storage.price < 12000)
+  ) {
+    tier = "HDD";
+  } else if (combined.includes("pcie 5") || combined.includes("gen5")) {
+    tier = "PCIe 5.0 NVMe";
+  } else if (combined.includes("nvme") || combined.includes("pcie") || combined.includes("m.2")) {
+    tier = "NVMe SSD";
+  } else {
+    tier = "SATA SSD";
+  }
+
+  let avgMultiplier = 1.0;
+  let streamAvgMultiplier = 1.0;
+  let low1Multiplier = 1.0;
+  let loadSpeedLabel = "~3–5s Load";
+  let warning: string | null = null;
+
+  if (tier === "PCIe 5.0 NVMe") {
+    avgMultiplier = 1.0;
+    streamAvgMultiplier = 1.01;
+    low1Multiplier = 1.02;
+    loadSpeedLabel = "~1.5–3s Load";
+  } else if (tier === "NVMe SSD") {
+    avgMultiplier = 1.0;
+    streamAvgMultiplier = 1.0;
+    low1Multiplier = 1.0;
+    loadSpeedLabel = "~3–5s Load";
+  } else if (tier === "SATA SSD") {
+    avgMultiplier = 0.99;
+    streamAvgMultiplier = 0.97;
+    low1Multiplier = 0.94;
+    loadSpeedLabel = "~7–12s Load";
+  } else {
+    avgMultiplier = 0.95;
+    streamAvgMultiplier = 0.86;
+    low1Multiplier = 0.68;
+    loadSpeedLabel = "~25–55s Load (HDD)";
+    warning = "Mechanical HDD detected: expect slow level loads and heavy texture-streaming 1% low drops in modern AAA titles.";
+  }
+
+  if (!warning && capacityGb < 256) {
+    low1Multiplier *= 0.94;
+    warning = "Low storage capacity (< 256GB) limits Windows pagefile & modern 100GB+ game installs.";
+  }
+
+  const capLabel = capacityGb >= 1000 ? `${(capacityGb / 1000).toFixed(capacityGb % 1000 === 0 ? 0 : 1)}TB` : `${capacityGb}GB`;
+
+  return {
+    capacityGb,
+    tier,
+    avgMultiplier,
+    streamAvgMultiplier,
+    low1Multiplier,
+    loadSpeedLabel,
+    badgeText: `${capLabel} · ${tier}`,
+    warning,
+  };
+}
+
+interface SearchableHardwareFieldProps {
+  label: string;
+  icon: React.ReactNode;
+  searchValue: string;
+  onSearchChange: (value: string) => void;
+  searchPlaceholder: string;
+  items: ComponentItem[];
+  selectedItem?: ComponentItem;
+  onSelectId: (id: number) => void;
+  specBadge?: string;
+}
+
+/** Selector block with an inline mini search bar, live matching results, and a fallback select. */
+function SearchableHardwareField({
+  label,
+  icon,
+  searchValue,
+  onSearchChange,
+  searchPlaceholder,
+  items,
+  selectedItem,
+  onSelectId,
+  specBadge,
+}: SearchableHardwareFieldProps) {
+  const q = searchValue.trim().toLowerCase();
+  const filtered = useMemo(() => {
+    if (!q) return items;
+    return items.filter((item) => item.name.toLowerCase().includes(q));
+  }, [items, q]);
+
+  // Keep selected item accessible inside <select> even if search doesn't include it
+  const selectOptions = useMemo(() => {
+    if (!selectedItem || filtered.some((i) => i.id === selectedItem.id)) {
+      return filtered;
+    }
+    return [selectedItem, ...filtered];
+  }, [filtered, selectedItem]);
+
+  return (
+    <div className="space-y-2">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <label className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-zinc-400">
+          {icon}
+          {label}
+        </label>
+        {specBadge && (
+          <span className="rounded-md border border-zinc-700/80 bg-zinc-900 px-2 py-0.5 text-[10px] font-semibold text-zinc-300">
+            {specBadge}
+          </span>
+        )}
+      </div>
+
+      {/* Mini search bar */}
+      <div className="relative">
+        <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-zinc-500" />
+        <input
+          type="text"
+          value={searchValue}
+          onChange={(e) => onSearchChange(e.target.value)}
+          placeholder={searchPlaceholder}
+          className="w-full rounded-xl border border-zinc-800/90 bg-zinc-950 py-1.5 pl-8 pr-16 text-[11px] text-white placeholder-zinc-500 focus:border-red-500 focus:outline-none"
+        />
+        <div className="absolute right-2.5 top-1/2 -translate-y-1/2 flex items-center gap-1.5">
+          {q && (
+            <span className="text-[10px] font-semibold text-zinc-500">
+              {filtered.length}
+            </span>
+          )}
+          {searchValue && (
+            <button
+              type="button"
+              onClick={() => onSearchChange("")}
+              aria-label={`Clear ${label} search`}
+              className="text-zinc-500 hover:text-white"
+            >
+              <X className="h-3.5 w-3.5" />
+            </button>
+          )}
+        </div>
+      </div>
+
+      {/* Quick-pick results list while typing */}
+      {q && (
+        <div className="max-h-36 overflow-y-auto rounded-xl border border-zinc-800 bg-black/90 p-1 space-y-0.5">
+          {filtered.length === 0 ? (
+            <p className="px-2.5 py-2 text-[11px] text-zinc-500">No matches found in catalog.</p>
+          ) : (
+            filtered.slice(0, 40).map((item) => {
+              const active = item.id === selectedItem?.id;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => onSelectId(item.id)}
+                  className={`flex w-full items-center justify-between gap-2 rounded-lg px-2.5 py-1.5 text-left text-[11px] transition ${
+                    active
+                      ? "bg-red-600/20 font-bold text-white border border-red-500/40"
+                      : "text-zinc-300 hover:bg-zinc-900 hover:text-white"
+                  }`}
+                >
+                  <span className="truncate">{item.name}</span>
+                  {item.capacity && (
+                    <span className="shrink-0 text-[10px] text-zinc-500">{item.capacity}</span>
+                  )}
+                </button>
+              );
+            })
+          )}
+        </div>
+      )}
+
+      {/* Full dropdown selector */}
+      <select
+        value={selectedItem?.id ?? ""}
+        onChange={(e) => onSelectId(Number(e.target.value))}
+        className="w-full rounded-xl border border-zinc-800 bg-black px-3.5 py-2.5 text-xs font-medium text-white focus:border-red-500 focus:outline-none"
+      >
+        {selectOptions.map((item) => (
+          <option key={item.id} value={item.id}>
+            {item.name}
+          </option>
+        ))}
+      </select>
+    </div>
+  );
+}
+
 export default function FpsCalculatorPage() {
-  const [cpus, setCpus] = useState<Component[]>([]);
-  const [gpus, setGpus] = useState<Component[]>([]);
+  const [cpus, setCpus] = useState<ComponentItem[]>([]);
+  const [gpus, setGpus] = useState<ComponentItem[]>([]);
+  const [rams, setRams] = useState<ComponentItem[]>([]);
+  const [storages, setStorages] = useState<ComponentItem[]>([]);
   const [loading, setLoading] = useState(true);
 
   const [selectedCpuId, setSelectedCpuId] = useState<number | null>(null);
   const [selectedGpuId, setSelectedGpuId] = useState<number | null>(null);
+  const [selectedRamId, setSelectedRamId] = useState<number | null>(null);
+  const [selectedStorageId, setSelectedStorageId] = useState<number | null>(null);
+
+  const [gpuSearch, setGpuSearch] = useState("");
+  const [cpuSearch, setCpuSearch] = useState("");
+  const [ramSearch, setRamSearch] = useState("");
+  const [storageSearch, setStorageSearch] = useState("");
+
   const [resolutionKey, setResolutionKey] = useState("1080p");
   const [presetKey, setPresetKey] = useState("comp");
 
@@ -99,7 +447,7 @@ export default function FpsCalculatorPage() {
     let cancelled = false;
 
     async function fetchInventory() {
-      const [cpuRes, gpuRes] = await Promise.all([
+      const [cpuRes, gpuRes, ramRes, storageRes] = await Promise.all([
         supabase
           .from("components")
           .select("id, name, category, price, benchmark_score")
@@ -107,7 +455,7 @@ export default function FpsCalculatorPage() {
           .eq("active", true)
           .order("benchmark_score", { ascending: false, nullsFirst: false })
           .order("price", { ascending: false })
-          .limit(400),
+          .limit(600),
         supabase
           .from("components")
           .select("id, name, category, price, benchmark_score")
@@ -115,23 +463,55 @@ export default function FpsCalculatorPage() {
           .eq("active", true)
           .order("benchmark_score", { ascending: false, nullsFirst: false })
           .order("price", { ascending: false })
-          .limit(600),
+          .limit(800),
+        supabase
+          .from("components")
+          .select("id, name, category, price, capacity, speed, benchmark_score")
+          .eq("category", "ram")
+          .eq("active", true)
+          .order("benchmark_score", { ascending: false, nullsFirst: false })
+          .order("price", { ascending: false })
+          .limit(1000),
+        supabase
+          .from("components")
+          .select("id, name, category, price, capacity, speed, form_factor, benchmark_score")
+          .eq("category", "storage")
+          .eq("active", true)
+          .order("benchmark_score", { ascending: false, nullsFirst: false })
+          .order("price", { ascending: false })
+          .limit(1000),
       ]);
 
       if (cancelled) return;
 
-      if (cpuRes.error || gpuRes.error) {
-        console.error("Failed to fetch CPU/GPU list:", cpuRes.error || gpuRes.error);
+      if (cpuRes.error || gpuRes.error || ramRes.error || storageRes.error) {
+        console.error(
+          "Failed to fetch FPS calculator catalog:",
+          cpuRes.error || gpuRes.error || ramRes.error || storageRes.error
+        );
       }
 
-      const cpuList = [...((cpuRes.data ?? []) as Component[])].sort((a, b) => b.price - a.price);
-      const gpuList = [...((gpuRes.data ?? []) as Component[])].sort((a, b) => b.price - a.price);
+      const cpuList = [...((cpuRes.data ?? []) as ComponentItem[])].sort((a, b) => b.price - a.price);
+      const gpuList = [...((gpuRes.data ?? []) as ComponentItem[])].sort((a, b) => b.price - a.price);
+      const ramList = [...((ramRes.data ?? []) as ComponentItem[])].sort((a, b) => b.price - a.price);
+      const storageList = [...((storageRes.data ?? []) as ComponentItem[])].sort((a, b) => b.price - a.price);
 
       setCpus(cpuList);
       setGpus(gpuList);
+      setRams(ramList);
+      setStorages(storageList);
+
+      // Default to a balanced popular pick when available (prefer ~32GB RAM / ~1TB-2TB NVMe)
+      const defaultRam =
+        ramList.find((r) => /32\s*gb/i.test(r.name) && /ddr5/i.test(r.name)) ?? ramList[0];
+      const defaultStorage =
+        storageList.find((s) => /nvme|pcie 4/i.test(`${s.name} ${s.speed ?? ""}`) && /2tb|1tb/i.test(s.name)) ??
+        storageList[0];
 
       setSelectedGpuId((prev) => prev ?? gpuList[0]?.id ?? null);
       setSelectedCpuId((prev) => prev ?? cpuList[0]?.id ?? null);
+      setSelectedRamId((prev) => prev ?? defaultRam?.id ?? null);
+      setSelectedStorageId((prev) => prev ?? defaultStorage?.id ?? null);
       setLoading(false);
     }
 
@@ -141,6 +521,51 @@ export default function FpsCalculatorPage() {
     };
   }, []);
 
+  // Live catalog search fallback for categories with 1,000+ rows (GPU, RAM, Storage, CPU)
+  useEffect(() => {
+    const queries: Array<{
+      cat: string;
+      q: string;
+      cols: string;
+      setter: React.Dispatch<React.SetStateAction<ComponentItem[]>>;
+    }> = [
+      { cat: "gpu", q: gpuSearch.trim(), cols: "id, name, category, price, benchmark_score", setter: setGpus },
+      { cat: "cpu", q: cpuSearch.trim(), cols: "id, name, category, price, benchmark_score", setter: setCpus },
+      { cat: "ram", q: ramSearch.trim(), cols: "id, name, category, price, capacity, speed, benchmark_score", setter: setRams },
+      { cat: "storage", q: storageSearch.trim(), cols: "id, name, category, price, capacity, speed, form_factor, benchmark_score", setter: setStorages },
+    ];
+
+    const active = queries.filter((entry) => entry.q.length >= 2);
+    if (active.length === 0) return;
+
+    let cancelled = false;
+    const timer = setTimeout(async () => {
+      await Promise.all(
+        active.map(async ({ cat, q, cols, setter }) => {
+          const { data } = await supabase
+            .from("components")
+            .select(cols)
+            .eq("category", cat)
+            .eq("active", true)
+            .ilike("name", `%${q}%`)
+            .order("price", { ascending: false })
+            .limit(80);
+          if (cancelled || !data || data.length === 0) return;
+          setter((prev) => {
+            const seen = new Set(prev.map((p) => p.id));
+            const additions = (data as unknown as ComponentItem[]).filter((d) => !seen.has(d.id));
+            return additions.length > 0 ? [...prev, ...additions] : prev;
+          });
+        })
+      );
+    }, 220);
+
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [gpuSearch, cpuSearch, ramSearch, storageSearch]);
+
   const selectedGpu = useMemo(
     () => gpus.find((g) => g.id === selectedGpuId) ?? gpus[0],
     [gpus, selectedGpuId]
@@ -148,6 +573,14 @@ export default function FpsCalculatorPage() {
   const selectedCpu = useMemo(
     () => cpus.find((c) => c.id === selectedCpuId) ?? cpus[0],
     [cpus, selectedCpuId]
+  );
+  const selectedRam = useMemo(
+    () => rams.find((r) => r.id === selectedRamId) ?? rams[0],
+    [rams, selectedRamId]
+  );
+  const selectedStorage = useMemo(
+    () => storages.find((s) => s.id === selectedStorageId) ?? storages[0],
+    [storages, selectedStorageId]
   );
 
   // Compute realistic scores using DB benchmark_score or recognized model
@@ -175,7 +608,10 @@ export default function FpsCalculatorPage() {
     return 75;
   }, [selectedCpu]);
 
-  // Compute calculated FPS
+  const ramAnalysis = useMemo(() => analyzeRam(selectedRam), [selectedRam]);
+  const storageAnalysis = useMemo(() => analyzeStorage(selectedStorage), [selectedStorage]);
+
+  // Compute calculated FPS including RAM & Storage memory constraints
   const results = useMemo(() => {
     const res = RESOLUTIONS.find((r) => r.key === resolutionKey) ?? RESOLUTIONS[0];
     const pre = PRESETS.find((p) => p.key === presetKey) ?? PRESETS[0];
@@ -184,7 +620,6 @@ export default function FpsCalculatorPage() {
     const cpuRatio = Math.max(0.3, cpuScore / 100);
 
     return GAMES.map((game) => {
-      // Dynamic shift: at 1080p, CPU single-thread matters immensely for CS2/Valorant
       let effGpuWeight = game.gpuWeight;
       if (resolutionKey === "1080p") effGpuWeight *= 0.8;
       if (resolutionKey === "4k") effGpuWeight = Math.min(0.95, effGpuWeight * 1.3);
@@ -192,16 +627,28 @@ export default function FpsCalculatorPage() {
       const effCpuWeight = 1.0 - effGpuWeight;
       const scaling = gpuRatio * effGpuWeight + cpuRatio * effCpuWeight;
 
-      let fps = game.godTierFps * scaling * res.multiplier * pre.multiplier;
-      fps = Math.round(Math.max(30, fps));
+      const ramFactor = game.memHeavy || presetKey === "high"
+        ? ramAnalysis.heavyAvgMultiplier
+        : ramAnalysis.avgMultiplier;
+      const storageFactor = game.streamHeavy
+        ? storageAnalysis.streamAvgMultiplier
+        : storageAnalysis.avgMultiplier;
+
+      let fps = game.godTierFps * scaling * res.multiplier * pre.multiplier * ramFactor * storageFactor;
+      fps = Math.round(Math.max(24, fps));
+
+      const low1Factor = Math.min(1.06, 0.65 * ramAnalysis.low1Multiplier * storageAnalysis.low1Multiplier);
+      const low1 = Math.round(Math.max(15, fps * low1Factor));
 
       return {
         ...game,
         fps,
-        low1: Math.round(fps * 0.65),
+        low1,
       };
     });
-  }, [gpuScore, cpuScore, resolutionKey, presetKey]);
+  }, [gpuScore, cpuScore, ramAnalysis, storageAnalysis, resolutionKey, presetKey]);
+
+  const hasMemoryWarning = Boolean(ramAnalysis.warning || storageAnalysis.warning);
 
   return (
     <main className="min-h-screen bg-black text-white">
@@ -217,8 +664,8 @@ export default function FpsCalculatorPage() {
             FPS <span className="text-red-500">Calculator</span>
           </h1>
           <p className="mt-1.5 max-w-2xl text-xs sm:text-sm text-zinc-400">
-            Select your hardware configuration from our live catalog to calculate realistic
-            frame rates and frame time latency across popular titles.
+            Select your GPU, CPU, RAM kit, and SSD/HDD storage from our live catalog to calculate
+            realistic frame rates, 1% lows, and memory streaming constraints.
           </p>
         </div>
       </section>
@@ -238,45 +685,62 @@ export default function FpsCalculatorPage() {
                   <div className="space-y-3 animate-pulse">
                     <div className="h-10 rounded-xl bg-zinc-800/80" />
                     <div className="h-10 rounded-xl bg-zinc-800/80" />
+                    <div className="h-10 rounded-xl bg-zinc-800/80" />
+                    <div className="h-10 rounded-xl bg-zinc-800/80" />
                   </div>
                 )}
+
                 {/* Graphics Card */}
-                <div>
-                  <label className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-zinc-400">
-                    <Tv className="h-3.5 w-3.5 text-red-500" />
-                    Graphics Card (GPU)
-                  </label>
-                  <select
-                    value={selectedGpu?.id ?? ""}
-                    onChange={(e) => setSelectedGpuId(Number(e.target.value))}
-                    className="mt-2 w-full rounded-xl border border-zinc-800 bg-black px-4 py-2.5 text-xs font-medium text-white focus:border-red-500 focus:outline-none"
-                  >
-                    {gpus.map((g) => (
-                      <option key={g.id} value={g.id}>
-                        {g.name}
-                      </option>
-                    ))}
-                  </select>
-                </div>
+                <SearchableHardwareField
+                  label="Graphics Card (GPU)"
+                  icon={<Tv className="h-3.5 w-3.5 text-red-500" />}
+                  searchValue={gpuSearch}
+                  onSearchChange={setGpuSearch}
+                  searchPlaceholder="Search GPU (e.g. RTX 5090, RX 7800 XT)..."
+                  items={gpus}
+                  selectedItem={selectedGpu}
+                  onSelectId={setSelectedGpuId}
+                  specBadge={`Score ${gpuScore}`}
+                />
 
                 {/* Processor */}
-                <div>
-                  <label className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-zinc-400">
-                    <Cpu className="h-3.5 w-3.5 text-red-500" />
-                    Processor (CPU)
-                  </label>
-                  <select
-                    value={selectedCpu?.id ?? ""}
-                    onChange={(e) => setSelectedCpuId(Number(e.target.value))}
-                    className="mt-2 w-full rounded-xl border border-zinc-800 bg-black px-4 py-2.5 text-xs font-medium text-white focus:border-red-500 focus:outline-none"
-                  >
-                    {cpus.map((c) => (
-                      <option key={c.id} value={c.id}>
-                        {c.name}
-                      </option>
-                    ))}
-                  </select>
-                </div>
+                <SearchableHardwareField
+                  label="Processor (CPU)"
+                  icon={<Cpu className="h-3.5 w-3.5 text-red-500" />}
+                  searchValue={cpuSearch}
+                  onSearchChange={setCpuSearch}
+                  searchPlaceholder="Search CPU (e.g. 9800X3D, 9950X3D2, i7-14700K)..."
+                  items={cpus}
+                  selectedItem={selectedCpu}
+                  onSelectId={setSelectedCpuId}
+                  specBadge={`Score ${cpuScore}`}
+                />
+
+                {/* Memory (RAM) */}
+                <SearchableHardwareField
+                  label="Memory (RAM)"
+                  icon={<Sliders className="h-3.5 w-3.5 text-red-500" />}
+                  searchValue={ramSearch}
+                  onSearchChange={setRamSearch}
+                  searchPlaceholder="Search RAM (e.g. 32GB, DDR5 6000, 16GB DDR4)..."
+                  items={rams}
+                  selectedItem={selectedRam}
+                  onSelectId={setSelectedRamId}
+                  specBadge={ramAnalysis.badgeText}
+                />
+
+                {/* Storage (SSD / HDD) */}
+                <SearchableHardwareField
+                  label="Storage (SSD / HDD)"
+                  icon={<HardDrive className="h-3.5 w-3.5 text-red-500" />}
+                  searchValue={storageSearch}
+                  onSearchChange={setStorageSearch}
+                  searchPlaceholder="Search storage (e.g. 990 Pro 2TB, NVMe, SATA, HDD)..."
+                  items={storages}
+                  selectedItem={selectedStorage}
+                  onSelectId={setSelectedStorageId}
+                  specBadge={storageAnalysis.badgeText}
+                />
 
                 {/* Resolution */}
                 <div>
@@ -326,25 +790,69 @@ export default function FpsCalculatorPage() {
               </div>
             </div>
 
-            {/* Hardware Telemetry Note */}
-            <div className="rounded-2xl border border-zinc-800 bg-zinc-900/40 p-5 text-xs text-zinc-400">
+            {/* Hardware & Memory Synergy Telemetry */}
+            <div
+              className={`rounded-2xl border p-5 text-xs ${
+                hasMemoryWarning
+                  ? "border-amber-500/40 bg-amber-950/15 text-zinc-300"
+                  : "border-zinc-800 bg-zinc-900/40 text-zinc-400"
+              }`}
+            >
               <div className="flex items-center justify-between font-bold text-white mb-2">
-                <span>Calculated Synergy</span>
-                <span className="text-emerald-400">Optimal Frame Pacing</span>
+                <span>Memory &amp; Storage Constraints</span>
+                {hasMemoryWarning ? (
+                  <span className="inline-flex items-center gap-1 text-amber-400">
+                    <AlertTriangle className="h-3.5 w-3.5" />
+                    Bottleneck Detected
+                  </span>
+                ) : (
+                  <span className="inline-flex items-center gap-1 text-emerald-400">
+                    <CheckCircle2 className="h-3.5 w-3.5" />
+                    Optimal Frame Pacing
+                  </span>
+                )}
               </div>
-              <p className="leading-relaxed">
-                Calculated using {selectedGpu?.name || "GPU"} and {selectedCpu?.name || "CPU"} based on real DirectX 12 and Vulkan rendering workloads.
-              </p>
+
+              <div className="mb-2.5 grid grid-cols-2 gap-2 text-[11px]">
+                <div className="rounded-lg border border-zinc-800/80 bg-black/50 px-2.5 py-2">
+                  <span className="block text-[10px] uppercase text-zinc-500">Memory Overhead</span>
+                  <strong className={ramAnalysis.totalGb < 16 || ramAnalysis.isSingleChannel ? "text-amber-400" : "text-white"}>
+                    {ramAnalysis.badgeText}
+                  </strong>
+                </div>
+                <div className="rounded-lg border border-zinc-800/80 bg-black/50 px-2.5 py-2">
+                  <span className="block text-[10px] uppercase text-zinc-500">Streaming / Loads</span>
+                  <strong className={storageAnalysis.tier === "HDD" ? "text-amber-400" : "text-white"}>
+                    {storageAnalysis.loadSpeedLabel}
+                  </strong>
+                </div>
+              </div>
+
+              {ramAnalysis.warning && (
+                <p className="mt-1.5 text-[11px] font-medium text-amber-300">
+                  • {ramAnalysis.warning}
+                </p>
+              )}
+              {storageAnalysis.warning && (
+                <p className="mt-1.5 text-[11px] font-medium text-amber-300">
+                  • {storageAnalysis.warning}
+                </p>
+              )}
+              {!hasMemoryWarning && (
+                <p className="leading-relaxed">
+                  Balanced {selectedGpu?.name || "GPU"}, {selectedCpu?.name || "CPU"}, {ramAnalysis.badgeText}, and {storageAnalysis.badgeText} with zero paging or asset-streaming stutter.
+                </p>
+              )}
             </div>
           </div>
 
           {/* Results Column (7 Cols) */}
           <div className="space-y-4 lg:col-span-7">
             <div className="rounded-2xl border border-zinc-800 bg-zinc-900/60 p-6">
-              <div className="flex items-center justify-between border-b border-zinc-800 pb-3">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-zinc-800 pb-3">
                 <h2 className="text-base font-bold text-white">Estimated Game Performance</h2>
                 <span className="text-xs text-zinc-400 uppercase tracking-wider">
-                  {resolutionKey.toUpperCase()} • {presetKey === "comp" ? "Competitive" : "High"}
+                  {resolutionKey.toUpperCase()} • {presetKey === "comp" ? "Competitive" : "High"} • {ramAnalysis.totalGb}GB {ramAnalysis.gen}
                 </span>
               </div>
 
@@ -374,8 +882,19 @@ export default function FpsCalculatorPage() {
                       </div>
 
                       <div className="mt-2 flex items-center justify-between text-[11px] text-zinc-500">
-                        <span>1% Low: {r.low1} FPS</span>
-                        <span>{r.fps >= 240 ? "Saturates 240Hz+" : r.fps >= 144 ? "Smooth 144Hz" : "60Hz Standard"}</span>
+                        <span>
+                          1% Low:{" "}
+                          <strong className={hasMemoryWarning ? "text-amber-400" : "text-zinc-300"}>
+                            {r.low1} FPS
+                          </strong>
+                        </span>
+                        <span>
+                          {r.fps >= 240
+                            ? "Saturates 240Hz+"
+                            : r.fps >= 144
+                            ? "Smooth 144Hz"
+                            : "60Hz Standard"}
+                        </span>
                       </div>
                     </div>
                   );

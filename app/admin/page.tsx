@@ -1,11 +1,12 @@
 // app/admin/page.tsx
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Navbar from "@/components/layout/Navbar";
 import { createClient } from "@/lib/supabase/client";
 import { useAuth } from "@/context/AuthContext";
 import { useFeedback } from "@/context/FeedbackContext";
+import PaginationBar from "@/components/ui/PaginationBar";
 import Link from "next/link";
 import {
   Package,
@@ -351,6 +352,8 @@ export default function AdminPage() {
 
   // Components
   const [components, setComponents] = useState<Component[]>([]);
+  const [totalCatalogCount, setTotalCatalogCount] = useState<number | null>(null);
+  const [catalogBackgroundSyncing, setCatalogBackgroundSyncing] = useState(false);
   const [componentsLoading, setComponentsLoading] = useState(true);
   const [componentsError, setComponentsError] = useState<string | null>(null);
   const [categoryFilter, setCategoryFilter] = useState<string>("all");
@@ -361,8 +364,12 @@ export default function AdminPage() {
   const [editForm, setEditForm] = useState({ ...EMPTY_COMPONENT_FORM });
   const [editSubmitting, setEditSubmitting] = useState(false);
   const [compSearch, setCompSearch] = useState("");
-  const [compVisibleCount, setCompVisibleCount] = useState(80);
-  const [invVisibleCount, setInvVisibleCount] = useState(80);
+  const ADMIN_PAGE_SIZE = 40;
+  const [compPage, setCompPage] = useState(1);
+  const [invPage, setInvPage] = useState(1);
+  const compTopRef = useRef<HTMLDivElement | null>(null);
+  const invTopRef = useRef<HTMLDivElement | null>(null);
+  const fetchComponentsEpochRef = useRef(0);
   const [syncingPcpp, setSyncingPcpp] = useState(false);
   const [pcppProgress, setPcppProgress] = useState<string | null>(null);
 
@@ -736,12 +743,16 @@ export default function AdminPage() {
   // ----- Components -----
 
   async function fetchComponents() {
+    const epoch = ++fetchComponentsEpochRef.current;
     setComponentsLoading(true);
+    setCatalogBackgroundSyncing(false);
     setComponentsError(null);
 
     const { count, error: countErr } = await supabase
       .from("components")
       .select("*", { count: "exact", head: true });
+
+    if (fetchComponentsEpochRef.current !== epoch) return;
 
     if (countErr) {
       setComponentsError(countErr.message);
@@ -750,7 +761,7 @@ export default function AdminPage() {
     }
 
     const total = count ?? 0;
-    const allRows: Component[] = [];
+    setTotalCatalogCount(total);
     const PAGE = 1000;
     const offsets: number[] = [];
     for (let from = 0; from < total; from += PAGE) {
@@ -758,9 +769,42 @@ export default function AdminPage() {
     }
     if (offsets.length === 0) offsets.push(0);
 
-    // Fetch in concurrent batches of 6 so all 32k+ rows load cleanly without PostgREST's 1,000-row cap
-    for (let i = 0; i < offsets.length; i += 6) {
-      const slice = offsets.slice(i, i + 6);
+    const mapRows = (rows: Record<string, unknown>[]) =>
+      rows.map((c) => ({
+        ...c,
+        warranty: (c as { warranty?: string | null }).warranty || resolveComponentWarranty(c as never),
+      })) as Component[];
+
+    // Load page 0 immediately so admin UI opens fast without waiting for all 32k+ rows
+    const firstRes = await supabase
+      .from("components")
+      .select("*")
+      .order("category", { ascending: true })
+      .order("name", { ascending: true })
+      .range(0, PAGE - 1);
+
+    if (fetchComponentsEpochRef.current !== epoch) return;
+
+    if (firstRes.error) {
+      setComponentsError(firstRes.error.message);
+      setComponentsLoading(false);
+      return;
+    }
+
+    const firstRows = mapRows((firstRes.data ?? []) as Record<string, unknown>[]);
+    setComponents(firstRows);
+    setComponentsLoading(false);
+
+    const remainingOffsets = offsets.slice(1);
+    if (remainingOffsets.length === 0) return;
+
+    setCatalogBackgroundSyncing(true);
+    const accumulated = [...firstRows];
+
+    // Stream remaining chunks in concurrent batches of 6 in the background
+    for (let i = 0; i < remainingOffsets.length; i += 6) {
+      if (fetchComponentsEpochRef.current !== epoch) return;
+      const slice = remainingOffsets.slice(i, i + 6);
       const responses = await Promise.all(
         slice.map((from) =>
           supabase
@@ -772,23 +816,23 @@ export default function AdminPage() {
         )
       );
 
+      if (fetchComponentsEpochRef.current !== epoch) return;
+
       for (const res of responses) {
         if (res.error) {
           setComponentsError(res.error.message);
-          setComponentsLoading(false);
+          setCatalogBackgroundSyncing(false);
           return;
         }
-        for (const c of res.data ?? []) {
-          allRows.push({
-            ...c,
-            warranty: (c as { warranty?: string | null }).warranty || resolveComponentWarranty(c),
-          } as Component);
-        }
+        accumulated.push(...mapRows((res.data ?? []) as Record<string, unknown>[]));
       }
+
+      setComponents([...accumulated]);
     }
 
-    setComponents(allRows);
-    setComponentsLoading(false);
+    if (fetchComponentsEpochRef.current === epoch) {
+      setCatalogBackgroundSyncing(false);
+    }
   }
 
   // Turns the empty-string form fields into the right types/nulls for
@@ -1256,12 +1300,18 @@ export default function AdminPage() {
                   {
                     key: "inventory" as Tab,
                     label: "Stock & Inventory",
-                    count: components.filter((c) => (c.stock ?? 0) <= 5).length,
+                    count: totalCatalogCount ?? components.length,
+                    alertCount: components.filter((c) => (c.stock ?? 0) <= 5).length,
                     icon: Boxes,
                     highlight: components.some((c) => (c.stock ?? 0) <= 5),
                   },
                   { key: "byop" as Tab, label: "BYOP Submissions", count: submissions.length, icon: Wrench },
-                  { key: "components" as Tab, label: "Components Catalog", count: components.length, icon: Cpu },
+                  {
+                    key: "components" as Tab,
+                    label: "Components Catalog",
+                    count: totalCatalogCount ?? components.length,
+                    icon: Cpu,
+                  },
                   { key: "readypcs" as Tab, label: "Ready-To-Ship PCs", count: readyPcs.length, icon: Sparkles },
                   { key: "users" as Tab, label: "User Accounts", count: profiles.length, icon: Users },
                   {
@@ -1273,6 +1323,7 @@ export default function AdminPage() {
                 ].map((tab) => {
                   const TabIcon = tab.icon;
                   const isActive = activeTab === tab.key;
+                  const alertCount = "alertCount" in tab ? (tab.alertCount ?? 0) : 0;
 
                   return (
                     <button
@@ -1290,9 +1341,21 @@ export default function AdminPage() {
                         <span className="truncate">{tab.label}</span>
                       </div>
 
-                      <div className="flex items-center gap-1.5">
+                      <div className="flex items-center gap-1.5 shrink-0">
                         {tab.highlight && !isActive && (
                           <span className="h-2 w-2 rounded-full bg-orange-500 animate-ping" />
+                        )}
+                        {alertCount > 0 && (
+                          <span
+                            title={`${alertCount} components with low or zero stock (≤ 5)`}
+                            className={`rounded-full px-1.5 py-0.5 text-[10px] font-bold ${
+                              isActive
+                                ? "bg-black/35 text-amber-200"
+                                : "border border-amber-500/30 bg-amber-950/40 text-amber-400"
+                            }`}
+                          >
+                            {alertCount} low
+                          </span>
                         )}
                         <span
                           className={`rounded-full px-2 py-0.5 text-[10px] font-extrabold ${
@@ -1301,7 +1364,7 @@ export default function AdminPage() {
                               : "bg-zinc-900 text-zinc-500 border border-zinc-800"
                           }`}
                         >
-                          {tab.count}
+                          {tab.count.toLocaleString("en-IN")}
                         </span>
                       </div>
                     </button>
@@ -2260,12 +2323,15 @@ export default function AdminPage() {
 
             {/* Components tab */}
             {activeTab === "components" && (
-              <div>
+              <div ref={compTopRef}>
                 <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
                   <div className="flex flex-wrap items-center gap-2.5">
                     <select
                       value={categoryFilter}
-                      onChange={(e) => setCategoryFilter(e.target.value)}
+                      onChange={(e) => {
+                        setCategoryFilter(e.target.value);
+                        setCompPage(1);
+                      }}
                       className="rounded-lg border border-zinc-700 bg-black px-3.5 py-2 text-xs text-white"
                     >
                       <option value="all">All Categories</option>
@@ -2278,7 +2344,10 @@ export default function AdminPage() {
                     <input
                       type="text"
                       value={compSearch}
-                      onChange={(e) => setCompSearch(e.target.value)}
+                      onChange={(e) => {
+                        setCompSearch(e.target.value);
+                        setCompPage(1);
+                      }}
                       placeholder="Filter components by name/brand..."
                       className="w-56 rounded-lg border border-zinc-700 bg-black px-3 py-2 text-xs text-white placeholder-zinc-500"
                     />
@@ -2481,13 +2550,28 @@ export default function AdminPage() {
                   if (searched.length === 0) {
                     return <p className="text-gray-500">No components match this filter.</p>;
                   }
-                  const displayed = searched.slice(0, compVisibleCount);
+                  const totalPages = Math.max(1, Math.ceil(searched.length / ADMIN_PAGE_SIZE));
+                  const safePage = Math.min(compPage, totalPages);
+                  const startIdx = (safePage - 1) * ADMIN_PAGE_SIZE;
+                  const displayed = searched.slice(startIdx, startIdx + ADMIN_PAGE_SIZE);
                   return (
                   <div className="space-y-3">
-                    <p className="text-xs text-zinc-400">
-                      Showing <strong className="text-white">{displayed.length}</strong> of{" "}
-                      <strong className="text-white">{searched.length}</strong> components
-                    </p>
+                    <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-zinc-400">
+                      <p>
+                        Showing{" "}
+                        <strong className="text-white">
+                          {(startIdx + 1).toLocaleString("en-IN")}–
+                          {Math.min(startIdx + displayed.length, searched.length).toLocaleString("en-IN")}
+                        </strong>{" "}
+                        of <strong className="text-white">{searched.length.toLocaleString("en-IN")}</strong>{" "}
+                        components
+                      </p>
+                      {catalogBackgroundSyncing && (
+                        <span className="text-[11px] text-amber-400">
+                          Loading full catalog in background ({components.length.toLocaleString("en-IN")} / {(totalCatalogCount ?? components.length).toLocaleString("en-IN")})…
+                        </span>
+                      )}
+                    </div>
                     {displayed.map((component) => (
                       <div
                         key={component.id}
@@ -2722,17 +2806,16 @@ export default function AdminPage() {
                         )}
                       </div>
                     ))}
-                    {compVisibleCount < searched.length && (
-                      <div className="pt-2 flex justify-center">
-                        <button
-                          type="button"
-                          onClick={() => setCompVisibleCount((prev) => prev + 80)}
-                          className="rounded-xl border border-zinc-700 bg-zinc-900 px-5 py-2 text-xs font-bold text-white hover:border-red-500"
-                        >
-                          Load 80 More ({searched.length - compVisibleCount} remaining)
-                        </button>
-                      </div>
-                    )}
+                    <PaginationBar
+                      currentPage={safePage}
+                      totalItems={searched.length}
+                      pageSize={ADMIN_PAGE_SIZE}
+                      onPageChange={(next) => {
+                        setCompPage(next);
+                        compTopRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+                      }}
+                      itemLabel="components"
+                    />
                   </div>
                   );
                 })()}
@@ -2741,7 +2824,7 @@ export default function AdminPage() {
 
             {/* Stock & Inventory Command Tab */}
             {activeTab === "inventory" && (
-              <div className="space-y-6">
+              <div ref={invTopRef} className="space-y-6">
                 {/* Notification toast */}
                 {stockSuccessMsg && (
                   <div className="flex items-center justify-between rounded-xl border border-emerald-500/40 bg-emerald-950/40 px-4 py-3 text-xs font-bold text-emerald-400 shadow-lg">
@@ -2804,7 +2887,10 @@ export default function AdminPage() {
 
                       <button
                         type="button"
-                        onClick={() => setInventoryFilter("low_stock")}
+                        onClick={() => {
+                          setInventoryFilter("low_stock");
+                          setInvPage(1);
+                        }}
                         className={`rounded-2xl border p-4 text-left transition ${
                           inventoryFilter === "low_stock"
                             ? "border-amber-500 bg-amber-950/40 text-amber-300 ring-2 ring-amber-500/30"
@@ -2820,7 +2906,10 @@ export default function AdminPage() {
 
                       <button
                         type="button"
-                        onClick={() => setInventoryFilter("out_of_stock")}
+                        onClick={() => {
+                          setInventoryFilter("out_of_stock");
+                          setInvPage(1);
+                        }}
                         className={`rounded-2xl border p-4 text-left transition ${
                           inventoryFilter === "out_of_stock"
                             ? "border-red-500 bg-red-950/40 text-red-300 ring-2 ring-red-500/30"
@@ -2842,18 +2931,24 @@ export default function AdminPage() {
                   <div className="flex flex-wrap items-center gap-2">
                     <button
                       type="button"
-                      onClick={() => setInventoryFilter("all")}
+                      onClick={() => {
+                        setInventoryFilter("all");
+                        setInvPage(1);
+                      }}
                       className={`rounded-xl px-3.5 py-1.5 text-xs font-bold transition ${
                         inventoryFilter === "all"
                           ? "bg-red-600 text-white shadow-md shadow-red-950/40"
                           : "border border-zinc-800 bg-zinc-900 text-zinc-400 hover:text-white"
                       }`}
                     >
-                      All Components ({components.length})
+                      All Components ({components.length.toLocaleString("en-IN")})
                     </button>
                     <button
                       type="button"
-                      onClick={() => setInventoryFilter("low_stock")}
+                      onClick={() => {
+                        setInventoryFilter("low_stock");
+                        setInvPage(1);
+                      }}
                       className={`rounded-xl px-3.5 py-1.5 text-xs font-bold transition ${
                         inventoryFilter === "low_stock"
                           ? "bg-amber-600 text-white shadow-md shadow-amber-950/40"
@@ -2864,7 +2959,10 @@ export default function AdminPage() {
                     </button>
                     <button
                       type="button"
-                      onClick={() => setInventoryFilter("out_of_stock")}
+                      onClick={() => {
+                        setInventoryFilter("out_of_stock");
+                        setInvPage(1);
+                      }}
                       className={`rounded-xl px-3.5 py-1.5 text-xs font-bold transition ${
                         inventoryFilter === "out_of_stock"
                           ? "bg-red-600 text-white shadow-md shadow-red-950/40"
@@ -2875,7 +2973,10 @@ export default function AdminPage() {
                     </button>
                     <button
                       type="button"
-                      onClick={() => setInventoryFilter("in_stock")}
+                      onClick={() => {
+                        setInventoryFilter("in_stock");
+                        setInvPage(1);
+                      }}
                       className={`rounded-xl px-3.5 py-1.5 text-xs font-bold transition ${
                         inventoryFilter === "in_stock"
                           ? "bg-emerald-600 text-white shadow-md shadow-emerald-950/40"
@@ -2889,7 +2990,10 @@ export default function AdminPage() {
                   <div className="flex flex-wrap items-center gap-3">
                     <select
                       value={inventoryCategory}
-                      onChange={(e) => setInventoryCategory(e.target.value)}
+                      onChange={(e) => {
+                        setInventoryCategory(e.target.value);
+                        setInvPage(1);
+                      }}
                       className="rounded-xl border border-zinc-700 bg-black px-3 py-1.5 text-xs text-white"
                     >
                       <option value="all">All Categories</option>
@@ -2905,7 +3009,10 @@ export default function AdminPage() {
                       <input
                         type="text"
                         value={inventorySearch}
-                        onChange={(e) => setInventorySearch(e.target.value)}
+                        onChange={(e) => {
+                          setInventorySearch(e.target.value);
+                          setInvPage(1);
+                        }}
                         placeholder="Search component, brand..."
                         className="rounded-xl border border-zinc-700 bg-black py-1.5 pl-8 pr-3 text-xs text-white placeholder:text-zinc-500 focus:border-red-500 focus:outline-none"
                       />
@@ -2945,7 +3052,13 @@ export default function AdminPage() {
                     );
                   }
 
+                  const totalInvPages = Math.max(1, Math.ceil(filtered.length / ADMIN_PAGE_SIZE));
+                  const safeInvPage = Math.min(invPage, totalInvPages);
+                  const invStart = (safeInvPage - 1) * ADMIN_PAGE_SIZE;
+                  const invSlice = filtered.slice(invStart, invStart + ADMIN_PAGE_SIZE);
+
                   return (
+                    <div>
                     <div className="overflow-hidden rounded-2xl border border-zinc-800 bg-zinc-950 shadow-xl">
                       <div className="overflow-x-auto">
                         <table className="w-full border-collapse text-left text-xs">
@@ -2960,7 +3073,7 @@ export default function AdminPage() {
                             </tr>
                           </thead>
                           <tbody className="divide-y divide-zinc-800/60">
-                            {filtered.slice(0, invVisibleCount).map((c) => {
+                            {invSlice.map((c) => {
                               const stock = c.stock ?? 0;
                               const isUpdating = stockUpdatingId === c.id;
 
@@ -3065,21 +3178,17 @@ export default function AdminPage() {
                           </tbody>
                         </table>
                       </div>
-                      {invVisibleCount < filtered.length && (
-                        <div className="border-t border-zinc-800 p-4 flex items-center justify-between text-xs text-zinc-400">
-                          <span>
-                            Showing <strong className="text-white">{Math.min(invVisibleCount, filtered.length)}</strong> of{" "}
-                            <strong className="text-white">{filtered.length}</strong> items
-                          </span>
-                          <button
-                            type="button"
-                            onClick={() => setInvVisibleCount((prev) => prev + 80)}
-                            className="rounded-xl border border-zinc-700 bg-zinc-900 px-4 py-2 text-xs font-bold text-white hover:border-red-500"
-                          >
-                            Load 80 More
-                          </button>
-                        </div>
-                      )}
+                    </div>
+                    <PaginationBar
+                      currentPage={safeInvPage}
+                      totalItems={filtered.length}
+                      pageSize={ADMIN_PAGE_SIZE}
+                      onPageChange={(next) => {
+                        setInvPage(next);
+                        invTopRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+                      }}
+                      itemLabel="inventory items"
+                    />
                     </div>
                   );
                 })()}

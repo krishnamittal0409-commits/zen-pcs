@@ -10,6 +10,7 @@ import { useFeedback } from "@/context/FeedbackContext";
 import { addOrIncrementCartItem } from "@/lib/cart";
 import SignInPromptModal from "@/components/ui/SignInPromptModal";
 import PriceTag from "@/components/ui/PriceTag";
+import PaginationBar from "@/components/ui/PaginationBar";
 import { resolveComponentWarranty } from "@/lib/component-warranty";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -93,16 +94,14 @@ export default function ComponentsStorePage() {
   const [searchQuery, setSearchQuery] = useState<string>("");
   const [selectedBrand, setSelectedBrand] = useState<string>("all");
   const [sortBy, setSortBy] = useState<"featured" | "price-asc" | "price-desc" | "name-asc">("featured");
-  const [loadingMore, setLoadingMore] = useState(false);
+  const [currentPage, setCurrentPage] = useState<number>(1);
 
   const PAGE_SIZE = 24;
-  const sentinelRef = useRef<HTMLDivElement | null>(null);
-  const prefetchedRef = useRef<{ offset: number; rows: ComponentItem[] } | null>(null);
-  const prefetchPromiseRef = useRef<Promise<ComponentItem[]> | null>(null);
+  const gridTopRef = useRef<HTMLDivElement | null>(null);
+  const pageCacheRef = useRef<Map<string, { rows: ComponentItem[]; count: number }>>(new Map());
+  const inflightPrefetchRef = useRef<Map<string, Promise<{ rows: ComponentItem[]; count: number }>>>(new Map());
   const queryEpochRef = useRef(0);
-  const itemsLengthRef = useRef(0);
   const totalMatchesRef = useRef(0);
-  const loadingMoreRef = useRef(false);
 
   // Quantity selection per component
   const [quantities, setQuantities] = useState<Record<number, number>>({});
@@ -174,69 +173,35 @@ export default function ComponentsStorePage() {
     [selectedCategory, selectedBrand, searchQuery, sortBy]
   );
 
+  const filterKey = `${selectedCategory}|${selectedBrand}|${searchQuery.trim()}|${sortBy}`;
+
   const schedulePrefetch = useCallback(
-    (nextOffset: number, epoch: number) => {
-      if (nextOffset >= totalMatchesRef.current) {
-        prefetchedRef.current = null;
-        prefetchPromiseRef.current = null;
+    (nextPage: number, total: number, epoch: number, activeFilterKey: string) => {
+      const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
+      if (nextPage < 1 || nextPage > totalPages) return;
+
+      const cacheKey = `${activeFilterKey}#${nextPage}`;
+      if (pageCacheRef.current.has(cacheKey) || inflightPrefetchRef.current.has(cacheKey)) {
         return;
       }
 
-      const promise = fetchSlice(nextOffset)
-        .then(({ rows }) => {
+      const promise = fetchSlice((nextPage - 1) * PAGE_SIZE)
+        .then(({ rows, count }) => {
+          const entry = { rows, count: count ?? total };
           if (queryEpochRef.current === epoch) {
-            prefetchedRef.current = { offset: nextOffset, rows };
+            pageCacheRef.current.set(cacheKey, entry);
           }
-          return rows;
+          return entry;
         })
-        .catch(() => []);
+        .catch(() => ({ rows: [] as ComponentItem[], count: total }))
+        .finally(() => {
+          inflightPrefetchRef.current.delete(cacheKey);
+        });
 
-      prefetchPromiseRef.current = promise;
+      inflightPrefetchRef.current.set(cacheKey, promise);
     },
     [fetchSlice]
   );
-
-  const loadNextBatch = useCallback(async () => {
-    const currentLen = itemsLengthRef.current;
-    if (loadingMoreRef.current || currentLen >= totalMatchesRef.current) return;
-
-    const epoch = queryEpochRef.current;
-    loadingMoreRef.current = true;
-    setLoadingMore(true);
-
-    try {
-      let nextRows: ComponentItem[] = [];
-      if (prefetchedRef.current && prefetchedRef.current.offset === currentLen) {
-        nextRows = prefetchedRef.current.rows;
-        prefetchedRef.current = null;
-      } else if (prefetchPromiseRef.current) {
-        nextRows = await prefetchPromiseRef.current;
-        prefetchedRef.current = null;
-      } else {
-        const res = await fetchSlice(currentLen);
-        nextRows = res.rows;
-      }
-
-      if (queryEpochRef.current !== epoch) return;
-
-      if (nextRows.length > 0) {
-        setItems((prev) => {
-          const seen = new Set(prev.map((p) => p.id));
-          const merged = [...prev, ...nextRows.filter((r) => !seen.has(r.id))];
-          itemsLengthRef.current = merged.length;
-          return merged;
-        });
-        schedulePrefetch(itemsLengthRef.current, epoch);
-      }
-    } catch (err) {
-      console.error("Failed loading next component batch:", err);
-    } finally {
-      if (queryEpochRef.current === epoch) {
-        loadingMoreRef.current = false;
-        setLoadingMore(false);
-      }
-    }
-  }, [fetchSlice, schedulePrefetch]);
 
   // Load category counts and distinct brands (supports 32k+ rows via RPC with graceful fallback)
   useEffect(() => {
@@ -291,56 +256,64 @@ export default function ComponentsStorePage() {
     };
   }, [selectedCategory]);
 
-  // Initial query + immediate background prefetch of next page whenever filters change
+  // Page loader + immediate background prefetch of the next page
   useEffect(() => {
     let cancelled = false;
     const epoch = ++queryEpochRef.current;
-    prefetchedRef.current = null;
-    prefetchPromiseRef.current = null;
-    loadingMoreRef.current = false;
+    const cacheKey = `${filterKey}#${currentPage}`;
+    const cached = pageCacheRef.current.get(cacheKey);
+
+    if (cached) {
+      Promise.resolve().then(() => {
+        if (cancelled || queryEpochRef.current !== epoch) return;
+        totalMatchesRef.current = cached.count;
+        setItems(cached.rows);
+        setTotalMatches(cached.count);
+        setLoading(false);
+        schedulePrefetch(currentPage + 1, cached.count, epoch, filterKey);
+      });
+      return () => {
+        cancelled = true;
+      };
+    }
+
+    const inflight = inflightPrefetchRef.current.get(cacheKey);
+    const delayMs = currentPage === 1 && searchQuery.trim() ? 180 : 0;
 
     const timer = setTimeout(async () => {
       setLoading(true);
       try {
-        const { rows, count } = await fetchSlice(0);
+        const result = inflight
+          ? await inflight
+          : await fetchSlice((currentPage - 1) * PAGE_SIZE).then(({ rows, count }) => ({
+              rows,
+              count: count ?? (totalMatchesRef.current || rows.length),
+            }));
         if (cancelled || queryEpochRef.current !== epoch) return;
 
-        const total = count ?? rows.length;
-        itemsLengthRef.current = rows.length;
+        const total = result.count;
+        pageCacheRef.current.set(cacheKey, { rows: result.rows, count: total });
         totalMatchesRef.current = total;
-        setItems(rows);
+        setItems(result.rows);
         setTotalMatches(total);
-        schedulePrefetch(rows.length, epoch);
+        schedulePrefetch(currentPage + 1, total, epoch, filterKey);
       } catch (err) {
         console.error("Failed to load components from Supabase:", err);
       } finally {
         if (!cancelled && queryEpochRef.current === epoch) setLoading(false);
       }
-    }, searchQuery.trim() ? 180 : 0);
+    }, delayMs);
 
     return () => {
       cancelled = true;
       clearTimeout(timer);
     };
-  }, [fetchSlice, schedulePrefetch, searchQuery]);
+  }, [fetchSlice, schedulePrefetch, searchQuery, currentPage, filterKey]);
 
-  // Seamless Infinite Scroll sentinel observer (triggers preloaded batch 700px before bottom)
-  useEffect(() => {
-    const el = sentinelRef.current;
-    if (!el || loading) return;
-
-    const observer = new IntersectionObserver(
-      (entries) => {
-        if (entries[0]?.isIntersecting) {
-          void loadNextBatch();
-        }
-      },
-      { rootMargin: "700px 0px" }
-    );
-
-    observer.observe(el);
-    return () => observer.disconnect();
-  }, [loading, loadNextBatch, items.length, totalMatches]);
+  const handlePageChange = useCallback((nextPage: number) => {
+    setCurrentPage(nextPage);
+    gridTopRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+  }, []);
 
   // Fetch current user's cart item count
   useEffect(() => {
@@ -501,6 +474,7 @@ export default function ComponentsStorePage() {
                 onClick={() => {
                   setSelectedCategory(tab.key);
                   setSelectedBrand("all");
+                  setCurrentPage(1);
                 }}
                 className={`flex items-center gap-1.5 sm:gap-2 rounded-xl px-2.5 py-1.5 sm:px-3.5 sm:py-2 text-[11px] sm:text-xs font-semibold transition-all ${
                   isSelected
@@ -535,7 +509,10 @@ export default function ComponentsStorePage() {
           </div>
           {selectedCategory !== "all" && (
             <button
-              onClick={() => setSelectedCategory("all")}
+              onClick={() => {
+                setSelectedCategory("all");
+                setCurrentPage(1);
+              }}
               className="text-[11px] font-bold text-red-400 hover:text-red-300 underline self-start sm:self-auto"
             >
               Reset to All Hardware
@@ -551,14 +528,20 @@ export default function ComponentsStorePage() {
             <input
               type="text"
               value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
+              onChange={(e) => {
+                setSearchQuery(e.target.value);
+                setCurrentPage(1);
+              }}
               placeholder="Search by model, brand, socket, chipset, wattage..."
               className="w-full rounded-xl border border-zinc-800 bg-zinc-900/80 py-2.5 pl-10 pr-10 text-xs text-white placeholder-zinc-500 focus:border-red-500 focus:outline-none focus:ring-1 focus:ring-red-500"
             />
             {searchQuery && (
               <button
                 type="button"
-                onClick={() => setSearchQuery("")}
+                onClick={() => {
+                  setSearchQuery("");
+                  setCurrentPage(1);
+                }}
                 className="absolute right-3 top-1/2 -translate-y-1/2 text-zinc-400 hover:text-white"
               >
                 ✕
@@ -571,7 +554,10 @@ export default function ComponentsStorePage() {
             <span className="text-xs font-semibold text-zinc-400 shrink-0">Brand:</span>
             <select
               value={selectedBrand}
-              onChange={(e) => setSelectedBrand(e.target.value)}
+              onChange={(e) => {
+                setSelectedBrand(e.target.value);
+                setCurrentPage(1);
+              }}
               className="w-full rounded-xl border border-zinc-800 bg-zinc-900/80 px-3 py-2.5 text-xs text-zinc-200 focus:border-red-500 focus:outline-none"
             >
               <option value="all">All Brands ({availableBrands.length})</option>
@@ -588,7 +574,10 @@ export default function ComponentsStorePage() {
             <span className="text-xs font-semibold text-zinc-400 shrink-0">Sort:</span>
             <select
               value={sortBy}
-              onChange={(e) => setSortBy(e.target.value as "featured" | "price-asc" | "price-desc" | "name-asc")}
+              onChange={(e) => {
+                setSortBy(e.target.value as "featured" | "price-asc" | "price-desc" | "name-asc");
+                setCurrentPage(1);
+              }}
               className="w-full rounded-xl border border-zinc-800 bg-zinc-900/80 px-3 py-2.5 text-xs text-zinc-200 focus:border-red-500 focus:outline-none"
             >
               <option value="featured">Featured / Performance</option>
@@ -618,6 +607,7 @@ export default function ComponentsStorePage() {
                 setSearchQuery("");
                 setSelectedBrand("all");
                 setSelectedCategory("all");
+                setCurrentPage(1);
               }}
               className="mt-4 rounded-xl bg-red-600 px-4 py-2 text-xs font-bold text-white hover:bg-red-700 transition"
             >
@@ -626,9 +616,16 @@ export default function ComponentsStorePage() {
           </div>
         ) : (
           /* Products Grid */
-          <div>
+          <div ref={gridTopRef}>
             <div className="mb-4 flex items-center justify-between text-xs text-zinc-400">
-              <span>Showing <strong className="text-white">{items.length}</strong> of <strong className="text-white">{totalMatches}</strong> matching components</span>
+              <span>
+                Showing{" "}
+                <strong className="text-white">
+                  {((currentPage - 1) * PAGE_SIZE + 1).toLocaleString("en-IN")}–
+                  {Math.min((currentPage - 1) * PAGE_SIZE + items.length, totalMatches).toLocaleString("en-IN")}
+                </strong>{" "}
+                of <strong className="text-white">{totalMatches.toLocaleString("en-IN")}</strong> matching components
+              </span>
               {selectedBrand !== "all" && (
                 <span>Filtered by: <strong className="text-red-400">{selectedBrand}</strong></span>
               )}
@@ -811,16 +808,13 @@ export default function ComponentsStorePage() {
               })}
             </div>
 
-            {items.length < totalMatches && (
-              <div ref={sentinelRef} className="mt-8 flex items-center justify-center py-4">
-                {loadingMore && (
-                  <div className="flex items-center gap-2 text-xs text-zinc-400">
-                    <div className="h-4 w-4 animate-spin rounded-full border-2 border-red-600 border-t-transparent" />
-                    <span>Loading more components…</span>
-                  </div>
-                )}
-              </div>
-            )}
+            <PaginationBar
+              currentPage={currentPage}
+              totalItems={totalMatches}
+              pageSize={PAGE_SIZE}
+              onPageChange={handlePageChange}
+              itemLabel="components"
+            />
           </div>
         )}
       </div>
