@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import Navbar from "@/components/layout/Navbar";
 import { createClient } from "@/lib/supabase/client";
@@ -21,6 +21,10 @@ import {
   RefreshCw,
   AlertTriangle,
   Receipt,
+  Search,
+  Download,
+  Copy,
+  Check,
 } from "lucide-react";
 
 const supabase = createClient();
@@ -49,14 +53,22 @@ interface AdminExpense {
   created_at: string;
 }
 
-const EXPENSE_CATEGORIES: { key: ExpenseCategory; label: string }[] = [
-  { key: "salary", label: "Employee Salary" },
-  { key: "rent", label: "Workshop / Office Rent" },
-  { key: "utilities", label: "Electricity & Internet" },
-  { key: "marketing", label: "Marketing & Ads" },
-  { key: "logistics", label: "Packaging & Logistics" },
-  { key: "other", label: "Other Overhead" },
+const EXPENSE_CATEGORIES: { key: ExpenseCategory; label: string; defaultTitle: string }[] = [
+  { key: "salary", label: "Staff Salary", defaultTitle: "Technician Salary" },
+  { key: "rent", label: "Workshop Rent", defaultTitle: "Workshop / Office Rent" },
+  { key: "utilities", label: "Utilities & Internet", defaultTitle: "Electricity & Fiber Internet" },
+  { key: "marketing", label: "Marketing & Ads", defaultTitle: "Ad Spend" },
+  { key: "logistics", label: "Packaging & Shipping", defaultTitle: "Courier & Packaging" },
+  { key: "other", label: "Other Overhead", defaultTitle: "Misc Overhead" },
 ];
+
+/** Format "YYYY-MM" into readable "Month YYYY" label. */
+function formatMonthLabel(ym: string): string {
+  const [y, m] = ym.split("-");
+  const date = new Date(Number(y), Number(m) - 1, 1);
+  if (Number.isNaN(date.getTime())) return ym;
+  return date.toLocaleDateString("en-IN", { month: "long", year: "numeric" });
+}
 
 export default function AdminPnlPage() {
   const { user, loading: authLoading, isAdmin } = useAuth();
@@ -68,6 +80,9 @@ export default function AdminPnlPage() {
   const [schemaMissing, setSchemaMissing] = useState(false);
 
   const [monthFilter, setMonthFilter] = useState<string>("all");
+  const [expCategoryFilter, setExpCategoryFilter] = useState<"all" | ExpenseCategory>("all");
+  const [orderSearch, setOrderSearch] = useState("");
+  const [orderTab, setOrderTab] = useState<"all" | "estimated" | "refunded">("all");
 
   // Add expense form
   const [expTitle, setExpTitle] = useState("");
@@ -76,6 +91,7 @@ export default function AdminPnlPage() {
   const [expDate, setExpDate] = useState(() => new Date().toISOString().slice(0, 10));
   const [expNotes, setExpNotes] = useState("");
   const [savingExp, setSavingExp] = useState(false);
+  const expAmountRef = useRef<HTMLInputElement | null>(null);
 
   // Per-order cost & refund inline drafts
   const [costDrafts, setCostDrafts] = useState<Record<number, string>>({});
@@ -127,6 +143,13 @@ export default function AdminPnlPage() {
     });
   }, [authLoading, user, isAdmin]);
 
+  const currentMonthKey = useMemo(() => new Date().toISOString().slice(0, 7), []);
+  const lastMonthKey = useMemo(() => {
+    const d = new Date();
+    d.setMonth(d.getMonth() - 1);
+    return d.toISOString().slice(0, 7);
+  }, []);
+
   const availableMonths = useMemo(() => {
     const months = new Set<string>();
     for (const o of orders) {
@@ -138,34 +161,62 @@ export default function AdminPnlPage() {
     return [...months].sort().reverse();
   }, [orders, expenses]);
 
-  const filteredOrders = useMemo(() => {
+  const periodOrders = useMemo(() => {
     if (monthFilter === "all") return orders;
     return orders.filter((o) => o.created_at?.startsWith(monthFilter));
   }, [orders, monthFilter]);
 
-  const filteredExpenses = useMemo(() => {
+  const periodExpenses = useMemo(() => {
     if (monthFilter === "all") return expenses;
     return expenses.filter((e) => e.expense_date?.startsWith(monthFilter));
   }, [expenses, monthFilter]);
+
+  const visibleExpenses = useMemo(() => {
+    if (expCategoryFilter === "all") return periodExpenses;
+    return periodExpenses.filter((e) => e.category === expCategoryFilter);
+  }, [periodExpenses, expCategoryFilter]);
+
+  const visibleOrders = useMemo(() => {
+    const q = orderSearch.trim().toLowerCase();
+    return periodOrders.filter((o) => {
+      const isCancelled = (o.status || "").toLowerCase().includes("cancel");
+      const hasRefund = Number(o.refund_amount || 0) > 0 || isCancelled;
+      const isEstimated = o.cost_price == null && !isCancelled;
+
+      if (orderTab === "estimated" && !isEstimated) return false;
+      if (orderTab === "refunded" && !hasRefund) return false;
+
+      if (q) {
+        const matchId = String(o.id).includes(q);
+        const matchCustomer = (o.customer_name || "").toLowerCase().includes(q);
+        const matchStatus = (o.status || "").toLowerCase().includes(q);
+        if (!matchId && !matchCustomer && !matchStatus) return false;
+      }
+      return true;
+    });
+  }, [periodOrders, orderTab, orderSearch]);
 
   const summary = useMemo(() => {
     let grossRevenue = 0;
     let totalRefunds = 0;
     let totalCogs = 0;
+    let estimatedOrderCount = 0;
 
-    for (const o of filteredOrders) {
+    for (const o of periodOrders) {
       const total = Number(o.total || 0);
       const isCancelled = (o.status || "").toLowerCase().includes("cancel");
       const explicitRefund = Number(o.refund_amount || 0);
       const effectiveRefund = explicitRefund > 0 ? explicitRefund : isCancelled ? total : 0;
 
-      // Estimated fallback cost at 85% if admin hasn't entered exact supplier cost yet
-      const effectiveCost =
-        o.cost_price !== undefined && o.cost_price !== null
-          ? Number(o.cost_price)
-          : isCancelled
-          ? 0
-          : Math.round(total * 0.85);
+      const hasExactCost = o.cost_price !== undefined && o.cost_price !== null;
+      if (!hasExactCost && !isCancelled) estimatedOrderCount++;
+
+      // Estimated fallback cost at 85% if exact supplier cost hasn't been logged yet
+      const effectiveCost = hasExactCost
+        ? Number(o.cost_price)
+        : isCancelled
+        ? 0
+        : Math.round(total * 0.85);
 
       grossRevenue += total;
       totalRefunds += effectiveRefund;
@@ -179,7 +230,7 @@ export default function AdminPnlPage() {
     let rentExpenses = 0;
     let otherExpenses = 0;
 
-    for (const exp of filteredExpenses) {
+    for (const exp of periodExpenses) {
       const amt = Number(exp.amount || 0);
       if (exp.category === "salary") salaryExpenses += amt;
       else if (exp.category === "rent") rentExpenses += amt;
@@ -202,13 +253,20 @@ export default function AdminPnlPage() {
       totalOpEx,
       netProfit,
       marginPct,
+      estimatedOrderCount,
     };
-  }, [filteredOrders, filteredExpenses]);
+  }, [periodOrders, periodExpenses]);
+
+  function applyQuickPreset(preset: { key: ExpenseCategory; defaultTitle: string }) {
+    setExpCategory(preset.key);
+    setExpTitle(preset.defaultTitle);
+    setTimeout(() => expAmountRef.current?.focus(), 0);
+  }
 
   async function handleAddExpense(e: React.FormEvent) {
     e.preventDefault();
     if (!expTitle.trim() || !expAmount || Number(expAmount) <= 0) {
-      showToast("Enter an expense title and positive amount.", "error");
+      showToast("Enter a title and an amount greater than 0.", "error");
       return;
     }
 
@@ -230,8 +288,18 @@ export default function AdminPnlPage() {
     setExpTitle("");
     setExpAmount("");
     setExpNotes("");
-    showToast("Operating expense recorded.", "success");
+    showToast("Expense saved.", "success");
     fetchLedger();
+  }
+
+  function handleDuplicateExpenseToForm(exp: AdminExpense) {
+    setExpTitle(exp.title);
+    setExpCategory(exp.category);
+    setExpAmount(String(exp.amount));
+    setExpDate(new Date().toISOString().slice(0, 10));
+    setExpNotes(exp.notes || "");
+    showToast(`Loaded "${exp.title}" into form — click Add Expense to repeat for today.`, "info");
+    setTimeout(() => expAmountRef.current?.focus(), 0);
   }
 
   async function handleDeleteExpense(id: number, title: string) {
@@ -260,22 +328,28 @@ export default function AdminPnlPage() {
       return;
     }
 
+    const rounded = Math.round(parsed);
     setSavingOrderId(order.id);
     const { error } = await supabase
       .from("orders")
-      .update({ cost_price: Math.round(parsed) })
+      .update({ cost_price: rounded })
       .eq("id", order.id);
     setSavingOrderId(null);
 
     if (error) {
-      showToast("Could not update order cost (check SQL migration): " + error.message, "error");
+      showToast("Could not update order cost: " + error.message, "error");
       return;
     }
 
     setOrders((prev) =>
-      prev.map((o) => (o.id === order.id ? { ...o, cost_price: Math.round(parsed) } : o))
+      prev.map((o) => (o.id === order.id ? { ...o, cost_price: rounded } : o))
     );
-    showToast(`Order #${order.id} cost saved.`, "success");
+    setCostDrafts((prev) => {
+      const next = { ...prev };
+      delete next[order.id];
+      return next;
+    });
+    showToast(`Order #${order.id} cost saved (${formatINR(rounded)}).`, "success");
   }
 
   async function handleApplyRefund() {
@@ -307,12 +381,79 @@ export default function AdminPnlPage() {
 
     showToast(
       amt > 0
-        ? `Refund of ${formatINR(amt)} deducted from Order #${refundOrder.id} profit.`
+        ? `Refund of ${formatINR(amt)} deducted from Order #${refundOrder.id}.`
         : `Refund cleared for Order #${refundOrder.id}.`,
       "success"
     );
     setRefundOrder(null);
     fetchLedger();
+  }
+
+  /** Export the currently filtered P&L statement cleanly as a CSV file. */
+  function handleExportCsv() {
+    const csvEscape = (val: string | number) => `"${String(val).replace(/"/g, '""')}"`;
+    const rows: string[] = [
+      "ZEN PCS PROFIT & LOSS EXPORT",
+      `Period,${csvEscape(monthFilter === "all" ? "All Time" : formatMonthLabel(monthFilter))}`,
+      `Gross Revenue,${summary.grossRevenue}`,
+      `Refunds Deducted,${summary.totalRefunds}`,
+      `Net Sales,${summary.netSales}`,
+      `Hardware COGS,${summary.totalCogs}`,
+      `Gross Profit,${summary.grossProfit}`,
+      `Operating Expenses,${summary.totalOpEx}`,
+      `Net Profit,${summary.netProfit}`,
+      `Net Margin %,${summary.marginPct}%`,
+      "",
+      "ORDERS",
+      "Order ID,Date,Customer,Status,Selling Price,Refund,Cost (COGS),Order Profit",
+      ...periodOrders.map((o) => {
+        const isCancelled = (o.status || "").toLowerCase().includes("cancel");
+        const refundAmt =
+          Number(o.refund_amount || 0) > 0
+            ? Number(o.refund_amount || 0)
+            : isCancelled
+            ? o.total
+            : 0;
+        const costVal =
+          o.cost_price != null
+            ? Number(o.cost_price)
+            : isCancelled
+            ? 0
+            : Math.round(o.total * 0.85);
+        const profit = o.total - refundAmt - costVal;
+        return [
+          o.id,
+          o.created_at.slice(0, 10),
+          csvEscape(o.customer_name || "Customer"),
+          csvEscape(o.status),
+          o.total,
+          refundAmt,
+          costVal,
+          profit,
+        ].join(",");
+      }),
+      "",
+      "OPERATING EXPENSES",
+      "Date,Category,Title,Amount,Notes",
+      ...periodExpenses.map((e) =>
+        [
+          e.expense_date,
+          e.category,
+          csvEscape(e.title),
+          e.amount,
+          csvEscape(e.notes || ""),
+        ].join(",")
+      ),
+    ];
+
+    const blob = new Blob([rows.join("\n")], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `zen-pcs-pnl-${monthFilter}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+    showToast("Downloaded P&L CSV export.", "success");
   }
 
   if (authLoading) {
@@ -354,47 +495,100 @@ export default function AdminPnlPage() {
       <Navbar />
 
       <main className="mx-auto max-w-7xl px-4 py-6 sm:px-6 sm:py-8 lg:px-8 space-y-6">
-        {/* Header */}
-        <div className="flex flex-col gap-4 border-b border-zinc-800/80 pb-5 sm:flex-row sm:items-end sm:justify-between">
+        {/* Header & Quick Period Controls */}
+        <div className="flex flex-col gap-4 border-b border-zinc-800/80 pb-5 lg:flex-row lg:items-end lg:justify-between">
           <div>
             <Link
               href="/admin"
               className="inline-flex items-center gap-1.5 text-xs font-semibold text-zinc-400 hover:text-white transition"
             >
               <ArrowLeft className="h-3.5 w-3.5" />
-              Back to Admin Command Center
+              Back to Admin Panel
             </Link>
             <div className="mt-2 flex items-center gap-2 text-xs font-bold uppercase tracking-widest text-emerald-400">
               <DollarSign className="h-3.5 w-3.5" />
-              <span>Admin Private Ledger (Hidden from Customers)</span>
+              <span>Admin Private Ledger</span>
             </div>
             <h1 className="mt-1 text-2xl sm:text-3xl font-black text-white">
-              Profit &amp; Loss Statement
+              Profit &amp; Loss
             </h1>
             <p className="mt-1 text-xs text-zinc-400">
-              Net Profit = (Order Revenue − Refunds Issued − Order Cost) − (Employee Salaries + Rent + Overheads)
+              Simple breakdown: <strong className="text-zinc-200">Money In</strong> minus{" "}
+              <strong className="text-red-400">Refunds</strong>,{" "}
+              <strong className="text-amber-400">Part Costs</strong>, and{" "}
+              <strong className="text-orange-400">Expenses</strong> = Your{" "}
+              <strong className="text-emerald-400">Net Profit</strong>.
             </p>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2.5">
-            <select
-              value={monthFilter}
-              onChange={(e) => setMonthFilter(e.target.value)}
-              className="rounded-xl border border-zinc-800 bg-zinc-950 px-3.5 py-2 text-xs font-semibold text-white outline-none focus:border-red-500"
+          <div className="flex flex-wrap items-center gap-2">
+            {/* 1-click period buttons */}
+            <div className="flex items-center rounded-xl border border-zinc-800 bg-zinc-950 p-1 text-xs">
+              <button
+                type="button"
+                onClick={() => setMonthFilter("all")}
+                className={`rounded-lg px-3 py-1.5 font-semibold transition ${
+                  monthFilter === "all"
+                    ? "bg-red-600 text-white"
+                    : "text-zinc-400 hover:text-white"
+                }`}
+              >
+                All Time
+              </button>
+              <button
+                type="button"
+                onClick={() => setMonthFilter(currentMonthKey)}
+                className={`rounded-lg px-3 py-1.5 font-semibold transition ${
+                  monthFilter === currentMonthKey
+                    ? "bg-red-600 text-white"
+                    : "text-zinc-400 hover:text-white"
+                }`}
+              >
+                This Month
+              </button>
+              <button
+                type="button"
+                onClick={() => setMonthFilter(lastMonthKey)}
+                className={`rounded-lg px-3 py-1.5 font-semibold transition ${
+                  monthFilter === lastMonthKey
+                    ? "bg-red-600 text-white"
+                    : "text-zinc-400 hover:text-white"
+                }`}
+              >
+                Last Month
+              </button>
+            </div>
+
+            {availableMonths.length > 0 && (
+              <select
+                value={monthFilter}
+                onChange={(e) => setMonthFilter(e.target.value)}
+                aria-label="Filter by month"
+                className="rounded-xl border border-zinc-800 bg-zinc-950 px-3 py-2 text-xs font-semibold text-white outline-none focus:border-red-500"
+              >
+                <option value="all">Pick Month: All Time</option>
+                {availableMonths.map((m) => (
+                  <option key={m} value={m}>
+                    {formatMonthLabel(m)}
+                  </option>
+                ))}
+              </select>
+            )}
+
+            <button
+              type="button"
+              onClick={handleExportCsv}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-zinc-800 bg-zinc-900 px-3.5 py-2 text-xs font-bold text-white hover:border-zinc-600"
             >
-              <option value="all">All Time</option>
-              {availableMonths.map((m) => (
-                <option key={m} value={m}>
-                  {m}
-                </option>
-              ))}
-            </select>
+              <Download className="h-3.5 w-3.5 text-emerald-400" />
+              Export CSV
+            </button>
 
             <button
               type="button"
               onClick={fetchLedger}
               disabled={loading}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-zinc-800 bg-zinc-900 px-3.5 py-2 text-xs font-bold text-white hover:border-zinc-700 disabled:opacity-50"
+              className="inline-flex items-center gap-1.5 rounded-xl border border-zinc-800 bg-zinc-900 px-3.5 py-2 text-xs font-bold text-white hover:border-zinc-600 disabled:opacity-50"
             >
               <RefreshCw className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`} />
               Refresh
@@ -411,29 +605,29 @@ export default function AdminPnlPage() {
                 Database Migration Required for Expenses &amp; Refund Columns
               </strong>
               <span className="mt-1 block text-zinc-300">
-                Run <code className="font-mono text-amber-300">supabase/migrations/20261202_pnl_mrp_case_and_pcpp_schema.sql</code> in your Supabase Dashboard → SQL Editor to enable persisting salaries, rent, per-order cost overrides, and refund deductions.
+                Run <code className="font-mono text-amber-300">supabase/migrations/20261202_pnl_mrp_case_and_pcpp_schema.sql</code> in Supabase SQL Editor to enable saving salaries, rent, order costs, and refunds.
               </span>
             </div>
           </div>
         )}
 
-        {/* Executive KPI Cards */}
+        {/* Executive KPI Summary Flow */}
         <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-5">
           <div className="rounded-2xl border border-zinc-800 bg-zinc-950 p-4">
             <span className="text-[10px] font-bold uppercase tracking-wider text-zinc-500">
-              Gross Revenue
+              1. Money In (Sales)
             </span>
             <p className="mt-1.5 text-xl sm:text-2xl font-black text-white">
               {formatINR(summary.grossRevenue)}
             </p>
             <p className="mt-1 text-[11px] text-zinc-400">
-              {filteredOrders.length} orders
+              {periodOrders.length} orders
             </p>
           </div>
 
           <div className="rounded-2xl border border-red-900/40 bg-red-950/15 p-4">
             <span className="text-[10px] font-bold uppercase tracking-wider text-red-400">
-              Refunds Deducted
+              2. Refunds Out
             </span>
             <p className="mt-1.5 text-xl sm:text-2xl font-black text-red-400">
               -{formatINR(summary.totalRefunds)}
@@ -445,7 +639,7 @@ export default function AdminPnlPage() {
 
           <div className="rounded-2xl border border-zinc-800 bg-zinc-950 p-4">
             <span className="text-[10px] font-bold uppercase tracking-wider text-zinc-500">
-              Hardware / COGS
+              3. Hardware Cost
             </span>
             <p className="mt-1.5 text-xl sm:text-2xl font-black text-amber-400">
               -{formatINR(summary.totalCogs)}
@@ -457,13 +651,13 @@ export default function AdminPnlPage() {
 
           <div className="rounded-2xl border border-zinc-800 bg-zinc-950 p-4">
             <span className="text-[10px] font-bold uppercase tracking-wider text-zinc-500">
-              Salaries, Rent &amp; OpEx
+              4. Expenses (OpEx)
             </span>
             <p className="mt-1.5 text-xl sm:text-2xl font-black text-orange-400">
               -{formatINR(summary.totalOpEx)}
             </p>
             <p className="mt-1 text-[11px] text-zinc-400 truncate">
-              Sal: {formatINR(summary.salaryExpenses)} • Rent: {formatINR(summary.rentExpenses)}
+              Salaries {formatINR(summary.salaryExpenses)} • Rent {formatINR(summary.rentExpenses)}
             </p>
           </div>
 
@@ -475,8 +669,8 @@ export default function AdminPnlPage() {
             }`}
           >
             <div className="flex items-center justify-between">
-              <span className="text-[10px] font-bold uppercase tracking-wider text-zinc-400">
-                Net Profit
+              <span className="text-[10px] font-bold uppercase tracking-wider text-zinc-300">
+                5. Take-Home Profit
               </span>
               {summary.netProfit >= 0 ? (
                 <TrendingUp className="h-4 w-4 text-emerald-400" />
@@ -493,24 +687,47 @@ export default function AdminPnlPage() {
               {formatINR(Math.abs(summary.netProfit))}
             </p>
             <p className="mt-1 text-[11px] text-zinc-300">
-              Net Margin: <strong>{summary.marginPct}%</strong>
+              Margin: <strong>{summary.marginPct}%</strong>
             </p>
           </div>
         </div>
 
         {/* Two-Column Split: Operating Expenses + Per-Order Profit & Refunds */}
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-          {/* Left 5 Cols: Employee Salaries, Rent & Operating Expenses */}
+          {/* Left 5 Cols: Expenses */}
           <div className="space-y-4 lg:col-span-5">
             <div className="rounded-2xl border border-zinc-800 bg-zinc-950 p-5 space-y-4">
               <div className="flex items-center justify-between border-b border-zinc-800 pb-3">
                 <h2 className="text-sm font-bold text-white flex items-center gap-2">
                   <Building2 className="h-4 w-4 text-red-500" />
-                  Operating Expenses (Salaries &amp; Rent)
+                  Expenses (Salaries, Rent &amp; Bills)
                 </h2>
                 <span className="text-xs font-bold text-orange-400">
                   {formatINR(summary.totalOpEx)}
                 </span>
+              </div>
+
+              {/* 1-Click Quick Presets */}
+              <div>
+                <span className="block text-[10px] font-bold uppercase tracking-wider text-zinc-500 mb-2">
+                  Quick Fill Expense
+                </span>
+                <div className="flex flex-wrap gap-1.5">
+                  {EXPENSE_CATEGORIES.map((preset) => (
+                    <button
+                      key={preset.key}
+                      type="button"
+                      onClick={() => applyQuickPreset(preset)}
+                      className={`rounded-lg border px-2.5 py-1 text-[11px] font-semibold transition ${
+                        expCategory === preset.key && expTitle === preset.defaultTitle
+                          ? "border-red-500 bg-red-600/20 text-white"
+                          : "border-zinc-800 bg-zinc-900/70 text-zinc-300 hover:border-zinc-600 hover:text-white"
+                      }`}
+                    >
+                      + {preset.label}
+                    </button>
+                  ))}
+                </div>
               </div>
 
               {/* Add Expense Form */}
@@ -520,7 +737,7 @@ export default function AdminPnlPage() {
                     type="text"
                     value={expTitle}
                     onChange={(e) => setExpTitle(e.target.value)}
-                    placeholder="Title (e.g. Tech Salary, Lab Rent)"
+                    placeholder="What was paid? (e.g. Tech Salary)"
                     className="rounded-lg border border-zinc-800 bg-zinc-950 px-3 py-2 text-xs text-white placeholder-zinc-500 outline-none focus:border-red-500"
                   />
                   <select
@@ -538,6 +755,7 @@ export default function AdminPnlPage() {
 
                 <div className="grid grid-cols-2 gap-2.5">
                   <input
+                    ref={expAmountRef}
                     type="number"
                     min="1"
                     value={expAmount}
@@ -557,7 +775,7 @@ export default function AdminPnlPage() {
                   type="text"
                   value={expNotes}
                   onChange={(e) => setExpNotes(e.target.value)}
-                  placeholder="Optional notes (employee name, landlord, invoice ref)"
+                  placeholder="Optional note (staff name, month, invoice #)"
                   className="w-full rounded-lg border border-zinc-800 bg-zinc-950 px-3 py-2 text-xs text-white placeholder-zinc-500 outline-none focus:border-red-500"
                 />
 
@@ -567,18 +785,53 @@ export default function AdminPnlPage() {
                   className="inline-flex w-full items-center justify-center gap-1.5 rounded-xl bg-red-600 py-2 text-xs font-bold text-white hover:bg-red-500 disabled:opacity-50"
                 >
                   <Plus className="h-3.5 w-3.5" />
-                  {savingExp ? "Saving Expense..." : "Add Expense Entry"}
+                  {savingExp ? "Saving..." : "Add Expense"}
                 </button>
               </form>
 
+              {/* Expense Category Filter Pills */}
+              {periodExpenses.length > 0 && (
+                <div className="flex flex-wrap gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => setExpCategoryFilter("all")}
+                    className={`rounded-lg px-2.5 py-1 text-[10px] font-bold transition ${
+                      expCategoryFilter === "all"
+                        ? "bg-red-600 text-white"
+                        : "bg-zinc-900 text-zinc-400 hover:text-white"
+                    }`}
+                  >
+                    All ({periodExpenses.length})
+                  </button>
+                  {EXPENSE_CATEGORIES.map((c) => {
+                    const cnt = periodExpenses.filter((e) => e.category === c.key).length;
+                    if (cnt === 0) return null;
+                    return (
+                      <button
+                        key={c.key}
+                        type="button"
+                        onClick={() => setExpCategoryFilter(c.key)}
+                        className={`rounded-lg px-2.5 py-1 text-[10px] font-bold transition ${
+                          expCategoryFilter === c.key
+                            ? "bg-red-600 text-white"
+                            : "bg-zinc-900 text-zinc-400 hover:text-white"
+                        }`}
+                      >
+                        {c.label} ({cnt})
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+
               {/* Expenses List */}
               <div className="space-y-2 max-h-[420px] overflow-y-auto pr-1">
-                {filteredExpenses.length === 0 ? (
+                {visibleExpenses.length === 0 ? (
                   <p className="py-6 text-center text-xs text-zinc-500">
-                    No operating expenses recorded for this period.
+                    No expenses logged yet. Use Quick Fill above to log salaries or rent in seconds.
                   </p>
                 ) : (
-                  filteredExpenses.map((exp) => (
+                  visibleExpenses.map((exp) => (
                     <div
                       key={exp.id}
                       className="flex items-start justify-between gap-3 rounded-xl border border-zinc-800/80 bg-zinc-900/40 p-3 text-xs"
@@ -595,10 +848,18 @@ export default function AdminPnlPage() {
                           {exp.notes ? ` • ${exp.notes}` : ""}
                         </p>
                       </div>
-                      <div className="flex items-center gap-2 shrink-0">
-                        <span className="font-bold text-orange-400">
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        <span className="font-bold text-orange-400 mr-1">
                           -{formatINR(exp.amount)}
                         </span>
+                        <button
+                          type="button"
+                          onClick={() => handleDuplicateExpenseToForm(exp)}
+                          title="Copy to form for today"
+                          className="rounded-lg p-1 text-zinc-500 hover:bg-zinc-800 hover:text-white"
+                        >
+                          <Copy className="h-3.5 w-3.5" />
+                        </button>
                         <button
                           type="button"
                           onClick={() => handleDeleteExpense(exp.id, exp.title)}
@@ -615,26 +876,76 @@ export default function AdminPnlPage() {
             </div>
           </div>
 
-          {/* Right 7 Cols: Per-Order Profit & Refund Deduction Ledger */}
+          {/* Right 7 Cols: Per-Order Profit & Refund Ledger */}
           <div className="lg:col-span-7">
             <div className="rounded-2xl border border-zinc-800 bg-zinc-950 p-5 space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-2 border-b border-zinc-800 pb-3">
                 <h2 className="text-sm font-bold text-white flex items-center gap-2">
                   <Receipt className="h-4 w-4 text-emerald-400" />
-                  Order Profit &amp; Refund Ledger
+                  Orders Profit &amp; Refunds
                 </h2>
                 <span className="text-[11px] text-zinc-400">
-                  Edit cost per order or log customer refunds
+                  Update hardware cost (press Enter to save) or log refunds
                 </span>
               </div>
 
+              {/* Search & Quick Filter Tabs */}
+              <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
+                <div className="flex flex-wrap gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => setOrderTab("all")}
+                    className={`rounded-lg px-2.5 py-1.5 text-[11px] font-bold transition ${
+                      orderTab === "all"
+                        ? "bg-red-600 text-white"
+                        : "border border-zinc-800 bg-zinc-900 text-zinc-400 hover:text-white"
+                    }`}
+                  >
+                    All ({periodOrders.length})
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setOrderTab("estimated")}
+                    className={`rounded-lg px-2.5 py-1.5 text-[11px] font-bold transition ${
+                      orderTab === "estimated"
+                        ? "bg-amber-600 text-white"
+                        : "border border-zinc-800 bg-zinc-900 text-amber-400 hover:text-white"
+                    }`}
+                  >
+                    Needs Exact Cost ({summary.estimatedOrderCount})
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setOrderTab("refunded")}
+                    className={`rounded-lg px-2.5 py-1.5 text-[11px] font-bold transition ${
+                      orderTab === "refunded"
+                        ? "bg-red-600 text-white"
+                        : "border border-zinc-800 bg-zinc-900 text-red-400 hover:text-white"
+                    }`}
+                  >
+                    Refunded / Cancelled
+                  </button>
+                </div>
+
+                <div className="relative sm:w-56">
+                  <Search className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-zinc-500" />
+                  <input
+                    type="text"
+                    value={orderSearch}
+                    onChange={(e) => setOrderSearch(e.target.value)}
+                    placeholder="Search order #, customer..."
+                    className="w-full rounded-xl border border-zinc-800 bg-black py-1.5 pl-8 pr-3 text-xs text-white placeholder-zinc-500 outline-none focus:border-red-500"
+                  />
+                </div>
+              </div>
+
               <div className="space-y-3 max-h-[600px] overflow-y-auto pr-1">
-                {filteredOrders.length === 0 ? (
+                {visibleOrders.length === 0 ? (
                   <p className="py-10 text-center text-xs text-zinc-500">
-                    No orders found for this period.
+                    No matching orders for this filter.
                   </p>
                 ) : (
-                  filteredOrders.map((order) => {
+                  visibleOrders.map((order) => {
                     const isCancelled = (order.status || "").toLowerCase().includes("cancel");
                     const refundAmt =
                       Number(order.refund_amount || 0) > 0
@@ -649,6 +960,10 @@ export default function AdminPnlPage() {
                         ? 0
                         : Math.round(order.total * 0.85);
                     const netOrderProfit = order.total - refundAmt - costVal;
+                    const orderNetSale = order.total - refundAmt;
+                    const orderMarginPct =
+                      orderNetSale > 0 ? Math.round((netOrderProfit / orderNetSale) * 100) : 0;
+                    const isDirty = costDrafts[order.id] !== undefined && costDrafts[order.id] !== String(costVal);
                     const draftCost =
                       costDrafts[order.id] !== undefined ? costDrafts[order.id] : String(costVal);
 
@@ -693,7 +1008,7 @@ export default function AdminPnlPage() {
 
                           <div>
                             <span className="block text-[10px] text-zinc-500">
-                              Cost (COGS) {order.cost_price == null && !isCancelled ? "(Est. 85%)" : ""}
+                              Cost {order.cost_price == null && !isCancelled ? "(Est. 85%)" : "(Exact)"}
                             </span>
                             <div className="flex items-center gap-1 mt-0.5">
                               <input
@@ -703,21 +1018,36 @@ export default function AdminPnlPage() {
                                 onChange={(e) =>
                                   setCostDrafts((prev) => ({ ...prev, [order.id]: e.target.value }))
                                 }
+                                onKeyDown={(e) => {
+                                  if (e.key === "Enter") {
+                                    e.preventDefault();
+                                    void handleSaveOrderCost(order);
+                                  }
+                                }}
                                 className="w-24 rounded-lg border border-zinc-700 bg-black px-2 py-1 text-xs text-white outline-none focus:border-red-500"
                               />
                               <button
                                 type="button"
                                 disabled={savingOrderId === order.id}
                                 onClick={() => handleSaveOrderCost(order)}
-                                className="rounded-lg bg-zinc-800 px-2 py-1 text-[10px] font-bold text-white hover:bg-zinc-700"
+                                className={`inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[10px] font-bold transition ${
+                                  isDirty
+                                    ? "bg-emerald-600 text-white hover:bg-emerald-500"
+                                    : "bg-zinc-800 text-zinc-300 hover:bg-zinc-700"
+                                }`}
                               >
-                                Save
+                                {!isDirty && order.cost_price != null && (
+                                  <Check className="h-3 w-3 text-emerald-400" />
+                                )}
+                                {savingOrderId === order.id ? "…" : isDirty ? "Save" : "Saved"}
                               </button>
                             </div>
                           </div>
 
                           <div className="text-left sm:text-right">
-                            <span className="block text-[10px] text-zinc-500">Order Profit</span>
+                            <span className="block text-[10px] text-zinc-500">
+                              Order Profit ({orderMarginPct}%)
+                            </span>
                             <strong
                               className={`text-sm font-black ${
                                 netOrderProfit >= 0 ? "text-emerald-400" : "text-red-400"
@@ -776,7 +1106,7 @@ export default function AdminPnlPage() {
         </div>
       </main>
 
-      {/* Refund Modal */}
+      {/* Refund Modal with 1-Click Presets */}
       {refundOrder && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm">
           <div className="w-full max-w-md rounded-2xl border border-zinc-800 bg-zinc-950 p-6 space-y-4 shadow-2xl">
@@ -785,8 +1115,36 @@ export default function AdminPnlPage() {
             </h3>
             <p className="text-xs text-zinc-400">
               Order Total: <strong className="text-white">{formatINR(refundOrder.total)}</strong>.
-              Any refund amount entered here is subtracted directly from Net Revenue &amp; Net Profit.
+              Pick a quick preset or enter any custom refund amount.
             </p>
+
+            {/* Quick Refund Amount Presets */}
+            <div className="flex flex-wrap gap-2">
+              <button
+                type="button"
+                onClick={() => setRefundAmountInput(String(refundOrder.total))}
+                className="rounded-lg border border-red-500/30 bg-red-950/20 px-2.5 py-1 text-[11px] font-bold text-red-300 hover:bg-red-950/40"
+              >
+                Full Refund (100%)
+              </button>
+              <button
+                type="button"
+                onClick={() => setRefundAmountInput(String(Math.round(refundOrder.total * 0.5)))}
+                className="rounded-lg border border-zinc-700 bg-zinc-900 px-2.5 py-1 text-[11px] font-bold text-zinc-300 hover:text-white"
+              >
+                50% Partial
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setRefundAmountInput("0");
+                  setRefundReasonInput("");
+                }}
+                className="rounded-lg border border-zinc-700 bg-zinc-900 px-2.5 py-1 text-[11px] font-bold text-zinc-400 hover:text-white"
+              >
+                Clear (₹0)
+              </button>
+            </div>
 
             <div className="space-y-3">
               <div>
@@ -809,7 +1167,7 @@ export default function AdminPnlPage() {
                   type="text"
                   value={refundReasonInput}
                   onChange={(e) => setRefundReasonInput(e.target.value)}
-                  placeholder="e.g. Full cancellation refund / partial goodwill credit"
+                  placeholder="e.g. Cancelled order / partial goodwill credit"
                   className="w-full rounded-xl border border-zinc-800 bg-black px-3 py-2 text-xs text-white outline-none focus:border-red-500"
                 />
               </div>
