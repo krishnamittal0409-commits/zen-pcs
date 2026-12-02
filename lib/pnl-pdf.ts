@@ -418,7 +418,13 @@ export async function downloadPnlPdf({
         doc.setFont("helvetica", "normal");
         doc.setFontSize(8.2);
         doc.setTextColor(35, 35, 42);
-        doc.text(exp.expense_date || "-", margin + 2, y + 4.3);
+        const expMonthLabel = exp.expense_date
+          ? new Date(`${exp.expense_date.slice(0, 7)}-01`).toLocaleDateString("en-IN", {
+              month: "short",
+              year: "numeric",
+            })
+          : "-";
+        doc.text(expMonthLabel, margin + 2, y + 4.3);
         doc.text(clipText(exp.category.toUpperCase(), 14), margin + 25, y + 4.3);
         doc.text(clipText(exp.title || "-", 34), margin + 52, y + 4.3);
         doc.text(clipText(exp.notes || "-", 24), margin + 114, y + 4.3);

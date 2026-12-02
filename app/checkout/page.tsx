@@ -119,7 +119,8 @@ export default function CheckoutPage() {
   const [items, setItems] = useState<CartItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [placingOrder, setPlacingOrder] = useState(false);
-  const [paymentMethod, setPaymentMethod] = useState<"online" | "cod">("online");
+  const [paymentMethod, setPaymentMethod] = useState<"online" | "bank_upi" | "cod">("online");
+  const [bankUtrRef, setBankUtrRef] = useState<string>("");
 
   // Advanced Structured Address State
   const [address, setAddress] = useState<AddressData>(INITIAL_ADDRESS);
@@ -145,7 +146,13 @@ export default function CheckoutPage() {
         .eq("user_id", user!.id)
         .order("added_at", { ascending: true });
 
-      setItems((cartData ?? []) as CartItem[]);
+      const loadedItems = (cartData ?? []) as CartItem[];
+      setItems(loadedItems);
+
+      const loadedSubtotal = loadedItems.reduce((sum, item) => sum + item.price * item.quantity, 0);
+      if (loadedSubtotal >= 200000) {
+        setPaymentMethod("bank_upi");
+      }
 
       if (typeof window !== "undefined") {
         const savedPromo = sessionStorage.getItem("zen_promo_code");
@@ -200,7 +207,7 @@ export default function CheckoutPage() {
   const effectivePromoDiscount = subtotal >= 10000 ? promoDiscount : 0;
   const total = Math.max(0, subtotal - effectivePromoDiscount);
 
-  async function finalizeByopSubmissions(paymentMode: "online" | "cod") {
+  async function finalizeByopSubmissions(paymentMode: "online" | "bank_upi" | "cod") {
     const byopIds = items
       .map((item) => {
         const match = item.name.match(/BYOP Assembly Service \(#(\d+)/i);
@@ -210,7 +217,11 @@ export default function CheckoutPage() {
 
     if (byopIds.length > 0) {
       const nextStatus =
-        paymentMode === "online" ? "paid - waiting for parts" : "confirmed - waiting for parts";
+        paymentMode === "online"
+          ? "paid - waiting for parts"
+          : paymentMode === "bank_upi"
+          ? "pending bank verification - waiting for parts"
+          : "confirmed - waiting for parts";
       await supabase
         .from("custom_build_submissions")
         .update({ status: nextStatus })
@@ -318,6 +329,64 @@ export default function CheckoutPage() {
     router.push(`/order-confirmation?order=${order.id}&payment=cod`);
   }
 
+  async function handleBankUpiOrder() {
+    if (!user) return;
+    setPlacingOrder(true);
+
+    const formattedAddress = formatDeliveryAddress(address);
+    const hasByopItem = items.some((i) => i.name.toLowerCase().includes("byop"));
+    const utrNote = bankUtrRef.trim() ? ` | Ref/UTR: ${bankUtrRef.trim()}` : "";
+    const fullAddressPayload = injectCustomOrderMessage(
+      `${formattedAddress}${hasByopItem ? "\n\n[BYOP]" : ""}\n\n[Payment: Zero-Fee NEFT/RTGS/IMPS/UPI${utrNote}]`,
+      customOrderNote
+    );
+
+    const { data: order, error: orderError } = await supabase
+      .from("orders")
+      .insert({
+        user_id: user.id,
+        total,
+        status: "Pending Verification (NEFT / RTGS / UPI)",
+        customer_name: address.fullName.trim(),
+        customer_phone: address.phone.trim(),
+        customer_address: fullAddressPayload,
+      })
+      .select()
+      .single();
+
+    if (orderError || !order) {
+      setPlacingOrder(false);
+      showToast("Couldn't place order: " + (orderError?.message ?? "unknown error"), "error");
+      return;
+    }
+
+    const orderItemRows = items.map((item) => ({
+      order_id: order.id,
+      name: item.name,
+      price: item.price,
+      quantity: item.quantity,
+    }));
+
+    const { error: itemsError } = await supabase.from("order_items").insert(orderItemRows);
+
+    if (itemsError) {
+      setPlacingOrder(false);
+      showToast("Order created, but couldn't save items: " + itemsError.message, "error");
+      return;
+    }
+
+    if (saveToProfile) {
+      saveAddressToStorage(user.id, address);
+    }
+
+    const cartIds = items.map((item) => item.id);
+    await supabase.from("cart_items").delete().in("id", cartIds);
+    await finalizeByopSubmissions("bank_upi");
+
+    setPlacingOrder(false);
+    router.push(`/order-confirmation?order=${order.id}&payment=bank_upi`);
+  }
+
   async function handleOnlinePayment() {
     if (!user) return;
     setPlacingOrder(true);
@@ -377,15 +446,16 @@ export default function CheckoutPage() {
         config: {
           display: {
             blocks: {
-              card_and_banks: {
-                name: "Pay via Cards or Net Banking",
-                instruments: [
-                  { method: "card" },
-                  { method: "netbanking" },
-                ],
+              zero_fee_upi: {
+                name: "UPI & Net Banking",
+                instruments: [{ method: "upi" }, { method: "netbanking" }],
+              },
+              cards: {
+                name: "Credit & Debit Cards",
+                instruments: [{ method: "card" }],
               },
             },
-            sequence: ["block.card_and_banks"],
+            sequence: ["block.zero_fee_upi", "block.cards"],
             preferences: {
               show_default_blocks: false,
             },
@@ -499,6 +569,8 @@ export default function CheckoutPage() {
 
     if (paymentMethod === "online") {
       await handleOnlinePayment();
+    } else if (paymentMethod === "bank_upi") {
+      await handleBankUpiOrder();
     } else {
       await handleCodOrder();
     }
@@ -910,11 +982,84 @@ export default function CheckoutPage() {
                 Payment Gateway & Settlement
               </h2>
               <p className="mb-6 text-xs text-zinc-400">
-                Choose online settlement via Credit/Debit Cards, UPI & Net Banking, or opt for White-Glove Doorstep Setup.
+                Choose zero-fee NEFT/RTGS/IMPS or UPI for high-value builds, online Razorpay settlement, or White-Glove Doorstep Setup.
               </p>
 
+              {total >= 200000 && (
+                <div className="mb-5 rounded-2xl border border-emerald-500/40 bg-emerald-950/20 p-4 text-xs text-emerald-200">
+                  <strong className="block text-emerald-300">
+                    High-Ticket Build Detected ({formatPrice(total)}) — 0% Fee Rail Recommended
+                  </strong>
+                  <span className="mt-1 block text-zinc-300">
+                    For builds ₹2,00,000+, we recommend <strong>NEFT / RTGS / IMPS or Zero-Fee UPI</strong> instead of credit cards (Razorpay also enforces a ₹5,00,000 per-transaction limit and deducts non-refundable gateway fees).
+                  </span>
+                </div>
+              )}
+
               <div className="space-y-4">
-                {/* Option 1: Razorpay Card & Bank Transfer Payment */}
+                {/* Option 1: 0%-Fee NEFT / RTGS / IMPS / UPI */}
+                <label
+                  className={`flex cursor-pointer flex-col rounded-2xl border p-5 transition ${
+                    paymentMethod === "bank_upi"
+                      ? "border-emerald-500 bg-emerald-950/15 shadow-[0_0_20px_rgba(16,185,129,0.18)]"
+                      : "border-zinc-800 bg-black/20 hover:border-zinc-700"
+                  }`}
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex items-center gap-3">
+                      <input
+                        type="radio"
+                        name="paymentMethod"
+                        value="bank_upi"
+                        checked={paymentMethod === "bank_upi"}
+                        onChange={() => setPaymentMethod("bank_upi")}
+                        className="h-4 w-4 accent-emerald-500"
+                      />
+                      <span className="text-sm sm:text-base font-bold text-white">
+                        NEFT / RTGS / IMPS Bank Transfer or Zero-Fee UPI
+                      </span>
+                    </div>
+                    <span className="rounded-full border border-emerald-500/40 bg-emerald-500/15 px-2.5 py-0.5 text-[10px] font-bold text-emerald-300">
+                      {total >= 200000 ? "Recommended (₹2L+ Build) • 0% Fee" : "0% Gateway Fee"}
+                    </span>
+                  </div>
+
+                  <p className="mt-2 pl-7 text-xs text-zinc-400">
+                    Ideal for ₹2,00,000+ custom workstations &amp; flagship rigs. No ₹5,00,000 gateway cap and zero card processing surcharge.
+                  </p>
+
+                  {paymentMethod === "bank_upi" && (
+                    <div className="mt-3 ml-7 space-y-2.5 rounded-xl border border-emerald-500/30 bg-black/60 p-3.5 text-xs">
+                      <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-2 text-[11px] text-zinc-300">
+                        <div>
+                          <span className="text-zinc-500">Beneficiary:</span>{" "}
+                          <strong className="text-white">Zen PCs Hardware Lab</strong>
+                        </div>
+                        <div>
+                          <span className="text-zinc-500">UPI ID (0% Fee):</span>{" "}
+                          <strong className="text-emerald-400">zenpcs@hdfcbank</strong>
+                        </div>
+                        <div>
+                          <span className="text-zinc-500">Account / IFSC:</span>{" "}
+                          <strong className="text-white">NEFT/RTGS/IMPS Confirmed on Order</strong>
+                        </div>
+                        <div>
+                          <span className="text-zinc-500">Amount Due:</span>{" "}
+                          <strong className="text-white">{formatPrice(total)}</strong>
+                        </div>
+                      </div>
+                      <input
+                        type="text"
+                        value={bankUtrRef}
+                        onChange={(e) => setBankUtrRef(e.target.value)}
+                        placeholder="Optional: Paste UTR / UPI Reference ID if already transferred"
+                        className="w-full rounded-lg border border-zinc-800 bg-zinc-950 px-3 py-2 text-[11px] text-white placeholder-zinc-500 outline-none focus:border-emerald-500"
+                      />
+                    </div>
+                  )}
+                </label>
+
+                {/* Option 2: Razorpay Card & Bank Transfer Payment */}
                 <label
                   className={`flex cursor-pointer flex-col rounded-2xl border p-5 transition ${
                     paymentMethod === "online"
@@ -954,9 +1099,13 @@ export default function CheckoutPage() {
 
                   {total > 500000 && paymentMethod === "online" && (
                     <p className="mt-3 pl-7 text-xs text-amber-400/90">
-                      ℹ️ Gateway Note: In Razorpay Test API mode, test checkout authorizes simulated card/netbanking payments up to ₹5,00,000 to verify order execution of {formatPrice(total)}.
+                      ℹ️ Gateway Limit: Razorpay enforces a ₹5,00,000 per-transaction limit (test authorization caps at ₹5,00,000). Use <strong>NEFT / RTGS / IMPS</strong> above for full single-transfer settlement of {formatPrice(total)}.
                     </p>
                   )}
+
+                  <p className="mt-2 pl-7 text-[11px] text-zinc-500">
+                    Note: Non-refundable Razorpay gateway processing fees (~2.36% incl. GST) are never refunded if an exception cancellation is approved.
+                  </p>
                 </label>
 
                 {/* Option 2: Cash on Delivery / Pay on Installation */}
@@ -994,7 +1143,7 @@ export default function CheckoutPage() {
 
             {/* Policy & Terms Reminder */}
             <p className="text-[11px] text-zinc-500 text-center leading-relaxed">
-              By placing your order, you acknowledge that all sales are final with strictly no refunds. Standalone component warranties are serviced directly by the manufacturer / brand itself (not Zen PCs).
+              By placing your order, you acknowledge that all sales are final with strictly no refunds (and if an exception cancellation is ever approved on a Razorpay order, non-refundable Razorpay gateway fees are deducted and not refunded). Standalone component warranties are serviced directly by the manufacturer / brand itself (not Zen PCs).
             </p>
 
             {/* Place Order CTA Button */}
@@ -1007,9 +1156,13 @@ export default function CheckoutPage() {
               {placingOrder
                 ? paymentMethod === "online"
                   ? "Opening Secure Razorpay Gateway..."
+                  : paymentMethod === "bank_upi"
+                  ? "Confirming Zero-Fee Bank / UPI Order..."
                   : "Placing Order & Allocating Hardware..."
                 : paymentMethod === "online"
                 ? `Authorize & Pay ${formatPrice(total)} Online`
+                : paymentMethod === "bank_upi"
+                ? `Confirm Order via 0%-Fee Bank Transfer / UPI (${formatPrice(total)})`
                 : "Confirm Order with Doorstep Setup (Pay on Delivery)"}
             </button>
           </div>

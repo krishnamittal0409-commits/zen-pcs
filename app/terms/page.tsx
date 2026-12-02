@@ -134,12 +134,18 @@ export default function TermsAndConditionsPage() {
             <span className="text-red-500">4.</span>
             <span>Payment Options & Authorization</span>
           </h2>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 text-xs">
             <div className="rounded-xl border border-zinc-800 bg-black/40 p-4 space-y-2">
               <h4 className="font-semibold text-white">Online Gateway (Razorpay)</h4>
               <p className="text-zinc-400 leading-relaxed">
-                Online orders are processed securely via Razorpay with HMAC-SHA256 verification. Orders are
-                confirmed only after the bank and gateway provide a successful payment signature authorization.
+                Online orders are processed securely via Razorpay with HMAC-SHA256 verification (single-transaction gateway limit ₹5,00,000). If an exceptional cancellation or refund is ever approved on a Razorpay order, non-refundable Razorpay processing fees (~2.36% incl. GST) are deducted and never refunded.
+              </p>
+            </div>
+
+            <div className="rounded-xl border border-zinc-800 bg-black/40 p-4 space-y-2">
+              <h4 className="font-semibold text-white">NEFT / RTGS / IMPS / Zero-Fee UPI (₹2L+ Builds)</h4>
+              <p className="text-zinc-400 leading-relaxed">
+                For high-ticket custom workstations and flagship PCs (₹2,00,000+), we recommend 0%-fee NEFT/RTGS/IMPS bank transfers or UPI instead of credit cards, avoiding gateway transaction limits and non-refundable card fees.
               </p>
             </div>
 

@@ -6,6 +6,7 @@ import Navbar from "@/components/layout/Navbar";
 import { createClient } from "@/lib/supabase/client";
 import { useAuth } from "@/context/AuthContext";
 import { useFeedback } from "@/context/FeedbackContext";
+import MonthYearPicker, { formatMonthYearDisplay } from "@/components/ui/MonthYearPicker";
 import { formatINR } from "@/lib/pricing";
 import {
   downloadPnlPdf,
@@ -126,11 +127,11 @@ export default function AdminPnlPage() {
   const [orderSearch, setOrderSearch] = useState("");
   const [orderTab, setOrderTab] = useState<"all" | "estimated" | "refunded">("all");
 
-  // Add expense form
+  // Add expense form (month & year only, no day-level entry)
   const [expTitle, setExpTitle] = useState("");
   const [expCategory, setExpCategory] = useState<ExpenseCategory>("salary");
   const [expAmount, setExpAmount] = useState("");
-  const [expDate, setExpDate] = useState(() => new Date().toISOString().slice(0, 10));
+  const [expMonth, setExpMonth] = useState(() => new Date().toISOString().slice(0, 7));
   const [expNotes, setExpNotes] = useState("");
   const [savingExp, setSavingExp] = useState(false);
   const expAmountRef = useRef<HTMLInputElement | null>(null);
@@ -206,24 +207,6 @@ export default function AdminPnlPage() {
       void fetchLedger();
     });
   }, [authLoading, user, isAdmin]);
-
-  const currentMonthKey = useMemo(() => new Date().toISOString().slice(0, 7), []);
-  const lastMonthKey = useMemo(() => {
-    const d = new Date();
-    d.setMonth(d.getMonth() - 1);
-    return d.toISOString().slice(0, 7);
-  }, []);
-
-  const availableMonths = useMemo(() => {
-    const months = new Set<string>();
-    for (const o of orders) {
-      if (o.created_at) months.add(o.created_at.slice(0, 7));
-    }
-    for (const e of expenses) {
-      if (e.expense_date) months.add(e.expense_date.slice(0, 7));
-    }
-    return [...months].sort().reverse();
-  }, [orders, expenses]);
 
   const periodOrders = useMemo(() => {
     if (monthFilter === "all") return orders;
@@ -331,7 +314,7 @@ export default function AdminPnlPage() {
       title: expTitle.trim(),
       category: expCategory,
       amount: Math.round(Number(expAmount)),
-      expense_date: expDate,
+      expense_date: `${expMonth}-01`,
       notes: expNotes.trim() || null,
     });
     setSavingExp(false);
@@ -352,9 +335,9 @@ export default function AdminPnlPage() {
     setExpTitle(exp.title);
     setExpCategory(exp.category);
     setExpAmount(String(exp.amount));
-    setExpDate(new Date().toISOString().slice(0, 10));
+    setExpMonth(new Date().toISOString().slice(0, 7));
     setExpNotes(exp.notes || "");
-    showToast(`Loaded "${exp.title}" into form — click Add Expense to repeat for today.`, "info");
+    showToast(`Loaded "${exp.title}" into form for ${formatMonthYearDisplay(new Date().toISOString().slice(0, 7))}.`, "info");
     setTimeout(() => expAmountRef.current?.focus(), 0);
   }
 
@@ -542,58 +525,16 @@ export default function AdminPnlPage() {
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            {/* 1-click period buttons */}
-            <div className="flex items-center rounded-xl border border-zinc-800 bg-zinc-950 p-1 text-xs">
-              <button
-                type="button"
-                onClick={() => setMonthFilter("all")}
-                className={`rounded-lg px-3 py-1.5 font-semibold transition ${
-                  monthFilter === "all"
-                    ? "bg-red-600 text-white"
-                    : "text-zinc-400 hover:text-white"
-                }`}
-              >
-                All Time
-              </button>
-              <button
-                type="button"
-                onClick={() => setMonthFilter(currentMonthKey)}
-                className={`rounded-lg px-3 py-1.5 font-semibold transition ${
-                  monthFilter === currentMonthKey
-                    ? "bg-red-600 text-white"
-                    : "text-zinc-400 hover:text-white"
-                }`}
-              >
-                This Month
-              </button>
-              <button
-                type="button"
-                onClick={() => setMonthFilter(lastMonthKey)}
-                className={`rounded-lg px-3 py-1.5 font-semibold transition ${
-                  monthFilter === lastMonthKey
-                    ? "bg-red-600 text-white"
-                    : "text-zinc-400 hover:text-white"
-                }`}
-              >
-                Last Month
-              </button>
-            </div>
-
-            {availableMonths.length > 0 && (
-              <select
-                value={monthFilter}
-                onChange={(e) => setMonthFilter(e.target.value)}
-                aria-label="Filter by month"
-                className="rounded-xl border border-zinc-800 bg-zinc-950 px-3 py-2 text-xs font-semibold text-white outline-none focus:border-red-500"
-              >
-                <option value="all">Pick Month: All Time</option>
-                {availableMonths.map((m) => (
-                  <option key={m} value={m}>
-                    {formatMonthLabel(m)}
-                  </option>
-                ))}
-              </select>
-            )}
+            <MonthYearPicker
+              value={monthFilter}
+              onChange={(val) => {
+                setMonthFilter(val);
+                if (val !== "all") setExpMonth(val);
+              }}
+              allowAll
+              allLabel="All Time"
+              className="w-48"
+            />
 
             <div ref={pdfMenuRef} className="relative">
               <button
@@ -851,12 +792,7 @@ export default function AdminPnlPage() {
                     placeholder="Amount (₹)"
                     className="rounded-lg border border-zinc-800 bg-zinc-950 px-3 py-2 text-xs text-white placeholder-zinc-500 outline-none focus:border-red-500"
                   />
-                  <input
-                    type="date"
-                    value={expDate}
-                    onChange={(e) => setExpDate(e.target.value)}
-                    className="rounded-lg border border-zinc-800 bg-zinc-950 px-3 py-2 text-xs text-white outline-none focus:border-red-500"
-                  />
+                  <MonthYearPicker value={expMonth} onChange={setExpMonth} />
                 </div>
 
                 <input
@@ -932,7 +868,7 @@ export default function AdminPnlPage() {
                           </span>
                         </div>
                         <p className="mt-0.5 text-[11px] text-zinc-500">
-                          {exp.expense_date}
+                          {exp.expense_date ? formatMonthLabel(exp.expense_date.slice(0, 7)) : "—"}
                           {exp.notes ? ` • ${exp.notes}` : ""}
                         </p>
                       </div>
@@ -1220,6 +1156,21 @@ export default function AdminPnlPage() {
 
             {/* Quick Refund Amount Presets */}
             <div className="flex flex-wrap gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  const fee = Math.round(refundOrder.total * (gatewayFeePct / 100));
+                  const netRefund = Math.max(0, refundOrder.total - fee);
+                  setRefundAmountInput(String(netRefund));
+                  setRefundGatewayFeeInput(String(fee));
+                  setRefundReasonInput(
+                    `Refunded net of non-refundable ${gatewayFeePct}% Razorpay gateway fee`
+                  );
+                }}
+                className="rounded-lg border border-emerald-500/40 bg-emerald-950/30 px-2.5 py-1 text-[11px] font-bold text-emerald-300 hover:bg-emerald-950/50"
+              >
+                Net of Razorpay Fee ({(100 - gatewayFeePct).toFixed(2)}%)
+              </button>
               <button
                 type="button"
                 onClick={() => {

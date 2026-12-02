@@ -105,7 +105,11 @@ function OrderConfirmationContent() {
             }`}
           >
             <div className="mb-3 inline-flex items-center gap-2 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-4 py-1 text-xs font-semibold uppercase tracking-wider text-emerald-400">
-              {isOnlinePaid ? "✓ Paid via Razorpay (Test Mode)" : "✓ Cash on Delivery Confirmed"}
+              {isOnlinePaid
+                ? "✓ Paid via Razorpay (Test Mode)"
+                : paymentParam === "bank_upi"
+                ? "✓ Zero-Fee Bank Transfer / UPI Order Placed"
+                : "✓ Cash on Delivery Confirmed"}
             </div>
 
             <h1 className="text-3xl font-black text-white">
