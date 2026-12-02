@@ -7,6 +7,7 @@ import { createClient } from "@/lib/supabase/client";
 import { useAuth } from "@/context/AuthContext";
 import { useFeedback } from "@/context/FeedbackContext";
 import { formatINR } from "@/lib/pricing";
+import { downloadPnlPdf } from "@/lib/pnl-pdf";
 import {
   ArrowLeft,
   TrendingUp,
@@ -25,6 +26,7 @@ import {
   Download,
   Copy,
   Check,
+  FileDown,
 } from "lucide-react";
 
 const supabase = createClient();
@@ -99,6 +101,7 @@ export default function AdminPnlPage() {
   const [refundAmountInput, setRefundAmountInput] = useState("");
   const [refundReasonInput, setRefundReasonInput] = useState("");
   const [savingOrderId, setSavingOrderId] = useState<number | null>(null);
+  const [generatingPdf, setGeneratingPdf] = useState(false);
 
   async function fetchLedger() {
     setLoading(true);
@@ -456,6 +459,27 @@ export default function AdminPnlPage() {
     showToast("Downloaded P&L CSV export.", "success");
   }
 
+  /** Build and download an accountant-ready PDF statement for the selected month / period. */
+  async function handleDownloadPdf() {
+    setGeneratingPdf(true);
+    try {
+      const periodLabel = monthFilter === "all" ? "All Time" : formatMonthLabel(monthFilter);
+      await downloadPnlPdf({
+        periodLabel,
+        fileSlug: monthFilter,
+        summary,
+        expenses: periodExpenses,
+        orders: periodOrders,
+      });
+      showToast(`Downloaded ${periodLabel} P&L statement (PDF).`, "success");
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : "Failed to generate PDF";
+      showToast("Could not generate PDF: " + msg, "error");
+    } finally {
+      setGeneratingPdf(false);
+    }
+  }
+
   if (authLoading) {
     return (
       <div className="min-h-screen bg-black text-white">
@@ -574,6 +598,16 @@ export default function AdminPnlPage() {
                 ))}
               </select>
             )}
+
+            <button
+              type="button"
+              onClick={handleDownloadPdf}
+              disabled={loading || generatingPdf}
+              className="inline-flex items-center gap-1.5 rounded-xl bg-red-600 px-3.5 py-2 text-xs font-bold text-white shadow-md shadow-red-950/40 transition hover:bg-red-500 disabled:opacity-50"
+            >
+              <FileDown className="h-3.5 w-3.5" />
+              {generatingPdf ? "Creating PDF..." : "Download PDF"}
+            </button>
 
             <button
               type="button"
