@@ -25,6 +25,7 @@ export interface PdfExpenseInput {
 export interface PdfSummaryInput {
   grossRevenue: number;
   totalRefunds: number;
+  totalGatewayFees: number;
   netSales: number;
   totalCogs: number;
   grossProfit: number;
@@ -40,15 +41,71 @@ export interface GeneratePnlPdfOptions {
   reportType: PnlPdfReportType;
   periodLabel: string;
   fileSlug: string;
+  gatewayFeePct: number;
   summary: PdfSummaryInput;
   expenses: PdfExpenseInput[];
   orders: PdfOrderInput[];
 }
 
-const REPORT_META: Record<
-  PnlPdfReportType,
-  { subtitle: string; filePrefix: string }
-> = {
+const GW_FEE_TAG_REGEX = /\s*\[GW_FEE:(\d+)\]/i;
+
+/** Extract custom non-refundable gateway fee stored in refund_reason, or null if using rate default. */
+export function extractGatewayFee(reason?: string | null): number | null {
+  if (!reason) return null;
+  const match = reason.match(GW_FEE_TAG_REGEX);
+  return match ? Number(match[1]) : null;
+}
+
+/** Remove internal [GW_FEE:...] tag from refund_reason for clean display. */
+export function stripGatewayFeeTag(reason?: string | null): string {
+  if (!reason) return "";
+  return reason.replace(GW_FEE_TAG_REGEX, "").trim();
+}
+
+/** Persist optional custom gateway fee metadata inside refund_reason without extra DB columns. */
+export function injectGatewayFeeTag(reason: string, feeAmount: number | null): string {
+  const clean = stripGatewayFeeTag(reason);
+  if (feeAmount === null || feeAmount < 0 || Number.isNaN(feeAmount)) return clean;
+  const tag = `[GW_FEE:${Math.round(feeAmount)}]`;
+  return clean ? `${clean} ${tag}` : tag;
+}
+
+/** Compute refund, COGS, non-refundable Razorpay fee loss, and net profit for one order. */
+export function resolveOrderFinancials(o: PdfOrderInput, gatewayFeePct: number) {
+  const total = Number(o.total || 0);
+  const statusLower = (o.status || "").toLowerCase();
+  const isRefundStatus = statusLower.includes("cancel") || statusLower.includes("refund");
+  const explicitRefund = Number(o.refund_amount || 0);
+  const refundAmt = explicitRefund > 0 ? explicitRefund : isRefundStatus ? total : 0;
+  const isFullyRefunded = total > 0 && refundAmt >= total;
+
+  const hasExactCost = o.cost_price !== undefined && o.cost_price !== null;
+  const costVal = hasExactCost
+    ? Number(o.cost_price)
+    : isRefundStatus || isFullyRefunded
+    ? 0
+    : Math.round(total * 0.85);
+
+  const taggedFee = extractGatewayFee(o.refund_reason);
+  const gatewayFeeLoss =
+    refundAmt > 0
+      ? taggedFee !== null
+        ? taggedFee
+        : Math.round(refundAmt * (Math.max(0, gatewayFeePct) / 100))
+      : 0;
+
+  const profit = total - refundAmt - costVal - gatewayFeeLoss;
+  return {
+    refundAmt,
+    costVal,
+    gatewayFeeLoss,
+    profit,
+    isEstimatedCost: !hasExactCost && !isRefundStatus && !isFullyRefunded,
+    hasCustomGatewayFee: taggedFee !== null,
+  };
+}
+
+const REPORT_META: Record<PnlPdfReportType, { subtitle: string; filePrefix: string }> = {
   all: {
     subtitle: "COMPLETE PROFIT & LOSS STATEMENT (ALL-IN-ONE)",
     filePrefix: "Full-PnL",
@@ -66,7 +123,7 @@ const REPORT_META: Record<
     filePrefix: "Gross-Revenue",
   },
   refunds: {
-    subtitle: "REFUNDS & CANCELLATIONS REPORT",
+    subtitle: "REFUNDS, CANCELLATIONS & GATEWAY FEE LOSS REPORT",
     filePrefix: "Refunds",
   },
 };
@@ -83,29 +140,12 @@ function clipText(val: string, maxLen: number): string {
   return `${clean.slice(0, maxLen - 3)}...`;
 }
 
-function resolveOrderMetrics(o: PdfOrderInput) {
-  const isCancelled = (o.status || "").toLowerCase().includes("cancel");
-  const refundAmt =
-    Number(o.refund_amount || 0) > 0
-      ? Number(o.refund_amount || 0)
-      : isCancelled
-      ? o.total
-      : 0;
-  const costVal =
-    o.cost_price !== undefined && o.cost_price !== null
-      ? Number(o.cost_price)
-      : isCancelled
-      ? 0
-      : Math.round(o.total * 0.85);
-  const profit = o.total - refundAmt - costVal;
-  return { refundAmt, costVal, profit };
-}
-
 /** Generate and download an accountant-ready A4 PDF statement for the requested report type. */
 export async function downloadPnlPdf({
   reportType,
   periodLabel,
   fileSlug,
+  gatewayFeePct,
   summary,
   expenses,
   orders,
@@ -153,7 +193,7 @@ export async function downloadPnlPdf({
       doc.line(margin, y + 7.2, margin + contentWidth, y + 7.2);
 
       doc.setFont("helvetica", row.bold ? "bold" : "normal");
-      doc.setFontSize(9.5);
+      doc.setFontSize(9.3);
       const col = row.color ?? [30, 30, 36];
       doc.setTextColor(col[0], col[1], col[2]);
       doc.text(row.label, margin + 2.5, y + 5);
@@ -189,20 +229,22 @@ export async function downloadPnlPdf({
     minute: "2-digit",
   });
   doc.text(`Generated: ${generatedAt}`, pageWidth - margin, 21, { align: "right" });
-  doc.text(`Orders: ${orders.length}  |  Expenses: ${expenses.length}`, pageWidth - margin, 27.5, {
-    align: "right",
-  });
+  doc.text(
+    `Orders: ${orders.length}  |  Gateway Fee: ${gatewayFeePct}%`,
+    pageWidth - margin,
+    27.5,
+    { align: "right" }
+  );
 
   y = 44;
 
   const grossMarginPct =
     summary.netSales > 0 ? Math.round((summary.grossProfit / summary.netSales) * 1000) / 10 : 0;
 
-  // Report-Specific Executive Summaries
   if (reportType === "all") {
     renderSummaryBlock("1. Complete Profit & Loss Summary", [
       { label: `Gross Revenue (${orders.length} orders)`, amount: fmtInrPdf(summary.grossRevenue) },
-      { label: "Less: Refunds & Cancellations Deducted", amount: fmtInrPdf(-summary.totalRefunds), color: [185, 28, 28] },
+      { label: "Less: Customer Refunds & Cancellations", amount: fmtInrPdf(-summary.totalRefunds), color: [185, 28, 28] },
       { label: "Net Sales Revenue", amount: fmtInrPdf(summary.netSales), bold: true, fill: [244, 244, 246] },
       { label: "Less: Hardware / Cost of Goods Sold (COGS)", amount: fmtInrPdf(-summary.totalCogs) },
       {
@@ -211,6 +253,11 @@ export async function downloadPnlPdf({
         bold: true,
         fill: summary.grossProfit >= 0 ? [236, 253, 245] : [254, 242, 242],
         color: summary.grossProfit >= 0 ? [4, 120, 87] : [185, 28, 28],
+      },
+      {
+        label: `Less: Non-Refundable Gateway Fees Lost (Razorpay ${gatewayFeePct}%)`,
+        amount: fmtInrPdf(-summary.totalGatewayFees),
+        color: [185, 28, 28],
       },
       { label: "Less: Employee Salaries", amount: fmtInrPdf(-summary.salaryExpenses) },
       { label: "Less: Workshop / Office Rent", amount: fmtInrPdf(-summary.rentExpenses) },
@@ -241,6 +288,11 @@ export async function downloadPnlPdf({
         bold: true,
         fill: [236, 253, 245],
         color: summary.grossProfit >= 0 ? [4, 120, 87] : [185, 28, 28],
+      },
+      {
+        label: `Less: Non-Refundable Gateway Fees Lost (${gatewayFeePct}%)`,
+        amount: fmtInrPdf(-summary.totalGatewayFees),
+        color: [185, 28, 28],
       },
       { label: "Less: Total Operating Expenses (Salaries, Rent & Overheads)", amount: fmtInrPdf(-summary.totalOpEx) },
       {
@@ -275,7 +327,7 @@ export async function downloadPnlPdf({
   } else if (reportType === "revenue") {
     const avgOrder = orders.length > 0 ? Math.round(summary.grossRevenue / orders.length) : 0;
     renderSummaryBlock("1. Gross Revenue & Net Sales Summary", [
-      { label: `Total Orders Processed`, amount: String(orders.length) },
+      { label: "Total Orders Processed", amount: String(orders.length) },
       { label: "Average Order Value", amount: fmtInrPdf(avgOrder) },
       {
         label: "GROSS REVENUE (Total Order Value)",
@@ -293,18 +345,25 @@ export async function downloadPnlPdf({
       },
     ]);
   } else if (reportType === "refunds") {
-    const refundedOrders = orders.filter((o) => resolveOrderMetrics(o).refundAmt > 0);
+    const refundedOrders = orders.filter((o) => resolveOrderFinancials(o, gatewayFeePct).refundAmt > 0);
     const refundRate =
       summary.grossRevenue > 0
         ? Math.round((summary.totalRefunds / summary.grossRevenue) * 1000) / 10
         : 0;
-    renderSummaryBlock("1. Refunds & Cancellations Summary", [
+    renderSummaryBlock("1. Refunds & Non-Refundable Gateway Fee Losses", [
       { label: "Total Orders in Period", amount: String(orders.length) },
       { label: "Refunded / Cancelled Orders Count", amount: String(refundedOrders.length) },
       { label: "Refund Rate (% of Gross Revenue)", amount: `${refundRate}%` },
       {
-        label: "TOTAL REFUNDS DEDUCTED",
+        label: "TOTAL REFUNDS RETURNED TO CUSTOMERS",
         amount: fmtInrPdf(summary.totalRefunds),
+        bold: true,
+        fill: [254, 242, 242],
+        color: [185, 28, 28],
+      },
+      {
+        label: `NON-REFUNDABLE GATEWAY FEE LOSS (Razorpay ${gatewayFeePct}% Lost)`,
+        amount: fmtInrPdf(-summary.totalGatewayFees),
         bold: true,
         fill: [254, 226, 226],
         color: [153, 27, 27],
@@ -312,17 +371,13 @@ export async function downloadPnlPdf({
     ]);
   }
 
-  // Expenses Table (included for "all" and "expenses")
+  // Expenses Table
   if (reportType === "all" || reportType === "expenses") {
     ensureSpace(22);
     doc.setTextColor(20, 20, 24);
     doc.setFont("helvetica", "bold");
     doc.setFontSize(11.5);
-    doc.text(
-      `2. Itemized Operating Expenses (${expenses.length} entries)`,
-      margin,
-      y
-    );
+    doc.text(`2. Itemized Operating Expenses (${expenses.length} entries)`, margin, y);
     y += 4.5;
 
     const drawExpensesHeader = () => {
@@ -384,7 +439,7 @@ export async function downloadPnlPdf({
     }
   }
 
-  // Orders Table (for "all", "profits", "revenue")
+  // Orders Table
   if (reportType === "all" || reportType === "profits" || reportType === "revenue") {
     ensureSpace(22);
     doc.setTextColor(20, 20, 24);
@@ -394,8 +449,8 @@ export async function downloadPnlPdf({
       reportType === "revenue"
         ? `2. Order-by-Order Gross Revenue Ledger (${orders.length} orders)`
         : reportType === "profits"
-        ? `2. Order-by-Order Profit & Margin Ledger (${orders.length} orders)`
-        : `3. Order-by-Order Revenue, Refunds, COGS & Profit (${orders.length} orders)`;
+        ? `2. Order-by-Order Profit, Gateway Fee & Margin Ledger (${orders.length} orders)`
+        : `3. Order-by-Order Revenue, Refunds, Gateway Fees & Profit (${orders.length} orders)`;
     doc.text(secTitle, margin, y);
     y += 4.5;
 
@@ -404,17 +459,18 @@ export async function downloadPnlPdf({
       doc.rect(margin, y, contentWidth, 6.8, "F");
       doc.setTextColor(255, 255, 255);
       doc.setFont("helvetica", "bold");
-      doc.setFontSize(8);
+      doc.setFontSize(7.8);
       doc.text("ORDER #", margin + 2, y + 4.7);
-      doc.text("DATE", margin + 20, y + 4.7);
-      doc.text("CUSTOMER", margin + 42, y + 4.7);
-      doc.text("STATUS", margin + 78, y + 4.7);
-      doc.text("GROSS", margin + 123, y + 4.7, { align: "right" });
-      doc.text("REFUND", margin + 144, y + 4.7, { align: "right" });
+      doc.text("DATE", margin + 19, y + 4.7);
+      doc.text("CUSTOMER", margin + 40, y + 4.7);
+      doc.text("GROSS", margin + 104, y + 4.7, { align: "right" });
+      doc.text("REFUND", margin + 125, y + 4.7, { align: "right" });
       if (reportType !== "revenue") {
-        doc.text("COGS", margin + 165, y + 4.7, { align: "right" });
+        doc.text("COGS", margin + 145, y + 4.7, { align: "right" });
+        doc.text("GW FEE", margin + 164, y + 4.7, { align: "right" });
         doc.text("PROFIT/(LOSS)", pageWidth - margin - 2, y + 4.7, { align: "right" });
       } else {
+        doc.text("STATUS", margin + 150, y + 4.7);
         doc.text("NET SALE", pageWidth - margin - 2, y + 4.7, { align: "right" });
       }
       y += 6.8;
@@ -437,7 +493,7 @@ export async function downloadPnlPdf({
           drawOrdersHeader();
         }
         const o = orders[i];
-        const { refundAmt, costVal, profit } = resolveOrderMetrics(o);
+        const { refundAmt, costVal, gatewayFeeLoss, profit } = resolveOrderFinancials(o, gatewayFeePct);
 
         if (i % 2 === 1) {
           doc.setFillColor(248, 248, 250);
@@ -445,23 +501,26 @@ export async function downloadPnlPdf({
         }
 
         doc.setFont("helvetica", "normal");
-        doc.setFontSize(7.8);
+        doc.setFontSize(7.6);
         doc.setTextColor(35, 35, 42);
         doc.text(`#${o.id}`, margin + 2, y + 4.3);
-        doc.text((o.created_at || "").slice(0, 10), margin + 20, y + 4.3);
-        doc.text(clipText(o.customer_name || "Customer", 18), margin + 42, y + 4.3);
-        doc.text(clipText(o.status || "-", 14), margin + 78, y + 4.3);
-        doc.text(fmtInrPdf(o.total).replace("INR ", ""), margin + 123, y + 4.3, { align: "right" });
-        doc.text(fmtInrPdf(refundAmt).replace("INR ", ""), margin + 144, y + 4.3, { align: "right" });
+        doc.text((o.created_at || "").slice(0, 10), margin + 19, y + 4.3);
+        doc.text(clipText(o.customer_name || "Customer", 20), margin + 40, y + 4.3);
+        doc.text(fmtInrPdf(o.total).replace("INR ", ""), margin + 104, y + 4.3, { align: "right" });
+        doc.text(fmtInrPdf(refundAmt).replace("INR ", ""), margin + 125, y + 4.3, { align: "right" });
 
         if (reportType !== "revenue") {
-          doc.text(fmtInrPdf(costVal).replace("INR ", ""), margin + 165, y + 4.3, { align: "right" });
+          doc.text(fmtInrPdf(costVal).replace("INR ", ""), margin + 145, y + 4.3, { align: "right" });
+          doc.text(fmtInrPdf(gatewayFeeLoss).replace("INR ", ""), margin + 164, y + 4.3, {
+            align: "right",
+          });
           doc.setFont("helvetica", "bold");
           doc.setTextColor(profit >= 0 ? 4 : 185, profit >= 0 ? 120 : 28, profit >= 0 ? 87 : 28);
           doc.text(fmtInrPdf(profit).replace("INR ", ""), pageWidth - margin - 2, y + 4.3, {
             align: "right",
           });
         } else {
+          doc.text(clipText(o.status || "-", 14), margin + 150, y + 4.3);
           doc.setFont("helvetica", "bold");
           doc.setTextColor(4, 120, 87);
           doc.text(fmtInrPdf(o.total - refundAmt).replace("INR ", ""), pageWidth - margin - 2, y + 4.3, {
@@ -473,14 +532,20 @@ export async function downloadPnlPdf({
     }
   }
 
-  // Refunds Table (for "refunds")
+  // Refunds Table
   if (reportType === "refunds") {
-    const refundedOrders = orders.filter((o) => resolveOrderMetrics(o).refundAmt > 0);
+    const refundedOrders = orders.filter(
+      (o) => resolveOrderFinancials(o, gatewayFeePct).refundAmt > 0
+    );
     ensureSpace(22);
     doc.setTextColor(20, 20, 24);
     doc.setFont("helvetica", "bold");
     doc.setFontSize(11.5);
-    doc.text(`2. Itemized Refunds & Cancellations (${refundedOrders.length} orders)`, margin, y);
+    doc.text(
+      `2. Itemized Refunds & Non-Refundable Gateway Losses (${refundedOrders.length} orders)`,
+      margin,
+      y
+    );
     y += 4.5;
 
     const drawRefundHeader = () => {
@@ -488,13 +553,13 @@ export async function downloadPnlPdf({
       doc.rect(margin, y, contentWidth, 6.8, "F");
       doc.setTextColor(255, 255, 255);
       doc.setFont("helvetica", "bold");
-      doc.setFontSize(8);
+      doc.setFontSize(7.8);
       doc.text("ORDER #", margin + 2, y + 4.7);
-      doc.text("DATE", margin + 20, y + 4.7);
-      doc.text("CUSTOMER", margin + 42, y + 4.7);
-      doc.text("REASON / STATUS", margin + 78, y + 4.7);
-      doc.text("ORDER TOTAL", margin + 150, y + 4.7, { align: "right" });
-      doc.text("REFUNDED", pageWidth - margin - 2, y + 4.7, { align: "right" });
+      doc.text("DATE", margin + 19, y + 4.7);
+      doc.text("CUSTOMER", margin + 40, y + 4.7);
+      doc.text("REASON / STATUS", margin + 74, y + 4.7);
+      doc.text("REFUNDED", margin + 152, y + 4.7, { align: "right" });
+      doc.text("GATEWAY FEE LOST", pageWidth - margin - 2, y + 4.7, { align: "right" });
       y += 6.8;
     };
 
@@ -515,22 +580,26 @@ export async function downloadPnlPdf({
           drawRefundHeader();
         }
         const o = refundedOrders[i];
-        const { refundAmt } = resolveOrderMetrics(o);
+        const { refundAmt, gatewayFeeLoss } = resolveOrderFinancials(o, gatewayFeePct);
         if (i % 2 === 1) {
           doc.setFillColor(248, 248, 250);
           doc.rect(margin, y, contentWidth, 6.2, "F");
         }
         doc.setFont("helvetica", "normal");
-        doc.setFontSize(8);
+        doc.setFontSize(7.8);
         doc.setTextColor(35, 35, 42);
         doc.text(`#${o.id}`, margin + 2, y + 4.3);
-        doc.text((o.created_at || "").slice(0, 10), margin + 20, y + 4.3);
-        doc.text(clipText(o.customer_name || "Customer", 18), margin + 42, y + 4.3);
-        doc.text(clipText(o.refund_reason || o.status || "-", 26), margin + 78, y + 4.3);
-        doc.text(fmtInrPdf(o.total).replace("INR ", ""), margin + 150, y + 4.3, { align: "right" });
+        doc.text((o.created_at || "").slice(0, 10), margin + 19, y + 4.3);
+        doc.text(clipText(o.customer_name || "Customer", 18), margin + 40, y + 4.3);
+        doc.text(
+          clipText(stripGatewayFeeTag(o.refund_reason) || o.status || "-", 26),
+          margin + 74,
+          y + 4.3
+        );
+        doc.text(fmtInrPdf(refundAmt).replace("INR ", ""), margin + 152, y + 4.3, { align: "right" });
         doc.setFont("helvetica", "bold");
         doc.setTextColor(185, 28, 28);
-        doc.text(fmtInrPdf(refundAmt).replace("INR ", ""), pageWidth - margin - 2, y + 4.3, {
+        doc.text(fmtInrPdf(-gatewayFeeLoss).replace("INR ", ""), pageWidth - margin - 2, y + 4.3, {
           align: "right",
         });
         y += 6.2;
@@ -540,10 +609,13 @@ export async function downloadPnlPdf({
       doc.setFillColor(254, 226, 226);
       doc.rect(margin, y, contentWidth, 6.8, "F");
       doc.setFont("helvetica", "bold");
-      doc.setFontSize(8.8);
+      doc.setFontSize(8.5);
       doc.setTextColor(153, 27, 27);
-      doc.text("Total Refunds Deducted", margin + 2, y + 4.7);
-      doc.text(fmtInrPdf(summary.totalRefunds), pageWidth - margin - 2, y + 4.7, { align: "right" });
+      doc.text("Total Refunds & Gateway Fee Loss", margin + 2, y + 4.7);
+      doc.text(fmtInrPdf(summary.totalRefunds), margin + 152, y + 4.7, { align: "right" });
+      doc.text(fmtInrPdf(-summary.totalGatewayFees), pageWidth - margin - 2, y + 4.7, {
+        align: "right",
+      });
       y += 8;
     }
   }

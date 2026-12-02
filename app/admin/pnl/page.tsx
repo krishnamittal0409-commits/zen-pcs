@@ -7,7 +7,14 @@ import { createClient } from "@/lib/supabase/client";
 import { useAuth } from "@/context/AuthContext";
 import { useFeedback } from "@/context/FeedbackContext";
 import { formatINR } from "@/lib/pricing";
-import { downloadPnlPdf, PnlPdfReportType } from "@/lib/pnl-pdf";
+import {
+  downloadPnlPdf,
+  extractGatewayFee,
+  injectGatewayFeeTag,
+  PnlPdfReportType,
+  resolveOrderFinancials,
+  stripGatewayFeeTag,
+} from "@/lib/pnl-pdf";
 import {
   ArrowLeft,
   TrendingUp,
@@ -114,6 +121,7 @@ export default function AdminPnlPage() {
   const [schemaMissing, setSchemaMissing] = useState(false);
 
   const [monthFilter, setMonthFilter] = useState<string>("all");
+  const [gatewayFeePct, setGatewayFeePct] = useState<number>(2.36);
   const [expCategoryFilter, setExpCategoryFilter] = useState<"all" | ExpenseCategory>("all");
   const [orderSearch, setOrderSearch] = useState("");
   const [orderTab, setOrderTab] = useState<"all" | "estimated" | "refunded">("all");
@@ -131,6 +139,7 @@ export default function AdminPnlPage() {
   const [costDrafts, setCostDrafts] = useState<Record<number, string>>({});
   const [refundOrder, setRefundOrder] = useState<PnlOrderRow | null>(null);
   const [refundAmountInput, setRefundAmountInput] = useState("");
+  const [refundGatewayFeeInput, setRefundGatewayFeeInput] = useState("");
   const [refundReasonInput, setRefundReasonInput] = useState("");
   const [savingOrderId, setSavingOrderId] = useState<number | null>(null);
   const [generatingPdf, setGeneratingPdf] = useState(false);
@@ -234,9 +243,9 @@ export default function AdminPnlPage() {
   const visibleOrders = useMemo(() => {
     const q = orderSearch.trim().toLowerCase();
     return periodOrders.filter((o) => {
-      const isCancelled = (o.status || "").toLowerCase().includes("cancel");
-      const hasRefund = Number(o.refund_amount || 0) > 0 || isCancelled;
-      const isEstimated = o.cost_price == null && !isCancelled;
+      const fin = resolveOrderFinancials(o, gatewayFeePct);
+      const hasRefund = fin.refundAmt > 0;
+      const isEstimated = fin.isEstimatedCost;
 
       if (orderTab === "estimated" && !isEstimated) return false;
       if (orderTab === "refunded" && !hasRefund) return false;
@@ -249,33 +258,24 @@ export default function AdminPnlPage() {
       }
       return true;
     });
-  }, [periodOrders, orderTab, orderSearch]);
+  }, [periodOrders, orderTab, orderSearch, gatewayFeePct]);
 
   const summary = useMemo(() => {
     let grossRevenue = 0;
     let totalRefunds = 0;
+    let totalGatewayFees = 0;
     let totalCogs = 0;
     let estimatedOrderCount = 0;
 
     for (const o of periodOrders) {
       const total = Number(o.total || 0);
-      const isCancelled = (o.status || "").toLowerCase().includes("cancel");
-      const explicitRefund = Number(o.refund_amount || 0);
-      const effectiveRefund = explicitRefund > 0 ? explicitRefund : isCancelled ? total : 0;
-
-      const hasExactCost = o.cost_price !== undefined && o.cost_price !== null;
-      if (!hasExactCost && !isCancelled) estimatedOrderCount++;
-
-      // Estimated fallback cost at 85% if exact supplier cost hasn't been logged yet
-      const effectiveCost = hasExactCost
-        ? Number(o.cost_price)
-        : isCancelled
-        ? 0
-        : Math.round(total * 0.85);
+      const fin = resolveOrderFinancials(o, gatewayFeePct);
+      if (fin.isEstimatedCost) estimatedOrderCount++;
 
       grossRevenue += total;
-      totalRefunds += effectiveRefund;
-      totalCogs += effectiveCost;
+      totalRefunds += fin.refundAmt;
+      totalGatewayFees += fin.gatewayFeeLoss;
+      totalCogs += fin.costVal;
     }
 
     const netSales = grossRevenue - totalRefunds;
@@ -293,12 +293,13 @@ export default function AdminPnlPage() {
     }
 
     const totalOpEx = salaryExpenses + rentExpenses + otherExpenses;
-    const netProfit = grossProfit - totalOpEx;
+    const netProfit = grossProfit - totalGatewayFees - totalOpEx;
     const marginPct = netSales > 0 ? Math.round((netProfit / netSales) * 1000) / 10 : 0;
 
     return {
       grossRevenue,
       totalRefunds,
+      totalGatewayFees,
       netSales,
       totalCogs,
       grossProfit,
@@ -310,7 +311,7 @@ export default function AdminPnlPage() {
       marginPct,
       estimatedOrderCount,
     };
-  }, [periodOrders, periodExpenses]);
+  }, [periodOrders, periodExpenses, gatewayFeePct]);
 
   function applyQuickPreset(preset: { key: ExpenseCategory; defaultTitle: string }) {
     setExpCategory(preset.key);
@@ -410,12 +411,18 @@ export default function AdminPnlPage() {
   async function handleApplyRefund() {
     if (!refundOrder) return;
     const amt = Math.max(0, Math.round(Number(refundAmountInput || 0)));
+    const parsedFee =
+      refundGatewayFeeInput.trim() === ""
+        ? null
+        : Math.max(0, Math.round(Number(refundGatewayFeeInput)));
+    const encodedReason = injectGatewayFeeTag(refundReasonInput, amt > 0 ? parsedFee : null);
+
     setSavingOrderId(refundOrder.id);
 
     const isFullRefund = amt >= refundOrder.total;
     const payload: Record<string, unknown> = {
       refund_amount: amt,
-      refund_reason: refundReasonInput.trim() || null,
+      refund_reason: encodedReason || null,
       refunded_at: amt > 0 ? new Date().toISOString() : null,
     };
     if (isFullRefund) {
@@ -436,7 +443,7 @@ export default function AdminPnlPage() {
 
     showToast(
       amt > 0
-        ? `Refund of ${formatINR(amt)} deducted from Order #${refundOrder.id}.`
+        ? `Refund (${formatINR(amt)}) & gateway fee loss logged for Order #${refundOrder.id}.`
         : `Refund cleared for Order #${refundOrder.id}.`,
       "success"
     );
@@ -454,6 +461,7 @@ export default function AdminPnlPage() {
         reportType,
         periodLabel,
         fileSlug: monthFilter,
+        gatewayFeePct,
         summary,
         expenses: periodExpenses,
         orders: periodOrders,
@@ -665,13 +673,13 @@ export default function AdminPnlPage() {
 
           <div className="rounded-2xl border border-red-900/40 bg-red-950/15 p-4">
             <span className="text-[10px] font-bold uppercase tracking-wider text-red-400">
-              2. Refunds Out
+              2. Refunds &amp; Gateway Loss
             </span>
             <p className="mt-1.5 text-xl sm:text-2xl font-black text-red-400">
-              -{formatINR(summary.totalRefunds)}
+              -{formatINR(summary.totalRefunds + summary.totalGatewayFees)}
             </p>
-            <p className="mt-1 text-[11px] text-zinc-400">
-              Net Sales: {formatINR(summary.netSales)}
+            <p className="mt-1 text-[11px] text-zinc-400 truncate">
+              Refunds: {formatINR(summary.totalRefunds)} • Fee Lost: {formatINR(summary.totalGatewayFees)}
             </p>
           </div>
 
@@ -727,6 +735,48 @@ export default function AdminPnlPage() {
             <p className="mt-1 text-[11px] text-zinc-300">
               Margin: <strong>{summary.marginPct}%</strong>
             </p>
+          </div>
+        </div>
+
+        {/* Razorpay Non-Refundable Gateway Fee Bar */}
+        <div className="rounded-2xl border border-zinc-800/80 bg-zinc-950/80 px-4 py-3 flex flex-wrap items-center justify-between gap-3 text-xs">
+          <div className="text-zinc-400">
+            <strong className="text-white">Razorpay Fee Loss on Refunds:</strong> Razorpay keeps ~2% + 18% GST (
+            <strong className="text-red-400">2.36%</strong>) when you refund 100% — deducted automatically from Net Profit below.
+          </div>
+          <div className="flex flex-wrap items-center gap-1.5">
+            {[
+              { label: "2.36% (2% + GST)", pct: 2.36 },
+              { label: "2.0%", pct: 2 },
+              { label: "3.54% (Intl/Corp)", pct: 3.54 },
+              { label: "0% (UPI / Bank)", pct: 0 },
+            ].map((opt) => (
+              <button
+                key={opt.label}
+                type="button"
+                onClick={() => setGatewayFeePct(opt.pct)}
+                className={`rounded-lg px-2.5 py-1 text-[11px] font-bold transition ${
+                  gatewayFeePct === opt.pct
+                    ? "bg-red-600 text-white"
+                    : "border border-zinc-800 bg-zinc-900 text-zinc-400 hover:text-white"
+                }`}
+              >
+                {opt.label}
+              </button>
+            ))}
+            <div className="flex items-center gap-1 pl-1">
+              <input
+                type="number"
+                step="0.01"
+                min="0"
+                max="15"
+                value={gatewayFeePct}
+                onChange={(e) => setGatewayFeePct(Math.max(0, Number(e.target.value) || 0))}
+                aria-label="Custom gateway fee percentage"
+                className="w-16 rounded-lg border border-zinc-700 bg-black px-2 py-1 text-center text-[11px] font-bold text-white outline-none focus:border-red-500"
+              />
+              <span className="text-[11px] text-zinc-500">%</span>
+            </div>
           </div>
         </div>
 
@@ -984,20 +1034,14 @@ export default function AdminPnlPage() {
                   </p>
                 ) : (
                   visibleOrders.map((order) => {
-                    const isCancelled = (order.status || "").toLowerCase().includes("cancel");
-                    const refundAmt =
-                      Number(order.refund_amount || 0) > 0
-                        ? Number(order.refund_amount || 0)
-                        : isCancelled
-                        ? order.total
-                        : 0;
-                    const costVal =
-                      order.cost_price !== undefined && order.cost_price !== null
-                        ? Number(order.cost_price)
-                        : isCancelled
-                        ? 0
-                        : Math.round(order.total * 0.85);
-                    const netOrderProfit = order.total - refundAmt - costVal;
+                    const {
+                      refundAmt,
+                      costVal,
+                      gatewayFeeLoss,
+                      profit: netOrderProfit,
+                      isEstimatedCost,
+                    } = resolveOrderFinancials(order, gatewayFeePct);
+                    const cleanReason = stripGatewayFeeTag(order.refund_reason);
                     const orderNetSale = order.total - refundAmt;
                     const orderMarginPct =
                       orderNetSale > 0 ? Math.round((netOrderProfit / orderNetSale) * 100) : 0;
@@ -1038,15 +1082,22 @@ export default function AdminPnlPage() {
                           </div>
 
                           <div>
-                            <span className="block text-[10px] text-zinc-500">Refunded</span>
+                            <span className="block text-[10px] text-zinc-500">
+                              Refunded {gatewayFeeLoss > 0 ? `+ GW Fee` : ""}
+                            </span>
                             <strong className={refundAmt > 0 ? "text-red-400" : "text-zinc-400"}>
                               -{formatINR(refundAmt)}
                             </strong>
+                            {gatewayFeeLoss > 0 && (
+                              <span className="block text-[10px] font-semibold text-red-400/90">
+                                Fee lost: -{formatINR(gatewayFeeLoss)}
+                              </span>
+                            )}
                           </div>
 
                           <div>
                             <span className="block text-[10px] text-zinc-500">
-                              Cost {order.cost_price == null && !isCancelled ? "(Est. 85%)" : "(Exact)"}
+                              Cost {isEstimatedCost ? "(Est. 85%)" : "(Exact)"}
                             </span>
                             <div className="flex items-center gap-1 mt-0.5">
                               <input
@@ -1099,14 +1150,21 @@ export default function AdminPnlPage() {
 
                         <div className="flex flex-wrap items-center justify-between gap-2 border-t border-zinc-800/60 pt-2">
                           <span className="text-[11px] text-zinc-500 truncate">
-                            {order.refund_reason ? `Refund note: ${order.refund_reason}` : "No refund logged"}
+                            {cleanReason ? `Refund note: ${cleanReason}` : "No refund logged"}
                           </span>
                           <button
                             type="button"
                             onClick={() => {
+                              const initialRefund = refundAmt || order.total;
+                              const existingFee = extractGatewayFee(order.refund_reason);
                               setRefundOrder(order);
-                              setRefundAmountInput(String(refundAmt || order.total));
-                              setRefundReasonInput(order.refund_reason || "");
+                              setRefundAmountInput(String(initialRefund));
+                              setRefundGatewayFeeInput(
+                                existingFee !== null
+                                  ? String(existingFee)
+                                  : String(Math.round(initialRefund * (gatewayFeePct / 100)))
+                              );
+                              setRefundReasonInput(cleanReason);
                             }}
                             className="inline-flex items-center gap-1 rounded-lg border border-red-500/30 bg-red-950/20 px-2.5 py-1 text-[11px] font-bold text-red-300 hover:bg-red-950/40"
                           >
@@ -1141,6 +1199,10 @@ export default function AdminPnlPage() {
             Total Refunds Deducted:{" "}
             <strong className="text-red-400">-{formatINR(summary.totalRefunds)}</strong>
           </div>
+          <div>
+            Razorpay Fee Loss:{" "}
+            <strong className="text-red-400">-{formatINR(summary.totalGatewayFees)}</strong>
+          </div>
         </div>
       </main>
 
@@ -1153,21 +1215,29 @@ export default function AdminPnlPage() {
             </h3>
             <p className="text-xs text-zinc-400">
               Order Total: <strong className="text-white">{formatINR(refundOrder.total)}</strong>.
-              Pick a quick preset or enter any custom refund amount.
+              Pick a quick preset or enter custom refund + unrecovered gateway fee.
             </p>
 
             {/* Quick Refund Amount Presets */}
             <div className="flex flex-wrap gap-2">
               <button
                 type="button"
-                onClick={() => setRefundAmountInput(String(refundOrder.total))}
+                onClick={() => {
+                  const amt = refundOrder.total;
+                  setRefundAmountInput(String(amt));
+                  setRefundGatewayFeeInput(String(Math.round(amt * (gatewayFeePct / 100))));
+                }}
                 className="rounded-lg border border-red-500/30 bg-red-950/20 px-2.5 py-1 text-[11px] font-bold text-red-300 hover:bg-red-950/40"
               >
                 Full Refund (100%)
               </button>
               <button
                 type="button"
-                onClick={() => setRefundAmountInput(String(Math.round(refundOrder.total * 0.5)))}
+                onClick={() => {
+                  const amt = Math.round(refundOrder.total * 0.5);
+                  setRefundAmountInput(String(amt));
+                  setRefundGatewayFeeInput(String(Math.round(amt * (gatewayFeePct / 100))));
+                }}
                 className="rounded-lg border border-zinc-700 bg-zinc-900 px-2.5 py-1 text-[11px] font-bold text-zinc-300 hover:text-white"
               >
                 50% Partial
@@ -1176,6 +1246,7 @@ export default function AdminPnlPage() {
                 type="button"
                 onClick={() => {
                   setRefundAmountInput("0");
+                  setRefundGatewayFeeInput("0");
                   setRefundReasonInput("");
                 }}
                 className="rounded-lg border border-zinc-700 bg-zinc-900 px-2.5 py-1 text-[11px] font-bold text-zinc-400 hover:text-white"
@@ -1187,15 +1258,36 @@ export default function AdminPnlPage() {
             <div className="space-y-3">
               <div>
                 <label className="block text-[11px] font-bold text-zinc-400 mb-1">
-                  Refund Amount (₹)
+                  Refund Amount Returned to Customer (₹)
                 </label>
                 <input
                   type="number"
                   min="0"
                   value={refundAmountInput}
-                  onChange={(e) => setRefundAmountInput(e.target.value)}
+                  onChange={(e) => {
+                    const nextAmt = e.target.value;
+                    setRefundAmountInput(nextAmt);
+                    const num = Math.max(0, Number(nextAmt) || 0);
+                    setRefundGatewayFeeInput(String(Math.round(num * (gatewayFeePct / 100))));
+                  }}
                   className="w-full rounded-xl border border-zinc-800 bg-black px-3 py-2 text-xs text-white outline-none focus:border-red-500"
                 />
+              </div>
+              <div>
+                <label className="block text-[11px] font-bold text-red-400 mb-1">
+                  Non-Refundable Gateway Fee Lost (Razorpay {gatewayFeePct}%, ₹)
+                </label>
+                <input
+                  type="number"
+                  min="0"
+                  value={refundGatewayFeeInput}
+                  onChange={(e) => setRefundGatewayFeeInput(e.target.value)}
+                  placeholder="0 if UPI / bank transfer"
+                  className="w-full rounded-xl border border-red-900/50 bg-black px-3 py-2 text-xs text-red-200 outline-none focus:border-red-500"
+                />
+                <span className="mt-1 block text-[10px] text-zinc-500">
+                  Counted directly in Net Loss when Razorpay keeps the MDR/GST on refund.
+                </span>
               </div>
               <div>
                 <label className="block text-[11px] font-bold text-zinc-400 mb-1">
