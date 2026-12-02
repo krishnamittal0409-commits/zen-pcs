@@ -30,24 +30,24 @@ WHERE LOWER(name) LIKE '%rtx 4060%' AND LOWER(name) NOT LIKE '%4060 ti%';
 
 UPDATE public.components
 SET
-  price = GREATEST(price, 269999),
-  mrp = GREATEST(COALESCE(mrp, 0), 309999),
-  cost_price = GREATEST(COALESCE(cost_price, 0), 235000)
+  price = GREATEST(price, 319999),
+  mrp = GREATEST(COALESCE(mrp, 0), 369999),
+  cost_price = GREATEST(COALESCE(cost_price, 0), 278000)
 WHERE LOWER(name) LIKE '%rtx 4090%';
 
 UPDATE public.components
 SET
-  price = GREATEST(price, 369999),
-  mrp = GREATEST(COALESCE(mrp, 0), 419999),
-  cost_price = GREATEST(COALESCE(cost_price, 0), 322000)
+  price = GREATEST(price, 1149999),
+  mrp = GREATEST(COALESCE(mrp, 0), 1299999),
+  cost_price = GREATEST(COALESCE(cost_price, 0), 1010000)
 WHERE LOWER(name) LIKE '%rtx 5090%'
   AND LOWER(name) NOT LIKE '%astral%'
   AND LOWER(name) NOT LIKE '%liquid%';
 
 UPDATE public.components
 SET
-  price = GREATEST(price, 449999),
-  mrp = GREATEST(COALESCE(mrp, 0), 519999),
-  cost_price = GREATEST(COALESCE(cost_price, 0), 392000)
+  price = GREATEST(price, 1399999),
+  mrp = GREATEST(COALESCE(mrp, 0), 1549999),
+  cost_price = GREATEST(COALESCE(cost_price, 0), 1225000)
 WHERE LOWER(name) LIKE '%rtx 5090%'
   AND (LOWER(name) LIKE '%astral%' OR LOWER(name) LIKE '%liquid%');

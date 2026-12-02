@@ -16,16 +16,16 @@ WHERE a.id > b.id
   AND LOWER(TRIM(a.name)) = LOWER(TRIM(b.name));
 
 -- 3. Audit & correct outlier component prices to current Indian retail market rates (₹)
-UPDATE public.components SET price = GREATEST(price, 369999), mrp = GREATEST(COALESCE(mrp, 0), 419999), cost_price = GREATEST(COALESCE(cost_price, 0), 322000)
+UPDATE public.components SET price = GREATEST(price, 1149999), mrp = GREATEST(COALESCE(mrp, 0), 1299999), cost_price = GREATEST(COALESCE(cost_price, 0), 1010000)
 WHERE LOWER(name) LIKE '%rtx 5090%' AND LOWER(name) NOT LIKE '%astral%' AND LOWER(name) NOT LIKE '%liquid%';
 
-UPDATE public.components SET price = GREATEST(price, 449999), mrp = GREATEST(COALESCE(mrp, 0), 519999), cost_price = GREATEST(COALESCE(cost_price, 0), 392000)
+UPDATE public.components SET price = GREATEST(price, 1399999), mrp = GREATEST(COALESCE(mrp, 0), 1549999), cost_price = GREATEST(COALESCE(cost_price, 0), 1225000)
 WHERE LOWER(name) LIKE '%rtx 5090%' AND (LOWER(name) LIKE '%astral%' OR LOWER(name) LIKE '%liquid%');
 
 UPDATE public.components SET price = GREATEST(price, 134999), mrp = GREATEST(COALESCE(mrp, 0), 154999), cost_price = GREATEST(COALESCE(cost_price, 0), 118000)
 WHERE LOWER(name) LIKE '%rtx 5080%';
 
-UPDATE public.components SET price = GREATEST(price, 269999), mrp = GREATEST(COALESCE(mrp, 0), 309999), cost_price = GREATEST(COALESCE(cost_price, 0), 235000)
+UPDATE public.components SET price = GREATEST(price, 319999), mrp = GREATEST(COALESCE(mrp, 0), 369999), cost_price = GREATEST(COALESCE(cost_price, 0), 278000)
 WHERE LOWER(name) LIKE '%rtx 4090%';
 
 UPDATE public.components SET price = GREATEST(price, 39999), mrp = GREATEST(COALESCE(mrp, 0), 45999), cost_price = GREATEST(COALESCE(cost_price, 0), 34500)
