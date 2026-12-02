@@ -16,17 +16,20 @@ WHERE a.id > b.id
   AND LOWER(TRIM(a.name)) = LOWER(TRIM(b.name));
 
 -- 3. Audit & correct outlier component prices to current Indian retail market rates (₹)
-UPDATE public.components SET price = 269999, mrp = 319999, cost_price = 238000
+UPDATE public.components SET price = GREATEST(price, 369999), mrp = GREATEST(COALESCE(mrp, 0), 419999), cost_price = GREATEST(COALESCE(cost_price, 0), 322000)
 WHERE LOWER(name) LIKE '%rtx 5090%' AND LOWER(name) NOT LIKE '%astral%' AND LOWER(name) NOT LIKE '%liquid%';
 
-UPDATE public.components SET price = 329999, mrp = 379999, cost_price = 289000
+UPDATE public.components SET price = GREATEST(price, 449999), mrp = GREATEST(COALESCE(mrp, 0), 519999), cost_price = GREATEST(COALESCE(cost_price, 0), 392000)
 WHERE LOWER(name) LIKE '%rtx 5090%' AND (LOWER(name) LIKE '%astral%' OR LOWER(name) LIKE '%liquid%');
 
-UPDATE public.components SET price = 124999, mrp = 144999, cost_price = 109000
-WHERE LOWER(name) LIKE '%rtx 5080%' AND price > 150000;
+UPDATE public.components SET price = GREATEST(price, 134999), mrp = GREATEST(COALESCE(mrp, 0), 154999), cost_price = GREATEST(COALESCE(cost_price, 0), 118000)
+WHERE LOWER(name) LIKE '%rtx 5080%';
 
-UPDATE public.components SET price = 219999, mrp = 249999, cost_price = 192000
-WHERE LOWER(name) LIKE '%rtx 4090%' AND price > 235000;
+UPDATE public.components SET price = GREATEST(price, 269999), mrp = GREATEST(COALESCE(mrp, 0), 309999), cost_price = GREATEST(COALESCE(cost_price, 0), 235000)
+WHERE LOWER(name) LIKE '%rtx 4090%';
+
+UPDATE public.components SET price = GREATEST(price, 39999), mrp = GREATEST(COALESCE(mrp, 0), 45999), cost_price = GREATEST(COALESCE(cost_price, 0), 34500)
+WHERE LOWER(name) LIKE '%rtx 4060%' AND LOWER(name) NOT LIKE '%4060 ti%';
 
 -- Realistic DDR5 2026 Indian retail pricing (especially 64GB / 128GB / 192GB high-density kits)
 UPDATE public.components SET price = 64999, mrp = 74999, cost_price = 56500
@@ -70,16 +73,16 @@ WHERE category = 'case'
   AND (LOWER(form_factor) LIKE '%mid%' OR LOWER(form_factor) LIKE '%atx%' OR LOWER(form_factor) LIKE '%showcase%' OR form_factor IS NULL);
 
 -- 5. Audit & update Ready PCs with realistic Indian market pricing, MRP & Cost Price
-UPDATE public.ready_pcs SET price = 79999, mrp = 92999, cost_price = 68500
+UPDATE public.ready_pcs SET price = 104999, mrp = 119999, cost_price = 89000
 WHERE LOWER(TRIM(name)) = 'zen starter';
 
-UPDATE public.ready_pcs SET price = 134999, mrp = 154999, cost_price = 115000
+UPDATE public.ready_pcs SET price = 199999, mrp = 229999, cost_price = 172000
 WHERE LOWER(TRIM(name)) = 'zen pro';
 
-UPDATE public.ready_pcs SET price = 349999, mrp = 399999, cost_price = 302000
+UPDATE public.ready_pcs SET price = 549999, mrp = 619999, cost_price = 475000
 WHERE LOWER(TRIM(name)) = 'zen ultra';
 
-UPDATE public.ready_pcs SET price = 529999, mrp = 599999, cost_price = 458000
+UPDATE public.ready_pcs SET price = 1999999, mrp = 2199999, cost_price = 1720000
 WHERE LOWER(TRIM(name)) = 'zen apex';
 
 -- 6. Ensure AMD Ryzen 9 9950X3D2 flagship CPU is present with current Indian market pricing
