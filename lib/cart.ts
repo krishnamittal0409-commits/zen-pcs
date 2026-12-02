@@ -73,6 +73,18 @@ export async function addOrIncrementCartItem(
   });
 
   if (insertError) {
+    if (insertError.message?.toLowerCase().includes("image")) {
+      const { error: fallbackError } = await supabase.from("cart_items").insert({
+        user_id: payload.userId,
+        name: payload.name,
+        price: payload.price,
+        quantity: safeQty,
+      });
+      if (fallbackError) {
+        return { ok: false, error: fallbackError.message };
+      }
+      return { ok: true };
+    }
     return { ok: false, error: insertError.message };
   }
   return { ok: true };
