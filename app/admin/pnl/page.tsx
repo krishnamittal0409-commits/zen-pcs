@@ -7,7 +7,7 @@ import { createClient } from "@/lib/supabase/client";
 import { useAuth } from "@/context/AuthContext";
 import { useFeedback } from "@/context/FeedbackContext";
 import { formatINR } from "@/lib/pricing";
-import { downloadPnlPdf } from "@/lib/pnl-pdf";
+import { downloadPnlPdf, PnlPdfReportType } from "@/lib/pnl-pdf";
 import {
   ArrowLeft,
   TrendingUp,
@@ -23,11 +23,43 @@ import {
   AlertTriangle,
   Receipt,
   Search,
-  Download,
   Copy,
   Check,
   FileDown,
+  ChevronDown,
 } from "lucide-react";
+
+const PDF_REPORT_OPTIONS: {
+  type: PnlPdfReportType;
+  label: string;
+  description: string;
+}[] = [
+  {
+    type: "all",
+    label: "Complete P&L (Everything)",
+    description: "Revenue, refunds, COGS, expenses & net profit",
+  },
+  {
+    type: "profits",
+    label: "All Profits",
+    description: "Gross profit, net profit & order margins",
+  },
+  {
+    type: "expenses",
+    label: "All Expenses",
+    description: "Salaries, rent, utilities, ads & overheads",
+  },
+  {
+    type: "revenue",
+    label: "All Gross Revenue",
+    description: "Gross sales, average order value & orders",
+  },
+  {
+    type: "refunds",
+    label: "All Refunds",
+    description: "Refunded/cancelled orders & deductions",
+  },
+];
 
 const supabase = createClient();
 
@@ -102,6 +134,26 @@ export default function AdminPnlPage() {
   const [refundReasonInput, setRefundReasonInput] = useState("");
   const [savingOrderId, setSavingOrderId] = useState<number | null>(null);
   const [generatingPdf, setGeneratingPdf] = useState(false);
+  const [pdfMenuOpen, setPdfMenuOpen] = useState(false);
+  const pdfMenuRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (!pdfMenuOpen) return;
+    function handleOutside(e: MouseEvent) {
+      if (pdfMenuRef.current && !pdfMenuRef.current.contains(e.target as Node)) {
+        setPdfMenuOpen(false);
+      }
+    }
+    function handleEsc(e: KeyboardEvent) {
+      if (e.key === "Escape") setPdfMenuOpen(false);
+    }
+    document.addEventListener("mousedown", handleOutside);
+    document.addEventListener("keydown", handleEsc);
+    return () => {
+      document.removeEventListener("mousedown", handleOutside);
+      document.removeEventListener("keydown", handleEsc);
+    };
+  }, [pdfMenuOpen]);
 
   async function fetchLedger() {
     setLoading(true);
@@ -392,86 +444,22 @@ export default function AdminPnlPage() {
     fetchLedger();
   }
 
-  /** Export the currently filtered P&L statement cleanly as a CSV file. */
-  function handleExportCsv() {
-    const csvEscape = (val: string | number) => `"${String(val).replace(/"/g, '""')}"`;
-    const rows: string[] = [
-      "ZEN PCS PROFIT & LOSS EXPORT",
-      `Period,${csvEscape(monthFilter === "all" ? "All Time" : formatMonthLabel(monthFilter))}`,
-      `Gross Revenue,${summary.grossRevenue}`,
-      `Refunds Deducted,${summary.totalRefunds}`,
-      `Net Sales,${summary.netSales}`,
-      `Hardware COGS,${summary.totalCogs}`,
-      `Gross Profit,${summary.grossProfit}`,
-      `Operating Expenses,${summary.totalOpEx}`,
-      `Net Profit,${summary.netProfit}`,
-      `Net Margin %,${summary.marginPct}%`,
-      "",
-      "ORDERS",
-      "Order ID,Date,Customer,Status,Selling Price,Refund,Cost (COGS),Order Profit",
-      ...periodOrders.map((o) => {
-        const isCancelled = (o.status || "").toLowerCase().includes("cancel");
-        const refundAmt =
-          Number(o.refund_amount || 0) > 0
-            ? Number(o.refund_amount || 0)
-            : isCancelled
-            ? o.total
-            : 0;
-        const costVal =
-          o.cost_price != null
-            ? Number(o.cost_price)
-            : isCancelled
-            ? 0
-            : Math.round(o.total * 0.85);
-        const profit = o.total - refundAmt - costVal;
-        return [
-          o.id,
-          o.created_at.slice(0, 10),
-          csvEscape(o.customer_name || "Customer"),
-          csvEscape(o.status),
-          o.total,
-          refundAmt,
-          costVal,
-          profit,
-        ].join(",");
-      }),
-      "",
-      "OPERATING EXPENSES",
-      "Date,Category,Title,Amount,Notes",
-      ...periodExpenses.map((e) =>
-        [
-          e.expense_date,
-          e.category,
-          csvEscape(e.title),
-          e.amount,
-          csvEscape(e.notes || ""),
-        ].join(",")
-      ),
-    ];
-
-    const blob = new Blob([rows.join("\n")], { type: "text/csv;charset=utf-8;" });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `zen-pcs-pnl-${monthFilter}.csv`;
-    a.click();
-    URL.revokeObjectURL(url);
-    showToast("Downloaded P&L CSV export.", "success");
-  }
-
-  /** Build and download an accountant-ready PDF statement for the selected month / period. */
-  async function handleDownloadPdf() {
+  /** Build and download the selected accountant PDF report for the current month / period. */
+  async function handleDownloadPdf(reportType: PnlPdfReportType) {
+    setPdfMenuOpen(false);
     setGeneratingPdf(true);
     try {
       const periodLabel = monthFilter === "all" ? "All Time" : formatMonthLabel(monthFilter);
       await downloadPnlPdf({
+        reportType,
         periodLabel,
         fileSlug: monthFilter,
         summary,
         expenses: periodExpenses,
         orders: periodOrders,
       });
-      showToast(`Downloaded ${periodLabel} P&L statement (PDF).`, "success");
+      const chosen = PDF_REPORT_OPTIONS.find((opt) => opt.type === reportType)?.label || "PDF";
+      showToast(`Downloaded ${chosen} (${periodLabel}).`, "success");
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : "Failed to generate PDF";
       showToast("Could not generate PDF: " + msg, "error");
@@ -599,24 +587,40 @@ export default function AdminPnlPage() {
               </select>
             )}
 
-            <button
-              type="button"
-              onClick={handleDownloadPdf}
-              disabled={loading || generatingPdf}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-red-600 px-3.5 py-2 text-xs font-bold text-white shadow-md shadow-red-950/40 transition hover:bg-red-500 disabled:opacity-50"
-            >
-              <FileDown className="h-3.5 w-3.5" />
-              {generatingPdf ? "Creating PDF..." : "Download PDF"}
-            </button>
+            <div ref={pdfMenuRef} className="relative">
+              <button
+                type="button"
+                onClick={() => setPdfMenuOpen((prev) => !prev)}
+                disabled={loading || generatingPdf}
+                aria-expanded={pdfMenuOpen}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-red-600 px-3.5 py-2 text-xs font-bold text-white shadow-md shadow-red-950/40 transition hover:bg-red-500 disabled:opacity-50"
+              >
+                <FileDown className="h-3.5 w-3.5" />
+                {generatingPdf ? "Creating PDF..." : "Download PDF"}
+                <ChevronDown
+                  className={`h-3.5 w-3.5 transition-transform ${pdfMenuOpen ? "rotate-180" : ""}`}
+                />
+              </button>
 
-            <button
-              type="button"
-              onClick={handleExportCsv}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-zinc-800 bg-zinc-900 px-3.5 py-2 text-xs font-bold text-white hover:border-zinc-600"
-            >
-              <Download className="h-3.5 w-3.5 text-emerald-400" />
-              Export CSV
-            </button>
+              {pdfMenuOpen && (
+                <div className="absolute right-0 top-full z-40 mt-2 w-72 overflow-hidden rounded-2xl border border-zinc-800 bg-zinc-950 p-1.5 shadow-2xl">
+                  <div className="px-2.5 py-1.5 text-[10px] font-bold uppercase tracking-wider text-zinc-500">
+                    Choose PDF Report ({monthFilter === "all" ? "All Time" : formatMonthLabel(monthFilter)})
+                  </div>
+                  {PDF_REPORT_OPTIONS.map((opt) => (
+                    <button
+                      key={opt.type}
+                      type="button"
+                      onClick={() => handleDownloadPdf(opt.type)}
+                      className="flex w-full flex-col rounded-xl px-3 py-2 text-left transition hover:bg-zinc-900"
+                    >
+                      <span className="text-xs font-bold text-white">{opt.label}</span>
+                      <span className="text-[10px] text-zinc-400">{opt.description}</span>
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
 
             <button
               type="button"

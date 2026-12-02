@@ -1,5 +1,7 @@
 // lib/pnl-pdf.ts
 
+export type PnlPdfReportType = "all" | "profits" | "expenses" | "revenue" | "refunds";
+
 export interface PdfOrderInput {
   id: number;
   total: number;
@@ -8,6 +10,7 @@ export interface PdfOrderInput {
   created_at: string;
   cost_price?: number | null;
   refund_amount?: number | null;
+  refund_reason?: string | null;
 }
 
 export interface PdfExpenseInput {
@@ -34,12 +37,39 @@ export interface PdfSummaryInput {
 }
 
 export interface GeneratePnlPdfOptions {
+  reportType: PnlPdfReportType;
   periodLabel: string;
   fileSlug: string;
   summary: PdfSummaryInput;
   expenses: PdfExpenseInput[];
   orders: PdfOrderInput[];
 }
+
+const REPORT_META: Record<
+  PnlPdfReportType,
+  { subtitle: string; filePrefix: string }
+> = {
+  all: {
+    subtitle: "COMPLETE PROFIT & LOSS STATEMENT (ALL-IN-ONE)",
+    filePrefix: "Full-PnL",
+  },
+  profits: {
+    subtitle: "PROFITS STATEMENT (GROSS & NET PROFIT BREAKDOWN)",
+    filePrefix: "Profits",
+  },
+  expenses: {
+    subtitle: "OPERATING EXPENSES REPORT (SALARIES, RENT & OVERHEADS)",
+    filePrefix: "Expenses",
+  },
+  revenue: {
+    subtitle: "GROSS REVENUE & SALES STATEMENT",
+    filePrefix: "Gross-Revenue",
+  },
+  refunds: {
+    subtitle: "REFUNDS & CANCELLATIONS REPORT",
+    filePrefix: "Refunds",
+  },
+};
 
 function fmtInrPdf(val: number): string {
   const abs = Math.round(Math.abs(val));
@@ -53,8 +83,27 @@ function clipText(val: string, maxLen: number): string {
   return `${clean.slice(0, maxLen - 3)}...`;
 }
 
-/** Generate and download an accountant-ready A4 PDF statement for the selected period. */
+function resolveOrderMetrics(o: PdfOrderInput) {
+  const isCancelled = (o.status || "").toLowerCase().includes("cancel");
+  const refundAmt =
+    Number(o.refund_amount || 0) > 0
+      ? Number(o.refund_amount || 0)
+      : isCancelled
+      ? o.total
+      : 0;
+  const costVal =
+    o.cost_price !== undefined && o.cost_price !== null
+      ? Number(o.cost_price)
+      : isCancelled
+      ? 0
+      : Math.round(o.total * 0.85);
+  const profit = o.total - refundAmt - costVal;
+  return { refundAmt, costVal, profit };
+}
+
+/** Generate and download an accountant-ready A4 PDF statement for the requested report type. */
 export async function downloadPnlPdf({
+  reportType,
   periodLabel,
   fileSlug,
   summary,
@@ -63,6 +112,7 @@ export async function downloadPnlPdf({
 }: GeneratePnlPdfOptions): Promise<void> {
   const { jsPDF } = await import("jspdf");
   const doc = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4" });
+  const meta = REPORT_META[reportType];
 
   const pageWidth = 210;
   const pageHeight = 297;
@@ -77,7 +127,44 @@ export async function downloadPnlPdf({
     }
   };
 
-  // Top Header Band
+  type SummaryRow = {
+    label: string;
+    amount: string;
+    bold?: boolean;
+    fill?: [number, number, number];
+    color?: [number, number, number];
+  };
+
+  const renderSummaryBlock = (title: string, rows: SummaryRow[]) => {
+    ensureSpace(16);
+    doc.setTextColor(20, 20, 24);
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(11.5);
+    doc.text(title, margin, y);
+    y += 5;
+
+    for (const row of rows) {
+      ensureSpace(8);
+      if (row.fill) {
+        doc.setFillColor(row.fill[0], row.fill[1], row.fill[2]);
+        doc.rect(margin, y, contentWidth, 7.2, "F");
+      }
+      doc.setDrawColor(225, 225, 230);
+      doc.line(margin, y + 7.2, margin + contentWidth, y + 7.2);
+
+      doc.setFont("helvetica", row.bold ? "bold" : "normal");
+      doc.setFontSize(9.5);
+      const col = row.color ?? [30, 30, 36];
+      doc.setTextColor(col[0], col[1], col[2]);
+      doc.text(row.label, margin + 2.5, y + 5);
+      doc.text(row.amount, pageWidth - margin - 2.5, y + 5, { align: "right" });
+      y += 7.2;
+    }
+
+    y += 8;
+  };
+
+  // Header Band
   doc.setFillColor(18, 18, 22);
   doc.rect(0, 0, pageWidth, 34, "F");
   doc.setFillColor(220, 38, 38);
@@ -91,7 +178,7 @@ export async function downloadPnlPdf({
   doc.setFont("helvetica", "normal");
   doc.setFontSize(9.5);
   doc.setTextColor(210, 210, 220);
-  doc.text("FINANCIAL PROFIT & LOSS STATEMENT (ACCOUNTING COPY)", margin, 21);
+  doc.text(meta.subtitle, margin, 21);
   doc.text(`Statement Period: ${clipText(periodLabel, 40)}`, margin, 27.5);
 
   const generatedAt = new Date().toLocaleString("en-IN", {
@@ -108,226 +195,356 @@ export async function downloadPnlPdf({
 
   y = 44;
 
-  // Section 1: Summary P&L Table
-  doc.setTextColor(20, 20, 24);
-  doc.setFont("helvetica", "bold");
-  doc.setFontSize(11.5);
-  doc.text("1. Income, Gross Profit, Operating Expenses & Net Profit / Loss", margin, y);
-  y += 5;
-
   const grossMarginPct =
     summary.netSales > 0 ? Math.round((summary.grossProfit / summary.netSales) * 1000) / 10 : 0;
 
-  const summaryRows: Array<{
-    label: string;
-    amount: string;
-    bold?: boolean;
-    fill?: [number, number, number];
-    color?: [number, number, number];
-  }> = [
-    { label: `Gross Revenue (${orders.length} orders)`, amount: fmtInrPdf(summary.grossRevenue) },
-    { label: "Less: Customer Refunds & Cancelled Orders", amount: fmtInrPdf(-summary.totalRefunds), color: [185, 28, 28] },
-    {
-      label: "Net Sales Revenue",
-      amount: fmtInrPdf(summary.netSales),
-      bold: true,
-      fill: [244, 244, 246],
-    },
-    { label: "Less: Hardware / Cost of Goods Sold (COGS)", amount: fmtInrPdf(-summary.totalCogs) },
-    {
-      label: `${summary.grossProfit >= 0 ? "Gross Profit" : "Gross Loss"} (Gross Margin: ${grossMarginPct}%)`,
-      amount: fmtInrPdf(summary.grossProfit),
-      bold: true,
-      fill: summary.grossProfit >= 0 ? [236, 253, 245] : [254, 242, 242],
-      color: summary.grossProfit >= 0 ? [4, 120, 87] : [185, 28, 28],
-    },
-    { label: "Less: Employee Salaries", amount: fmtInrPdf(-summary.salaryExpenses) },
-    { label: "Less: Workshop / Office Rent", amount: fmtInrPdf(-summary.rentExpenses) },
-    { label: "Less: Utilities, Marketing, Logistics & Overheads", amount: fmtInrPdf(-summary.otherExpenses) },
-    {
-      label: "Total Operating Expenses (OpEx)",
-      amount: fmtInrPdf(-summary.totalOpEx),
-      bold: true,
-      fill: [255, 247, 237],
-      color: [194, 65, 12],
-    },
-    {
-      label: `${summary.netProfit >= 0 ? "NET PROFIT" : "NET LOSS"} (Net Margin: ${summary.marginPct}%)`,
-      amount: fmtInrPdf(summary.netProfit),
-      bold: true,
-      fill: summary.netProfit >= 0 ? [209, 250, 229] : [254, 226, 226],
-      color: summary.netProfit >= 0 ? [6, 95, 70] : [153, 27, 27],
-    },
-  ];
+  // Report-Specific Executive Summaries
+  if (reportType === "all") {
+    renderSummaryBlock("1. Complete Profit & Loss Summary", [
+      { label: `Gross Revenue (${orders.length} orders)`, amount: fmtInrPdf(summary.grossRevenue) },
+      { label: "Less: Refunds & Cancellations Deducted", amount: fmtInrPdf(-summary.totalRefunds), color: [185, 28, 28] },
+      { label: "Net Sales Revenue", amount: fmtInrPdf(summary.netSales), bold: true, fill: [244, 244, 246] },
+      { label: "Less: Hardware / Cost of Goods Sold (COGS)", amount: fmtInrPdf(-summary.totalCogs) },
+      {
+        label: `${summary.grossProfit >= 0 ? "Gross Profit" : "Gross Loss"} (Gross Margin: ${grossMarginPct}%)`,
+        amount: fmtInrPdf(summary.grossProfit),
+        bold: true,
+        fill: summary.grossProfit >= 0 ? [236, 253, 245] : [254, 242, 242],
+        color: summary.grossProfit >= 0 ? [4, 120, 87] : [185, 28, 28],
+      },
+      { label: "Less: Employee Salaries", amount: fmtInrPdf(-summary.salaryExpenses) },
+      { label: "Less: Workshop / Office Rent", amount: fmtInrPdf(-summary.rentExpenses) },
+      { label: "Less: Utilities, Marketing, Logistics & Overheads", amount: fmtInrPdf(-summary.otherExpenses) },
+      {
+        label: "Total Operating Expenses (OpEx)",
+        amount: fmtInrPdf(-summary.totalOpEx),
+        bold: true,
+        fill: [255, 247, 237],
+        color: [194, 65, 12],
+      },
+      {
+        label: `${summary.netProfit >= 0 ? "NET PROFIT" : "NET LOSS"} (Net Margin: ${summary.marginPct}%)`,
+        amount: fmtInrPdf(summary.netProfit),
+        bold: true,
+        fill: summary.netProfit >= 0 ? [209, 250, 229] : [254, 226, 226],
+        color: summary.netProfit >= 0 ? [6, 95, 70] : [153, 27, 27],
+      },
+    ]);
+  } else if (reportType === "profits") {
+    renderSummaryBlock("1. Profit Summary (Gross & Net Profit)", [
+      { label: `Gross Revenue (${orders.length} orders)`, amount: fmtInrPdf(summary.grossRevenue) },
+      { label: "Less: Refunds Deducted", amount: fmtInrPdf(-summary.totalRefunds), color: [185, 28, 28] },
+      { label: "Less: Hardware / COGS", amount: fmtInrPdf(-summary.totalCogs) },
+      {
+        label: `${summary.grossProfit >= 0 ? "Gross Profit" : "Gross Loss"} (Gross Margin: ${grossMarginPct}%)`,
+        amount: fmtInrPdf(summary.grossProfit),
+        bold: true,
+        fill: [236, 253, 245],
+        color: summary.grossProfit >= 0 ? [4, 120, 87] : [185, 28, 28],
+      },
+      { label: "Less: Total Operating Expenses (Salaries, Rent & Overheads)", amount: fmtInrPdf(-summary.totalOpEx) },
+      {
+        label: `${summary.netProfit >= 0 ? "NET PROFIT" : "NET LOSS"} (Net Margin: ${summary.marginPct}%)`,
+        amount: fmtInrPdf(summary.netProfit),
+        bold: true,
+        fill: summary.netProfit >= 0 ? [209, 250, 229] : [254, 226, 226],
+        color: summary.netProfit >= 0 ? [6, 95, 70] : [153, 27, 27],
+      },
+    ]);
+  } else if (reportType === "expenses") {
+    const utilities = expenses.filter((e) => e.category === "utilities").reduce((s, e) => s + Number(e.amount || 0), 0);
+    const marketing = expenses.filter((e) => e.category === "marketing").reduce((s, e) => s + Number(e.amount || 0), 0);
+    const logistics = expenses.filter((e) => e.category === "logistics").reduce((s, e) => s + Number(e.amount || 0), 0);
+    const other = expenses.filter((e) => e.category === "other").reduce((s, e) => s + Number(e.amount || 0), 0);
 
-  for (const row of summaryRows) {
-    ensureSpace(8);
-    if (row.fill) {
-      doc.setFillColor(row.fill[0], row.fill[1], row.fill[2]);
-      doc.rect(margin, y, contentWidth, 7.2, "F");
-    }
-    doc.setDrawColor(225, 225, 230);
-    doc.line(margin, y + 7.2, margin + contentWidth, y + 7.2);
-
-    doc.setFont("helvetica", row.bold ? "bold" : "normal");
-    doc.setFontSize(9.5);
-    const col = row.color ?? [30, 30, 36];
-    doc.setTextColor(col[0], col[1], col[2]);
-    doc.text(row.label, margin + 2.5, y + 5);
-    doc.text(row.amount, pageWidth - margin - 2.5, y + 5, { align: "right" });
-    y += 7.2;
+    renderSummaryBlock("1. Operating Expenses Summary by Category", [
+      { label: "Employee Salaries", amount: fmtInrPdf(summary.salaryExpenses) },
+      { label: "Workshop / Office Rent", amount: fmtInrPdf(summary.rentExpenses) },
+      { label: "Utilities & Internet", amount: fmtInrPdf(utilities) },
+      { label: "Marketing & Ads", amount: fmtInrPdf(marketing) },
+      { label: "Packaging & Logistics", amount: fmtInrPdf(logistics) },
+      { label: "Other Overheads", amount: fmtInrPdf(other) },
+      {
+        label: `TOTAL OPERATING EXPENSES (${expenses.length} entries)`,
+        amount: fmtInrPdf(summary.totalOpEx),
+        bold: true,
+        fill: [255, 247, 237],
+        color: [194, 65, 12],
+      },
+    ]);
+  } else if (reportType === "revenue") {
+    const avgOrder = orders.length > 0 ? Math.round(summary.grossRevenue / orders.length) : 0;
+    renderSummaryBlock("1. Gross Revenue & Net Sales Summary", [
+      { label: `Total Orders Processed`, amount: String(orders.length) },
+      { label: "Average Order Value", amount: fmtInrPdf(avgOrder) },
+      {
+        label: "GROSS REVENUE (Total Order Value)",
+        amount: fmtInrPdf(summary.grossRevenue),
+        bold: true,
+        fill: [236, 253, 245],
+        color: [4, 120, 87],
+      },
+      { label: "Less: Refunds & Cancelled Orders", amount: fmtInrPdf(-summary.totalRefunds), color: [185, 28, 28] },
+      {
+        label: "NET SALES REVENUE",
+        amount: fmtInrPdf(summary.netSales),
+        bold: true,
+        fill: [244, 244, 246],
+      },
+    ]);
+  } else if (reportType === "refunds") {
+    const refundedOrders = orders.filter((o) => resolveOrderMetrics(o).refundAmt > 0);
+    const refundRate =
+      summary.grossRevenue > 0
+        ? Math.round((summary.totalRefunds / summary.grossRevenue) * 1000) / 10
+        : 0;
+    renderSummaryBlock("1. Refunds & Cancellations Summary", [
+      { label: "Total Orders in Period", amount: String(orders.length) },
+      { label: "Refunded / Cancelled Orders Count", amount: String(refundedOrders.length) },
+      { label: "Refund Rate (% of Gross Revenue)", amount: `${refundRate}%` },
+      {
+        label: "TOTAL REFUNDS DEDUCTED",
+        amount: fmtInrPdf(summary.totalRefunds),
+        bold: true,
+        fill: [254, 226, 226],
+        color: [153, 27, 27],
+      },
+    ]);
   }
 
-  y += 8;
-
-  // Section 2: Operating Expenses Breakdown
-  ensureSpace(22);
-  doc.setTextColor(20, 20, 24);
-  doc.setFont("helvetica", "bold");
-  doc.setFontSize(11.5);
-  doc.text(`2. Itemized Operating Expenses (${expenses.length} entries)`, margin, y);
-  y += 4.5;
-
-  const drawExpensesHeader = () => {
-    doc.setFillColor(39, 39, 46);
-    doc.rect(margin, y, contentWidth, 6.8, "F");
-    doc.setTextColor(255, 255, 255);
+  // Expenses Table (included for "all" and "expenses")
+  if (reportType === "all" || reportType === "expenses") {
+    ensureSpace(22);
+    doc.setTextColor(20, 20, 24);
     doc.setFont("helvetica", "bold");
-    doc.setFontSize(8.2);
-    doc.text("DATE", margin + 2, y + 4.7);
-    doc.text("CATEGORY", margin + 25, y + 4.7);
-    doc.text("DESCRIPTION / TITLE", margin + 52, y + 4.7);
-    doc.text("NOTES", margin + 114, y + 4.7);
-    doc.text("AMOUNT", pageWidth - margin - 2, y + 4.7, { align: "right" });
-    y += 6.8;
-  };
+    doc.setFontSize(11.5);
+    doc.text(
+      `2. Itemized Operating Expenses (${expenses.length} entries)`,
+      margin,
+      y
+    );
+    y += 4.5;
 
-  drawExpensesHeader();
-
-  if (expenses.length === 0) {
-    ensureSpace(8);
-    doc.setFont("helvetica", "normal");
-    doc.setFontSize(8.5);
-    doc.setTextColor(110, 110, 120);
-    doc.text("No operating expenses recorded for this period.", margin + 2, y + 5);
-    y += 8;
-  } else {
-    for (let i = 0; i < expenses.length; i++) {
-      if (y + 6.5 > pageHeight - 16) {
-        doc.addPage();
-        y = 18;
-        drawExpensesHeader();
-      }
-      const exp = expenses[i];
-      if (i % 2 === 1) {
-        doc.setFillColor(248, 248, 250);
-        doc.rect(margin, y, contentWidth, 6.2, "F");
-      }
-      doc.setFont("helvetica", "normal");
+    const drawExpensesHeader = () => {
+      doc.setFillColor(39, 39, 46);
+      doc.rect(margin, y, contentWidth, 6.8, "F");
+      doc.setTextColor(255, 255, 255);
+      doc.setFont("helvetica", "bold");
       doc.setFontSize(8.2);
-      doc.setTextColor(35, 35, 42);
-      doc.text(exp.expense_date || "-", margin + 2, y + 4.3);
-      doc.text(clipText(exp.category.toUpperCase(), 14), margin + 25, y + 4.3);
-      doc.text(clipText(exp.title || "-", 34), margin + 52, y + 4.3);
-      doc.text(clipText(exp.notes || "-", 24), margin + 114, y + 4.3);
-      doc.setFont("helvetica", "bold");
-      doc.text(fmtInrPdf(exp.amount), pageWidth - margin - 2, y + 4.3, { align: "right" });
-      y += 6.2;
-    }
+      doc.text("DATE", margin + 2, y + 4.7);
+      doc.text("CATEGORY", margin + 25, y + 4.7);
+      doc.text("DESCRIPTION / TITLE", margin + 52, y + 4.7);
+      doc.text("NOTES", margin + 114, y + 4.7);
+      doc.text("AMOUNT", pageWidth - margin - 2, y + 4.7, { align: "right" });
+      y += 6.8;
+    };
 
-    ensureSpace(7.5);
-    doc.setFillColor(255, 247, 237);
-    doc.rect(margin, y, contentWidth, 6.8, "F");
-    doc.setFont("helvetica", "bold");
-    doc.setFontSize(8.8);
-    doc.setTextColor(194, 65, 12);
-    doc.text("Total Period Expenses", margin + 2, y + 4.7);
-    doc.text(fmtInrPdf(summary.totalOpEx), pageWidth - margin - 2, y + 4.7, { align: "right" });
-    y += 8;
+    drawExpensesHeader();
+
+    if (expenses.length === 0) {
+      ensureSpace(8);
+      doc.setFont("helvetica", "normal");
+      doc.setFontSize(8.5);
+      doc.setTextColor(110, 110, 120);
+      doc.text("No operating expenses recorded for this period.", margin + 2, y + 5);
+      y += 8;
+    } else {
+      for (let i = 0; i < expenses.length; i++) {
+        if (y + 6.5 > pageHeight - 16) {
+          doc.addPage();
+          y = 18;
+          drawExpensesHeader();
+        }
+        const exp = expenses[i];
+        if (i % 2 === 1) {
+          doc.setFillColor(248, 248, 250);
+          doc.rect(margin, y, contentWidth, 6.2, "F");
+        }
+        doc.setFont("helvetica", "normal");
+        doc.setFontSize(8.2);
+        doc.setTextColor(35, 35, 42);
+        doc.text(exp.expense_date || "-", margin + 2, y + 4.3);
+        doc.text(clipText(exp.category.toUpperCase(), 14), margin + 25, y + 4.3);
+        doc.text(clipText(exp.title || "-", 34), margin + 52, y + 4.3);
+        doc.text(clipText(exp.notes || "-", 24), margin + 114, y + 4.3);
+        doc.setFont("helvetica", "bold");
+        doc.text(fmtInrPdf(exp.amount), pageWidth - margin - 2, y + 4.3, { align: "right" });
+        y += 6.2;
+      }
+
+      ensureSpace(7.5);
+      doc.setFillColor(255, 247, 237);
+      doc.rect(margin, y, contentWidth, 6.8, "F");
+      doc.setFont("helvetica", "bold");
+      doc.setFontSize(8.8);
+      doc.setTextColor(194, 65, 12);
+      doc.text("Total Operating Expenses", margin + 2, y + 4.7);
+      doc.text(fmtInrPdf(summary.totalOpEx), pageWidth - margin - 2, y + 4.7, { align: "right" });
+      y += 10;
+    }
   }
 
-  y += 6;
-
-  // Section 3: Order-by-Order Profit & Loss Ledger
-  ensureSpace(22);
-  doc.setTextColor(20, 20, 24);
-  doc.setFont("helvetica", "bold");
-  doc.setFontSize(11.5);
-  doc.text(`3. Order-by-Order Revenue, Refunds, COGS & Profit (${orders.length} orders)`, margin, y);
-  y += 4.5;
-
-  const drawOrdersHeader = () => {
-    doc.setFillColor(39, 39, 46);
-    doc.rect(margin, y, contentWidth, 6.8, "F");
-    doc.setTextColor(255, 255, 255);
+  // Orders Table (for "all", "profits", "revenue")
+  if (reportType === "all" || reportType === "profits" || reportType === "revenue") {
+    ensureSpace(22);
+    doc.setTextColor(20, 20, 24);
     doc.setFont("helvetica", "bold");
-    doc.setFontSize(8);
-    doc.text("ORDER #", margin + 2, y + 4.7);
-    doc.text("DATE", margin + 20, y + 4.7);
-    doc.text("CUSTOMER", margin + 42, y + 4.7);
-    doc.text("STATUS", margin + 78, y + 4.7);
-    doc.text("GROSS", margin + 123, y + 4.7, { align: "right" });
-    doc.text("REFUND", margin + 144, y + 4.7, { align: "right" });
-    doc.text("COGS", margin + 165, y + 4.7, { align: "right" });
-    doc.text("PROFIT/(LOSS)", pageWidth - margin - 2, y + 4.7, { align: "right" });
-    y += 6.8;
-  };
+    doc.setFontSize(11.5);
+    const secTitle =
+      reportType === "revenue"
+        ? `2. Order-by-Order Gross Revenue Ledger (${orders.length} orders)`
+        : reportType === "profits"
+        ? `2. Order-by-Order Profit & Margin Ledger (${orders.length} orders)`
+        : `3. Order-by-Order Revenue, Refunds, COGS & Profit (${orders.length} orders)`;
+    doc.text(secTitle, margin, y);
+    y += 4.5;
 
-  drawOrdersHeader();
-
-  if (orders.length === 0) {
-    ensureSpace(8);
-    doc.setFont("helvetica", "normal");
-    doc.setFontSize(8.5);
-    doc.setTextColor(110, 110, 120);
-    doc.text("No orders recorded for this period.", margin + 2, y + 5);
-    y += 8;
-  } else {
-    for (let i = 0; i < orders.length; i++) {
-      if (y + 6.5 > pageHeight - 16) {
-        doc.addPage();
-        y = 18;
-        drawOrdersHeader();
-      }
-      const o = orders[i];
-      const isCancelled = (o.status || "").toLowerCase().includes("cancel");
-      const refundAmt =
-        Number(o.refund_amount || 0) > 0
-          ? Number(o.refund_amount || 0)
-          : isCancelled
-          ? o.total
-          : 0;
-      const costVal =
-        o.cost_price !== undefined && o.cost_price !== null
-          ? Number(o.cost_price)
-          : isCancelled
-          ? 0
-          : Math.round(o.total * 0.85);
-      const profit = o.total - refundAmt - costVal;
-
-      if (i % 2 === 1) {
-        doc.setFillColor(248, 248, 250);
-        doc.rect(margin, y, contentWidth, 6.2, "F");
-      }
-
-      doc.setFont("helvetica", "normal");
-      doc.setFontSize(7.8);
-      doc.setTextColor(35, 35, 42);
-      doc.text(`#${o.id}`, margin + 2, y + 4.3);
-      doc.text((o.created_at || "").slice(0, 10), margin + 20, y + 4.3);
-      doc.text(clipText(o.customer_name || "Customer", 18), margin + 42, y + 4.3);
-      doc.text(clipText(o.status || "-", 14), margin + 78, y + 4.3);
-      doc.text(fmtInrPdf(o.total).replace("INR ", ""), margin + 123, y + 4.3, { align: "right" });
-      doc.text(fmtInrPdf(refundAmt).replace("INR ", ""), margin + 144, y + 4.3, { align: "right" });
-      doc.text(fmtInrPdf(costVal).replace("INR ", ""), margin + 165, y + 4.3, { align: "right" });
-
+    const drawOrdersHeader = () => {
+      doc.setFillColor(39, 39, 46);
+      doc.rect(margin, y, contentWidth, 6.8, "F");
+      doc.setTextColor(255, 255, 255);
       doc.setFont("helvetica", "bold");
-      doc.setTextColor(profit >= 0 ? 4 : 185, profit >= 0 ? 120 : 28, profit >= 0 ? 87 : 28);
-      doc.text(fmtInrPdf(profit).replace("INR ", ""), pageWidth - margin - 2, y + 4.3, {
-        align: "right",
-      });
+      doc.setFontSize(8);
+      doc.text("ORDER #", margin + 2, y + 4.7);
+      doc.text("DATE", margin + 20, y + 4.7);
+      doc.text("CUSTOMER", margin + 42, y + 4.7);
+      doc.text("STATUS", margin + 78, y + 4.7);
+      doc.text("GROSS", margin + 123, y + 4.7, { align: "right" });
+      doc.text("REFUND", margin + 144, y + 4.7, { align: "right" });
+      if (reportType !== "revenue") {
+        doc.text("COGS", margin + 165, y + 4.7, { align: "right" });
+        doc.text("PROFIT/(LOSS)", pageWidth - margin - 2, y + 4.7, { align: "right" });
+      } else {
+        doc.text("NET SALE", pageWidth - margin - 2, y + 4.7, { align: "right" });
+      }
+      y += 6.8;
+    };
 
-      y += 6.2;
+    drawOrdersHeader();
+
+    if (orders.length === 0) {
+      ensureSpace(8);
+      doc.setFont("helvetica", "normal");
+      doc.setFontSize(8.5);
+      doc.setTextColor(110, 110, 120);
+      doc.text("No orders recorded for this period.", margin + 2, y + 5);
+      y += 8;
+    } else {
+      for (let i = 0; i < orders.length; i++) {
+        if (y + 6.5 > pageHeight - 16) {
+          doc.addPage();
+          y = 18;
+          drawOrdersHeader();
+        }
+        const o = orders[i];
+        const { refundAmt, costVal, profit } = resolveOrderMetrics(o);
+
+        if (i % 2 === 1) {
+          doc.setFillColor(248, 248, 250);
+          doc.rect(margin, y, contentWidth, 6.2, "F");
+        }
+
+        doc.setFont("helvetica", "normal");
+        doc.setFontSize(7.8);
+        doc.setTextColor(35, 35, 42);
+        doc.text(`#${o.id}`, margin + 2, y + 4.3);
+        doc.text((o.created_at || "").slice(0, 10), margin + 20, y + 4.3);
+        doc.text(clipText(o.customer_name || "Customer", 18), margin + 42, y + 4.3);
+        doc.text(clipText(o.status || "-", 14), margin + 78, y + 4.3);
+        doc.text(fmtInrPdf(o.total).replace("INR ", ""), margin + 123, y + 4.3, { align: "right" });
+        doc.text(fmtInrPdf(refundAmt).replace("INR ", ""), margin + 144, y + 4.3, { align: "right" });
+
+        if (reportType !== "revenue") {
+          doc.text(fmtInrPdf(costVal).replace("INR ", ""), margin + 165, y + 4.3, { align: "right" });
+          doc.setFont("helvetica", "bold");
+          doc.setTextColor(profit >= 0 ? 4 : 185, profit >= 0 ? 120 : 28, profit >= 0 ? 87 : 28);
+          doc.text(fmtInrPdf(profit).replace("INR ", ""), pageWidth - margin - 2, y + 4.3, {
+            align: "right",
+          });
+        } else {
+          doc.setFont("helvetica", "bold");
+          doc.setTextColor(4, 120, 87);
+          doc.text(fmtInrPdf(o.total - refundAmt).replace("INR ", ""), pageWidth - margin - 2, y + 4.3, {
+            align: "right",
+          });
+        }
+        y += 6.2;
+      }
+    }
+  }
+
+  // Refunds Table (for "refunds")
+  if (reportType === "refunds") {
+    const refundedOrders = orders.filter((o) => resolveOrderMetrics(o).refundAmt > 0);
+    ensureSpace(22);
+    doc.setTextColor(20, 20, 24);
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(11.5);
+    doc.text(`2. Itemized Refunds & Cancellations (${refundedOrders.length} orders)`, margin, y);
+    y += 4.5;
+
+    const drawRefundHeader = () => {
+      doc.setFillColor(39, 39, 46);
+      doc.rect(margin, y, contentWidth, 6.8, "F");
+      doc.setTextColor(255, 255, 255);
+      doc.setFont("helvetica", "bold");
+      doc.setFontSize(8);
+      doc.text("ORDER #", margin + 2, y + 4.7);
+      doc.text("DATE", margin + 20, y + 4.7);
+      doc.text("CUSTOMER", margin + 42, y + 4.7);
+      doc.text("REASON / STATUS", margin + 78, y + 4.7);
+      doc.text("ORDER TOTAL", margin + 150, y + 4.7, { align: "right" });
+      doc.text("REFUNDED", pageWidth - margin - 2, y + 4.7, { align: "right" });
+      y += 6.8;
+    };
+
+    drawRefundHeader();
+
+    if (refundedOrders.length === 0) {
+      ensureSpace(8);
+      doc.setFont("helvetica", "normal");
+      doc.setFontSize(8.5);
+      doc.setTextColor(110, 110, 120);
+      doc.text("No refunds or cancelled orders recorded for this period.", margin + 2, y + 5);
+      y += 8;
+    } else {
+      for (let i = 0; i < refundedOrders.length; i++) {
+        if (y + 6.5 > pageHeight - 16) {
+          doc.addPage();
+          y = 18;
+          drawRefundHeader();
+        }
+        const o = refundedOrders[i];
+        const { refundAmt } = resolveOrderMetrics(o);
+        if (i % 2 === 1) {
+          doc.setFillColor(248, 248, 250);
+          doc.rect(margin, y, contentWidth, 6.2, "F");
+        }
+        doc.setFont("helvetica", "normal");
+        doc.setFontSize(8);
+        doc.setTextColor(35, 35, 42);
+        doc.text(`#${o.id}`, margin + 2, y + 4.3);
+        doc.text((o.created_at || "").slice(0, 10), margin + 20, y + 4.3);
+        doc.text(clipText(o.customer_name || "Customer", 18), margin + 42, y + 4.3);
+        doc.text(clipText(o.refund_reason || o.status || "-", 26), margin + 78, y + 4.3);
+        doc.text(fmtInrPdf(o.total).replace("INR ", ""), margin + 150, y + 4.3, { align: "right" });
+        doc.setFont("helvetica", "bold");
+        doc.setTextColor(185, 28, 28);
+        doc.text(fmtInrPdf(refundAmt).replace("INR ", ""), pageWidth - margin - 2, y + 4.3, {
+          align: "right",
+        });
+        y += 6.2;
+      }
+
+      ensureSpace(7.5);
+      doc.setFillColor(254, 226, 226);
+      doc.rect(margin, y, contentWidth, 6.8, "F");
+      doc.setFont("helvetica", "bold");
+      doc.setFontSize(8.8);
+      doc.setTextColor(153, 27, 27);
+      doc.text("Total Refunds Deducted", margin + 2, y + 4.7);
+      doc.text(fmtInrPdf(summary.totalRefunds), pageWidth - margin - 2, y + 4.7, { align: "right" });
+      y += 8;
     }
   }
 
@@ -341,12 +558,12 @@ export async function downloadPnlPdf({
     doc.setFontSize(7.8);
     doc.setTextColor(120, 120, 130);
     doc.text(
-      `Zen PCs Internal Accounting Statement (${clipText(periodLabel, 30)}) — Confidential`,
+      `Zen PCs Accounting Copy (${meta.filePrefix} • ${clipText(periodLabel, 28)})`,
       margin,
       pageHeight - 6.5
     );
     doc.text(`Page ${p} of ${totalPages}`, pageWidth - margin, pageHeight - 6.5, { align: "right" });
   }
 
-  doc.save(`ZenPCs-PnL-${fileSlug}.pdf`);
+  doc.save(`ZenPCs-${meta.filePrefix}-${fileSlug}.pdf`);
 }
