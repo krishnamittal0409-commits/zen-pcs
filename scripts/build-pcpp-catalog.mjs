@@ -44,8 +44,8 @@ const MODERN_SOCKETS = new Set([
   "sTR4",
 ]);
 
-const OLD_GPU_RE =
-  /(GeForce\s+[2-9]\d{2}\b|GTX\s+[4-9]\d{2}\b|GT\s+[2-7]\d{2}\b|Radeon\s+HD|Radeon\s+R[579]\b|\bR9\s|\bR7\s|\bR5\s|FirePro|NVS\s|Quadro\s+FX|Quadro\s+[KMP]\d|Tesla\s+K|210\b|8400\b|9500\b|9800\b)/i;
+const MODERN_GPU_RE =
+  /(RTX\s*(20|30|40|50)|GTX\s*1[06]\d{2}|GTX\s*TITAN\s*(X|Xp)|TITAN\s*(X|Xp|V|RTX)|GT\s*1030|Radeon\s*RX\s*(4\d{2}|5\d{2}|5\d{3}|6\d{3}|7\d{3}|9\d{3})|RX\s*Vega|Radeon\s*VII|Arc\s*[AB]\d{3}|Radeon\s*Pro\s*(W[567]|WX)|Quadro\s*(P\d+|RTX|GV100)|RTX\s*(A\d{3,4}|\d{4}\s*Ada))/i;
 
 function roundIndianPrice(rawInr) {
   const safe = Math.max(299, Math.round(rawInr));
@@ -367,14 +367,20 @@ function estimateCaseInr(item) {
 }
 
 function buildRow(base) {
-  const { mrp, cost_price } = makeMrpAndCost(base.price);
+  const safePrice = Math.max(1, Math.round(Number(base.price) || 999));
+  const { mrp, cost_price } = makeMrpAndCost(safePrice);
+  const safeScore =
+    base.benchmark_score !== null && base.benchmark_score !== undefined
+      ? Math.round(Number(base.benchmark_score))
+      : null;
+
   return {
     name: base.name.slice(0, 220),
     category: base.category,
-    price: base.price,
-    mrp,
-    cost_price,
-    stock: base.stock ?? 10,
+    price: safePrice,
+    mrp: Math.round(mrp),
+    cost_price: Math.round(cost_price),
+    stock: Math.round(base.stock ?? 10),
     active: true,
     brand: base.brand || extractBrand(base.name),
     socket: base.socket || null,
@@ -384,7 +390,7 @@ function buildRow(base) {
     wattage: base.wattage || null,
     efficiency: base.efficiency || null,
     form_factor: base.form_factor || null,
-    benchmark_score: base.benchmark_score || null,
+    benchmark_score: safeScore,
     image_url: null,
   };
 }
@@ -462,9 +468,9 @@ function main() {
     );
   }
 
-  // 4. GPUs (2016+ & AIB editions including RX 9000 / RTX 5000)
+  // 4. GPUs (2016+ whitelist & AIB editions including RX 9000 / RTX 5000)
   for (const g of load("video-card")) {
-    if (OLD_GPU_RE.test(`${g.chipset || ""} ${g.name}`)) continue;
+    if (!MODERN_GPU_RE.test(`${g.chipset || ""} ${g.name}`)) continue;
     const { price, score, tdp } = estimateGpuInfo(g);
     const fullName =
       g.chipset && !g.name.toLowerCase().includes(g.chipset.toLowerCase().replace("geforce ", "").replace("radeon ", ""))

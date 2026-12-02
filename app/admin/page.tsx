@@ -408,7 +408,16 @@ export default function AdminPage() {
         );
 
         for (let b = 0; b < toInsert.length; b += 250) {
-          const batch = toInsert.slice(b, b + 250);
+          const batch: Array<Record<string, unknown>> = toInsert.slice(b, b + 250).map((item) => ({
+            ...item,
+            name: String(item.name || ""),
+            price: Math.round(Number(item.price || 0)),
+            mrp: item.mrp != null ? Math.round(Number(item.mrp)) : null,
+            cost_price: item.cost_price != null ? Math.round(Number(item.cost_price)) : null,
+            stock: Math.round(Number(item.stock ?? 10)),
+            benchmark_score:
+              item.benchmark_score != null ? Math.round(Number(item.benchmark_score)) : null,
+          }));
           const { error: insErr } = await supabase.from("components").insert(batch);
           if (insErr) {
             throw new Error(
