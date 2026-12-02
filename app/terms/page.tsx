@@ -87,6 +87,9 @@ export default function TermsAndConditionsPage() {
               <strong>1-Year BYOP Assembly Warranty</strong> (BYOP labor/wiring), or{" "}
               <strong>Direct Brand/Manufacturer Warranty</strong> (standalone Components).
             </p>
+            <p className="leading-relaxed text-amber-300/90">
+              <strong>Non-Refundable Gateway Processing Fees (Razorpay):</strong> If an exceptional cancellation or refund is ever approved on an online Razorpay transaction, Razorpay retains its transaction fee (~2.36% incl. 18% GST). Zen PCs does not refund gateway-deducted amounts—any approved refund is issued net of non-refundable gateway fees. For high-ticket orders (₹2,00,000+), we recommend 0%-fee NEFT / RTGS / IMPS bank transfers or UPI.
+            </p>
           </div>
         </div>
 

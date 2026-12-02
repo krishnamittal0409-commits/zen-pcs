@@ -265,6 +265,9 @@ export default function WarrantyRmaPage() {
               If any component arrives dead on arrival (DOA) or damaged in transit, it will be repaired or
               replaced immediately under our warranty RMA program at zero component cost to the client.
             </p>
+            <p className="text-xs text-amber-300/90 leading-relaxed">
+              <strong>Razorpay Gateway Fee Policy:</strong> In the rare event an exception refund or cancellation is approved on a Razorpay order, non-refundable Razorpay processing fees (~2.36% incl. 18% GST) are never refunded and are deducted from the refunded amount. For ₹2,00,000+ builds, we recommend 0%-fee NEFT / RTGS / IMPS bank transfers or UPI.
+            </p>
             <div className="rounded-lg border border-zinc-800/80 bg-black/50 p-3.5 text-xs text-zinc-300 space-y-1">
               <span className="font-bold text-white">Standalone Components Store Policy:</span>
               <p className="text-zinc-400">
