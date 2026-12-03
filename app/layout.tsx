@@ -4,6 +4,7 @@ import "./globals.css";
 import { AuthProvider } from "@/context/AuthContext";
 import { FeedbackProvider } from "@/context/FeedbackContext";
 import RegisterSW from "@/components/RegisterSW";
+import InspectGuard from "@/components/security/InspectGuard";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -70,6 +71,7 @@ export default function RootLayout({
           <FeedbackProvider>
             {children}
             <RegisterSW />
+            <InspectGuard />
           </FeedbackProvider>
         </AuthProvider>
       </body>
