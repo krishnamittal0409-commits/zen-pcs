@@ -460,11 +460,13 @@ export default function CheckoutPage() {
         ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
       };
 
-      // 2. Create order on backend via Razorpay Test API
+      // 2. Create order on backend via Razorpay Test API (server verifies cart total & promo)
+      const activePromo =
+        typeof window !== "undefined" ? sessionStorage.getItem("zen_promo_code") : null;
       const res = await fetch("/api/razorpay/create-order", {
         method: "POST",
         headers: authHeaders,
-        body: JSON.stringify({ amount: total }),
+        body: JSON.stringify({ amount: total, promoCode: activePromo }),
       });
 
       const orderData = await res.json();

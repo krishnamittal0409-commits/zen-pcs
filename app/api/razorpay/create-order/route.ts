@@ -9,7 +9,7 @@ const MAX_RAZORPAY_LIMIT_INR = 500000;
 
 export async function POST(request: Request) {
   try {
-    const supabase = await createClient();
+    let supabase = await createClient();
     let user = null;
 
     // 1. Check user from session cookies
@@ -27,9 +27,11 @@ export async function POST(request: Request) {
       const authHeader = request.headers.get("authorization");
       if (authHeader && authHeader.startsWith("Bearer ")) {
         const token = authHeader.slice(7);
-        const { data: tokenAuth } = await supabase.auth.getUser(token);
+        const tokenClient = await createClient(token);
+        const { data: tokenAuth } = await tokenClient.auth.getUser(token);
         if (tokenAuth?.user) {
           user = tokenAuth.user;
+          supabase = tokenClient;
         }
       }
     }
@@ -42,7 +44,25 @@ export async function POST(request: Request) {
     }
 
     const body = await request.json();
-    const amount = Number(body.amount);
+    const clientAmount = Number(body.amount);
+    const promoCode = typeof body.promoCode === "string" ? body.promoCode.trim().toUpperCase() : "";
+
+    // 3. Recompute order total server-side from user's cart_items to prevent price tampering
+    let amount = clientAmount;
+    const { data: cartRows } = await supabase
+      .from("cart_items")
+      .select("price, quantity")
+      .eq("user_id", user.id);
+
+    if (cartRows && cartRows.length > 0) {
+      const subtotal = cartRows.reduce(
+        (sum, row) => sum + Number(row.price || 0) * Math.max(1, Number(row.quantity || 1)),
+        0
+      );
+      const validPromo = promoCode === "ZEN5000" || promoCode === "ZENPRO";
+      const discount = validPromo && subtotal >= 10000 ? 2500 : 0;
+      amount = Math.max(0, subtotal - discount);
+    }
 
     if (!amount || isNaN(amount) || amount <= 0) {
       return NextResponse.json({ error: "Invalid order amount" }, { status: 400 });
